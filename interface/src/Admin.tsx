@@ -1,0 +1,267 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { api, ler, quandoSair } from "./api";
+import { Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
+import { conferirNovas, Formulario, Senha } from "./Perfil";
+import { dataCompleta } from "./util";
+
+interface Estado { criar: boolean; usuario: string; versao: string }
+interface Dominio { host: string; dominio: string; nome: string }
+interface Ajustes { imap: string; smtp: string; sieve: string; inseguro: boolean; dav: string; davInseguro: boolean; mailcow: string; avisos: string; dominios: Dominio[] }
+interface Tela { ajustes: Ajustes; temChave: boolean; temSenha: boolean; alterado: string | null; por: string; temInicial: boolean }
+type Segredos = { mailcowChave?: string; avisosSenha?: string };
+interface Servico { que: string; ligado: boolean; ok: boolean; detalhe: string }
+interface Resumo { numeros: { contas: number; hoje: number; sessoes: number; programados: number }; servicos: Servico[]; dominios: number; avisos: boolean }
+interface Conta { id: number; email: string; nome: string; desde: string; visto: string | null; sessoes: number; mensagens: number }
+interface Admin { id: number; usuario: string; criado: string; visto: string | null }
+interface Base { tela: Tela; salvar: (d: Partial<Ajustes> & Segredos, texto: string) => Promise<void>; avisar: (t: string) => void }
+
+const ABAS = [["resumo", "Visão geral", "dashboard"], ["dominios", "Domínios", "language"], ["servidor", "Servidor de e-mail", "dns"], ["mailcow", "Senhas e avisos", "key"], ["contas", "Contas", "group"], ["admins", "Administradores", "admin_panel_settings"]] as const;
+type Aba = (typeof ABAS)[number][0];
+const abaAtual = (): Aba => ABAS.find(([a]) => "#" + a === location.hash)?.[0] ?? "resumo";
+const SERVICOS: Record<string, [string, string]> = { imap: ["Mensagens (IMAP)", "mail"], smtp: ["Envio (SMTP)", "send"], sieve: ["Filtros (Sieve)", "filter_alt"], dav: ["Contatos (CardDAV)", "contacts"], api: ["API do mailcow", "api"] };
+
+export function PaginaAdmin() {
+  const [e, setE] = useState<Estado>(), [erro, setErro] = useState("");
+  const carregar = useCallback(() => ler<Estado>("/admin/estado").then((x) => { setErro(""); setE(x); }, (x) => setErro(x.message)), []);
+  useEffect(() => { document.title = "Administração - Hmail"; quandoSair(() => setE((x) => x && { ...x, usuario: "" })); carregar(); }, [carregar]);
+  if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>Tentar de novo</button></div>;
+  if (!e) return <div className="cheia"><img src="/hmail.svg" alt="Abrindo o painel" width="72" className="pulsa" /></div>;
+  return e.usuario ? <Painel eu={e.usuario} versao={e.versao} saiu={() => setE({ ...e, usuario: "" })} /> : <Entrada e={e} entrou={carregar} />;
+}
+
+function Entrada({ e, entrou }: { e: Estado; entrou: () => Promise<void> }) {
+  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
+  const enviar = async (ev: FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const d = new FormData(ev.currentTarget);
+    setErro(""); setIndo(true);
+    try {
+      if (e.criar) await api("POST", "/admin/criar", { codigo: d.get("codigo"), usuario: d.get("usuario"), senha: conferirNovas(d) });
+      else await api("POST", "/admin/entrar", { usuario: d.get("usuario"), senha: d.get("senha") });
+      await entrou();
+    } catch (x) { setErro((x as Error).message); setIndo(false); }
+  };
+  return (
+    <div className="login">
+      <main>
+        <Marca grande />
+        <form onSubmit={enviar} key={String(e.criar)}>
+          <h1>{e.criar ? "Criar o administrador" : "Administração"}</h1>
+          <p>{e.criar ? "Este é o primeiro acesso ao painel. O código está no registro (log) do contêiner do Hmail." : "Entre com a conta do painel, que é diferente da conta de e-mail."}</p>
+          {e.criar && <><label htmlFor="codigo">Código do primeiro acesso</label><div className="campo"><input id="codigo" name="codigo" required autoFocus autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" /></div></>}
+          <label htmlFor="usuario">Usuário</label><div className="campo"><input id="usuario" name="usuario" required autoFocus={!e.criar} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
+          {e.criar ? <><Senha nome="nova" rotulo="Senha (12 caracteres ou mais)" completar="new-password" /><Senha nome="repete" rotulo="Repita a senha" completar="new-password" /></> : <Senha nome="senha" rotulo="Senha" completar="current-password" />}
+          {erro && <p className="erro" role="alert">{erro}</p>}
+          <button className="cheio" disabled={indo}>{indo ? "Aguarde…" : e.criar ? "Criar e entrar" : "Entrar"}</button>
+        </form>
+      </main>
+      <Rodape versao={e.versao} />
+    </div>
+  );
+}
+
+function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => void }) {
+  const [aba, setAba] = useState(abaAtual), [tela, setTela] = useState<Tela>(), [aviso, setAviso] = useState(""), [erro, setErro] = useState(""), [senha, setSenha] = useState(false);
+  useEffect(() => { const f = () => setAba(abaAtual()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  // No celular as abas rolam de lado; a atual fica sempre à vista.
+  useEffect(() => { document.querySelector(".admin nav .ativo")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [aba]);
+  const carregar = useCallback(() => { setErro(""); ler<Tela>("/admin/ajustes").then(setTela, (e) => setErro(e.message)); }, []);
+  useEffect(carregar, [carregar]);
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(""), 6000); return () => clearTimeout(t); }, [aviso]);
+  const salvar: Base["salvar"] = async (d, texto) => { setTela(await api<Tela>("PUT", "/admin/ajustes", d)); setAviso(texto); };
+  const base = tela && { tela, salvar, avisar: setAviso };
+  return (
+    <div className="admin">
+      <header className="admin-topo"><a href="#resumo"><Marca /></a><span>Administração</span>
+        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="contorno" onClick={abrir}><Icone n="manage_accounts" />{eu}</button>}>
+          {(fechar) => <><button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); setSenha(true); }}><Icone n="key" />Trocar a senha do painel</button>
+            <button type="button" role="menuitem" className="menu-item" onClick={async () => { await api("POST", "/admin/sair").catch(() => {}); saiu(); }}><Icone n="logout" />Sair</button></>}
+        </Menu></header>
+      <nav aria-label="Seções do painel">{ABAS.map(([a, t, i]) => <a key={a} href={"#" + a} className={"item" + (a === aba ? " ativo" : "")} aria-current={a === aba ? "page" : undefined}><Icone n={i} /><span className="nome">{t}</span></a>)}</nav>
+      <main className="painel">
+        <div className="config">
+          <h1>{ABAS.find(([a]) => a === aba)![1]}</h1>
+          {erro ? <div className="vazio"><p>{erro}</p><button className="contorno" onClick={carregar}>Tentar de novo</button></div> : !base ? <p>Carregando...</p>
+            : aba === "resumo" ? <VisaoGeral {...base} atualizar={setTela} /> : aba === "dominios" ? <Dominios {...base} /> : aba === "servidor" ? <Servidor key={tela.alterado} {...base} /> : aba === "mailcow" ? <Mailcow key={tela.alterado} {...base} /> : aba === "contas" ? <Contas avisar={setAviso} /> : <Admins eu={eu} avisar={setAviso} />}
+        </div>
+        <Rodape versao={versao} />
+      </main>
+      {aviso && <div className="aviso-pe" role="status"><span>{aviso}</span><button type="button" className="redondo" aria-label="Fechar" onClick={() => setAviso("")}><Icone n="close" t={18} /></button></div>}
+      {senha && (
+        <Formulario titulo="Trocar a senha do painel" botao="Trocar senha" fechar={() => setSenha(false)} enviar={async (d) => { await api("POST", "/admin/senha", { atual: d.get("atual"), nova: conferirNovas(d) }); setSenha(false); setAviso("Senha trocada. Os outros aparelhos vão precisar entrar de novo."); }}>
+          <input type="text" name="u" autoComplete="username" value={eu} readOnly hidden />
+          <Senha nome="atual" rotulo="Senha atual" completar="current-password" foco /><Senha nome="nova" rotulo="Senha nova (12 caracteres ou mais)" completar="new-password" /><Senha nome="repete" rotulo="Repita a senha nova" completar="new-password" />
+        </Formulario>
+      )}
+    </div>
+  );
+}
+
+function Situacao({ estado, children }: { estado: "ok" | "ruim" | "nada"; children: ReactNode }) {
+  return <p className={"situacao " + estado} role="status"><Icone n={estado === "ok" ? "check_circle-fill" : estado === "ruim" ? "error-fill" : "do_not_disturb_on"} t={18} />{children}</p>;
+}
+
+function VisaoGeral({ tela, atualizar, avisar }: Base & { atualizar: (t: Tela) => void }) {
+  const [r, setR] = useState<Resumo>(), [erro, setErro] = useState(""), [volta, setVolta] = useState(false);
+  const carregar = useCallback(() => { setErro(""); setR(undefined); ler<Resumo>("/admin/resumo").then(setR, (e) => setErro(e.message)); }, []);
+  useEffect(carregar, [carregar, tela.alterado]);
+  if (erro) return <p className="erro">{erro}</p>;
+  const falta = !tela.ajustes.imap ? "servidor" : !tela.ajustes.dominios.length ? "dominios" : "", n = r?.numeros;
+  return (
+    <>
+      {falta && <p className="programada"><Icone n="bolt" /><span>{falta === "servidor" ? "Comece informando o servidor de e-mail." : "Falta cadastrar o primeiro domínio."}</span><a className="texto" href={"#" + falta}>Configurar</a></p>}
+      <ul className="numeros">{([["Contas", n?.contas], ["Usaram nas últimas 24 h", n?.hoje], ["Aparelhos conectados", n?.sessoes], ["Envios programados", n?.programados]] as const).map(([t, v]) => <li key={t}><strong>{v?.toLocaleString("pt-BR") ?? "–"}</strong>{t}</li>)}</ul>
+      <section className="opcoes">
+        <h2 className="com-botao">Serviços<Botao n="refresh" dica="Conferir de novo" onClick={carregar} /></h2>
+        <ul className="itens">{Object.entries(SERVICOS).map(([q, [t, i]]) => { const s = r?.servicos.find((x) => x.que === q); return (
+          <li key={q}><Icone n={i} /><div><strong>{t}</strong>{s ? <Situacao estado={!s.ligado ? "nada" : s.ok ? "ok" : "ruim"}>{s.ligado ? s.detalhe : "Não configurado"}</Situacao> : <p>Conferindo...</p>}</div>
+            <a className="texto" href={q === "api" ? "#mailcow" : "#servidor"}>Ajustar</a></li>); })}</ul>
+      </section>
+      <p className="explica">{tela.alterado ? `Configuração salva neste painel em ${dataCompleta(tela.alterado)}, por ${tela.por}.` : "Configuração vinda do docker-compose. Ao salvar algo aqui, passa a valer o que está no painel."}
+        {tela.alterado && tela.temInicial && <> <button type="button" className="texto" onClick={() => setVolta(true)}>Voltar à do docker-compose</button></>}</p>
+      {volta && (
+        <Formulario titulo="Voltar à configuração do docker-compose?" botao="Voltar" fechar={() => setVolta(false)} enviar={async () => { atualizar(await api<Tela>("DELETE", "/admin/ajustes")); setVolta(false); avisar("Valendo a configuração do docker-compose."); }}>
+          <p>O que foi salvo neste painel será apagado: servidores, domínios, chave da API e caixa de avisos. As contas e as mensagens não mudam.</p>
+        </Formulario>
+      )}
+    </>
+  );
+}
+
+function Dominios({ tela, salvar }: Base) {
+  const ds = tela.ajustes.dominios, [edita, setEdita] = useState<number>(), [tira, setTira] = useState<number>(), [doMailcow, setDoMailcow] = useState<string[]>([]);
+  useEffect(() => { ler<string[]>("/admin/dominios").then(setDoMailcow, () => {}); }, [tela.temChave]);
+  const d = edita === undefined ? undefined : ds[edita], novos = doMailcow.filter((x) => !ds.some((y) => y.dominio === x));
+  const [parte, setParte] = useState(""); // domínio sugerido, já preenchido
+  const abrir = (dominio = "") => { setParte(dominio); setEdita(-1); };
+  return (
+    <>
+      <p className="explica">Cada endereço de webmail atende um domínio de e-mail. Quem abre o endereço entra só com o nome de usuário.</p>
+      {ds.length > 0 && <ul className="itens">{ds.map((x, i) => (
+        <li key={x.host}><Icone n="language" /><div><strong>{x.nome}</strong><p><a href={`https://${x.host}/`} target="_blank" rel="noopener noreferrer">{x.host}</a> entra como usuario@{x.dominio}</p></div>
+          <span className="botoes"><Botao n="edit" dica={`Editar ${x.host}`} t={18} onClick={() => { setParte(""); setEdita(i); }} /><Botao n="delete" dica={`Remover ${x.host}`} t={18} onClick={() => setTira(i)} /></span></li>
+      ))}</ul>}
+      <button type="button" className="contorno" onClick={() => abrir()}><Icone n="add" />Adicionar domínio</button>
+      {novos.length > 0 && <p className="explica sugeridos">No mailcow e ainda sem webmail aqui: {novos.map((x) => <button key={x} type="button" className="atalho" onClick={() => abrir(x)}>{x}</button>)}</p>}
+      <p className="explica">Antes de usar um endereço novo, aponte o DNS dele para este servidor e crie o site no proxy reverso, com HTTPS, levando ao Hmail.</p>
+      {edita !== undefined && (
+        <Formulario key={edita + parte} titulo={d ? "Editar domínio" : "Adicionar domínio"} botao="Salvar" fechar={() => setEdita(undefined)} enviar={async (f) => {
+          const x = { host: String(f.get("host")).trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), dominio: String(f.get("dominio")).trim().replace(/^@/, ""), nome: String(f.get("nome")) };
+          await salvar({ dominios: d ? ds.map((y, i) => (i === edita ? x : y)) : [...ds, x] }, d ? "Domínio alterado." : `${x.host} já está valendo.`); setEdita(undefined);
+        }}>
+          <label htmlFor="d-dom">Domínio de e-mail</label><div className="campo"><input id="d-dom" name="dominio" required defaultValue={d?.dominio ?? parte} autoFocus={!parte} placeholder="empresa.com.br" list="d-lista" autoCapitalize="none" spellCheck={false} /></div>
+          <datalist id="d-lista">{doMailcow.map((x) => <option key={x} value={x} />)}</datalist>
+          <label htmlFor="d-host">Endereço do webmail</label><div className="campo"><input id="d-host" name="host" required defaultValue={d?.host ?? (parte && "webmail." + parte)} placeholder="webmail.empresa.com.br" autoCapitalize="none" spellCheck={false} /></div>
+          <label htmlFor="d-nome">Nome mostrado na entrada</label><div className="campo"><input id="d-nome" name="nome" maxLength={100} defaultValue={d?.nome} autoFocus={!!parte} placeholder="Nome da empresa" /></div>
+        </Formulario>
+      )}
+      {tira !== undefined && ds[tira] && (
+        <Formulario titulo={`Remover ${ds[tira].host}?`} botao="Remover" fechar={() => setTira(undefined)} enviar={async () => { await salvar({ dominios: ds.filter((_, i) => i !== tira) }, "Domínio removido."); setTira(undefined); }}>
+          <p>Ninguém mais entra no Hmail por este endereço, e quem está dentro sai. As caixas e as mensagens continuam no mailcow.</p>
+        </Formulario>
+      )}
+    </>
+  );
+}
+
+/** Um campo com o botão que testa o que está digitado, antes de salvar. */
+function Campo({ que, rotulo, exemplo, valor, mudar, dados, explica }: { que: string; rotulo: string; exemplo: string; valor: string; mudar: (v: string) => void; dados: () => object; explica?: string }) {
+  const [r, setR] = useState<{ ok: boolean; t: string }>(), [indo, setIndo] = useState(false);
+  const testar = async () => { setIndo(true); setR(undefined); try { setR({ ok: true, t: (await api<{ detalhe: string }>("POST", "/admin/testar", { que, ...dados() })).detalhe }); } catch (e) { setR({ ok: false, t: (e as Error).message }); } setIndo(false); };
+  return (
+    <div className="campo-teste"><label htmlFor={"a-" + que}>{rotulo}</label>
+      <div className="linha-teste"><div className="campo"><input id={"a-" + que} value={valor} onChange={(e) => { mudar(e.target.value); setR(undefined); }} placeholder={exemplo} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
+        <button type="button" className="contorno" disabled={indo || !valor.trim()} aria-label={`Testar ${rotulo}`} onClick={testar}>{indo ? "Testando..." : "Testar"}</button></div>
+      {r ? <Situacao estado={r.ok ? "ok" : "ruim"}>{r.t}</Situacao> : explica && <p className="explica">{explica}</p>}</div>
+  );
+}
+
+function PeSalvar({ mudou, erro, desfazer, indo }: { mudou: boolean; erro: string; desfazer: () => void; indo: boolean }) {
+  return <>{erro && <p className="erro" role="alert">{erro}</p>}<div className="pe-salvar"><button className="cheio" disabled={!mudou || indo}>{indo ? "Salvando..." : "Salvar"}</button>{mudou && <button type="button" className="texto" onClick={desfazer}>Descartar mudanças</button>}</div></>;
+}
+
+function Servidor({ tela, salvar }: Base) {
+  const { imap, smtp, sieve, dav, inseguro, davInseguro } = tela.ajustes, inicial = { imap, smtp, sieve, dav, inseguro, davInseguro };
+  const [v, setV] = useState(inicial), [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [host, setHost] = useState("");
+  const m = (x: Partial<typeof v>) => setV({ ...v, ...x }), mudou = JSON.stringify(v) !== JSON.stringify(inicial);
+  const preencher = () => { const h = host.trim().replace(/^https?:\/\//i, "").replace(/[/:].*$/, ""); if (h) m({ imap: h + ":993", smtp: h + ":465", sieve: h + ":4190", dav: `https://${h}/SOGo/dav` }); };
+  return (
+    <form onSubmit={async (e) => { e.preventDefault(); setErro(""); setIndo(true); try { await salvar(v, "Servidor salvo. Já está valendo."); } catch (x) { setErro((x as Error).message); } setIndo(false); }}>
+      <div className="preencher"><label htmlFor="a-host">Endereço do mailcow</label>
+        <div className="linha-teste"><div className="campo"><input id="a-host" value={host} onChange={(e) => setHost(e.target.value)} placeholder="mail.empresa.com.br" autoCapitalize="none" spellCheck={false} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); preencher(); } }} /></div>
+          <button type="button" className="contorno" disabled={!host.trim()} onClick={preencher}>Preencher tudo</button></div>
+        <p className="explica">Completa os quatro campos abaixo com as portas padrão do mailcow. Use o nome que está no certificado dele.</p></div>
+      <Campo que="imap" rotulo="Mensagens (IMAP)" exemplo="mail.empresa.com.br:993" valor={v.imap} mudar={(x) => m({ imap: x })} dados={() => v} />
+      <Campo que="smtp" rotulo="Envio (SMTP)" exemplo="mail.empresa.com.br:465" valor={v.smtp} mudar={(x) => m({ smtp: x })} dados={() => v} explica="Porta 465 ou 587. Vazio: o mesmo servidor do IMAP, na 465." />
+      <Campo que="sieve" rotulo="Filtros (Sieve)" exemplo="mail.empresa.com.br:4190" valor={v.sieve} mudar={(x) => m({ sieve: x })} dados={() => v} explica="Vazio: o mesmo servidor do IMAP, na 4190." />
+      <Campo que="dav" rotulo="Contatos (CardDAV)" exemplo="https://mail.empresa.com.br/SOGo/dav" valor={v.dav} mudar={(x) => m({ dav: x })} dados={() => v} />
+      <label className="opcao"><input type="checkbox" checked={v.inseguro && v.davInseguro} ref={(x) => { if (x) x.indeterminate = v.inseguro !== v.davInseguro; }} onChange={(e) => m({ inseguro: e.target.checked, davInseguro: e.target.checked })} />
+        <span><strong>Aceitar certificado inválido</strong><small>Só para testes. Com isto ligado, alguém no caminho da rede pode se passar pelo servidor e ler as senhas.</small></span></label>
+      <PeSalvar {...{ mudou, erro, indo }} desfazer={() => { setV(inicial); setErro(""); }} />
+    </form>
+  );
+}
+
+function Mailcow({ tela, salvar }: Base) {
+  const a = tela.ajustes, [url, setUrl] = useState(a.mailcow), [chave, setChave] = useState(""), [avisos, setAvisos] = useState(a.avisos), [senha, setSenha] = useState(""), [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
+  const [para, setPara] = useState(""), [r, setR] = useState<{ ok: boolean; t: string }>(), mudou = url !== a.mailcow || avisos !== a.avisos || !!chave || !!senha;
+  const dados = () => ({ mailcow: url, mailcowChave: chave, avisos, avisosSenha: senha });
+  const desfazer = () => { setUrl(a.mailcow); setChave(""); setAvisos(a.avisos); setSenha(""); setErro(""); };
+  return (
+    <form autoComplete="off" onSubmit={async (e) => { e.preventDefault(); setErro(""); setIndo(true); try { await salvar(dados(), "Salvo. Já está valendo."); } catch (x) { setErro((x as Error).message); } setIndo(false); }}>
+      <section className="opcoes"><h2>API do mailcow</h2>
+        <p className="explica">Permite que cada pessoa troque a própria senha no Hmail e sugere os apelidos dela. No mailcow, abra <b>Sistema &gt; Configuração &gt; Acesso à API</b>, crie uma chave de <b>leitura e escrita</b> e libere o IP do Hmail. Se não souber qual é, clique em Testar: o mailcow responde com o IP que ele viu.</p>
+        <label htmlFor="a-chave">Chave da API</label><div className="campo"><input id="a-chave" type="password" value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="new-password" placeholder={tela.temChave ? "Guardada. Deixe vazio para manter" : "XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX"} /></div>
+        <Campo que="api" rotulo="Endereço do mailcow" exemplo="https://mail.empresa.com.br" valor={url} mudar={setUrl} dados={dados} explica="Vazio: ninguém troca a senha pelo Hmail." /></section>
+      <section className="opcoes"><h2>Caixa de avisos</h2>
+        <p className="explica">Manda os códigos de “Esqueceu a senha?” e os avisos de segurança. Crie no mailcow uma caixa só para isso, como avisos@empresa.com.br.</p>
+        <label htmlFor="a-avisos">E-mail da caixa</label><div className="campo"><input id="a-avisos" type="email" value={avisos} onChange={(e) => setAvisos(e.target.value)} autoComplete="off" placeholder="avisos@empresa.com.br" /></div>
+        <label htmlFor="a-senha">Senha da caixa</label><div className="campo"><input id="a-senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" placeholder={tela.temSenha ? "Guardada. Deixe vazio para manter" : ""} /></div>
+        {avisos && <><label htmlFor="a-para">Mandar uma mensagem de teste para</label>
+          <div className="linha-teste"><div className="campo"><input id="a-para" type="email" value={para} onChange={(e) => { setPara(e.target.value); setR(undefined); }} placeholder="voce@gmail.com" /></div>
+            <button type="button" className="contorno" disabled={!para} onClick={async () => { setR(undefined); try { setR({ ok: true, t: (await api<{ detalhe: string }>("POST", "/admin/testar", { que: "avisos", para, ...dados() })).detalhe }); } catch (e) { setR({ ok: false, t: (e as Error).message }); } }}>Enviar teste</button></div>
+          {r && <Situacao estado={r.ok ? "ok" : "ruim"}>{r.t}</Situacao>}</>}
+        {!url && avisos && <p className="explica">A recuperação de senha só funciona com a API do mailcow configurada.</p>}</section>
+      <PeSalvar {...{ mudou, erro, indo, desfazer }} />
+    </form>
+  );
+}
+
+function Contas({ avisar }: { avisar: (t: string) => void }) {
+  const [cs, setCs] = useState<Conta[]>(), [q, setQ] = useState(""), [sai, setSai] = useState<Conta>(), [erro, setErro] = useState("");
+  const carregar = useCallback(() => { ler<Conta[]>("/admin/contas").then(setCs, (e) => setErro(e.message)); }, []);
+  useEffect(carregar, [carregar]);
+  const vis = cs?.filter((c) => (c.email + " " + c.nome).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <>
+      <p className="explica">Quem já entrou no Hmail. Criar caixas, mudar a cota ou excluir continua no mailcow.</p>
+      {erro && <p className="erro">{erro}</p>}
+      {cs && cs.length > 8 && <div className="campo"><input type="search" aria-label="Procurar conta" placeholder="Procurar conta" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+      {vis && <ul className="itens">{vis.map((c) => (
+        <li key={c.id}><Icone n="alternate_email" /><div><strong>{c.email}</strong><p>{[c.nome, `${c.mensagens.toLocaleString("pt-BR")} ${c.mensagens === 1 ? "mensagem" : "mensagens"}`, c.sessoes ? `${c.sessoes} ${c.sessoes === 1 ? "aparelho" : "aparelhos"}, visto em ${dataCompleta(c.visto!)}` : "desconectada"].filter(Boolean).join(" · ")}</p></div>
+          {c.sessoes > 0 && <button type="button" className="texto" aria-label={`Desconectar ${c.email}`} onClick={() => setSai(c)}>Desconectar</button>}</li>
+      ))}</ul>}
+      {vis?.length === 0 && <p>{q ? "Nenhuma conta encontrada." : "Ninguém entrou ainda."}</p>}
+      {sai && <Formulario titulo={`Desconectar ${sai.email}?`} botao="Desconectar" fechar={() => setSai(undefined)} enviar={async () => { await api("DELETE", `/admin/contas/${sai.id}/sessoes`); setSai(undefined); avisar("Conta desconectada de todos os aparelhos."); carregar(); }}>
+        <p>Ela sai do Hmail em todos os aparelhos e pode entrar de novo com a senha. O Outlook e o celular não mudam.</p></Formulario>}
+    </>
+  );
+}
+
+function Admins({ eu, avisar }: { eu: string; avisar: (t: string) => void }) {
+  const [l, setL] = useState<Admin[]>([]), [novo, setNovo] = useState(false), [tira, setTira] = useState<Admin>();
+  const carregar = useCallback(() => { ler<Admin[]>("/admin/admins").then(setL, (e) => avisar(e.message)); }, [avisar]);
+  useEffect(carregar, [carregar]);
+  return (
+    <>
+      <p className="explica">Quem entra neste painel. Estas contas não têm relação com as caixas de e-mail.</p>
+      <ul className="itens">{l.map((a) => <li key={a.id}><Icone n="admin_panel_settings" /><div><strong>{a.usuario}</strong><p>{a.usuario === eu ? "Você" : a.visto ? "Visto em " + dataCompleta(a.visto) : "Sem acesso recente"}</p></div>{a.usuario !== eu && <Botao n="delete" dica={`Remover ${a.usuario}`} t={18} onClick={() => setTira(a)} />}</li>)}</ul>
+      <button type="button" className="contorno" onClick={() => setNovo(true)}><Icone n="person_add" />Adicionar administrador</button>
+      {novo && <Formulario titulo="Adicionar administrador" botao="Adicionar" fechar={() => setNovo(false)} enviar={async (d) => { await api("POST", "/admin/admins", { usuario: d.get("usuario"), senha: conferirNovas(d) }); setNovo(false); avisar("Administrador adicionado."); carregar(); }}>
+        <label htmlFor="n-u">Usuário</label><div className="campo"><input id="n-u" name="usuario" required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} /></div>
+        <Senha nome="nova" rotulo="Senha (12 caracteres ou mais)" completar="new-password" /><Senha nome="repete" rotulo="Repita a senha" completar="new-password" /></Formulario>}
+      {tira && <Dialogo titulo={`Remover ${tira.usuario}?`} fechar={() => setTira(undefined)}><p>Essa pessoa sai do painel na hora.</p><div className="dialogo-pe"><button type="button" className="texto" onClick={() => setTira(undefined)}>Cancelar</button>
+        <button type="button" className="cheio" onClick={async () => { try { await api("DELETE", `/admin/admins/${tira.id}`); avisar("Administrador removido."); } catch (e) { avisar((e as Error).message); } setTira(undefined); carregar(); }}>Remover</button></div></Dialogo>}
+    </>
+  );
+}

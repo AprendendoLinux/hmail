@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -61,6 +62,13 @@ func (c *Cliente) pedir(ctx context.Context, caminho string, corpo, v any) error
 		return err
 	}
 	if res.StatusCode != http.StatusOK {
+		// O mailcow explica no corpo, por exemplo, qual IP não está liberado.
+		var x struct {
+			Msg string `json:"msg"`
+		}
+		if json.Unmarshal(b, &x); x.Msg != "" {
+			return fmt.Errorf("a API do mailcow recusou: %s", x.Msg)
+		}
 		return fmt.Errorf("a API do mailcow respondeu %s (confira a chave e os IPs liberados)", res.Status)
 	}
 	if err := json.Unmarshal(b, v); err != nil {
@@ -107,6 +115,54 @@ func (c *Cliente) TrocarSenha(ctx context.Context, email, nova string) error {
 		return errors.New("o mailcow não confirmou a troca de senha")
 	}
 	return nil
+}
+
+// Testar confere o endereço, a chave e se ela pode gravar.
+func (c *Cliente) Testar(ctx context.Context) (string, error) {
+	var v struct {
+		Versao string `json:"version"`
+	}
+	if err := c.pedir(ctx, "get/status/version", nil, &v); err != nil {
+		return "", explicar(err)
+	}
+	if v.Versao == "" {
+		return "", correio.ErrPedido("o endereço respondeu, mas não parece ser a API do mailcow")
+	}
+	// Uma alteração sem nenhum item não muda nada, e só uma chave de leitura e escrita a aceita.
+	var r json.RawMessage
+	if err := c.pedir(ctx, "edit/mailbox", map[string]any{"items": []string{}, "attr": map[string]string{}}, &r); err != nil {
+		return "", correio.ErrPedido("a chave é só de leitura. Crie uma chave de leitura e escrita, para a troca de senha funcionar")
+	}
+	return "mailcow " + v.Versao + ", chave de leitura e escrita", nil
+}
+
+func explicar(err error) error {
+	var ne net.Error
+	if errors.As(err, &ne) {
+		return correio.ExplicarRede(err)
+	}
+	return correio.ErrPedido(err.Error())
+}
+
+// Dominios são os domínios de e-mail ativos no mailcow.
+func (c *Cliente) Dominios(ctx context.Context) ([]string, error) {
+	var bruto json.RawMessage
+	if err := c.pedir(ctx, "get/domain/all", nil, &bruto); err != nil {
+		return nil, explicar(err)
+	}
+	var ds []struct {
+		Nome  string `json:"domain_name"`
+		Ativo any    `json:"active"`
+	}
+	json.Unmarshal(bruto, &ds) // sem domínios, vem {} no lugar da lista
+	r := []string{}
+	for _, d := range ds {
+		if fmt.Sprint(d.Ativo) == "1" {
+			r = append(r, strings.ToLower(d.Nome))
+		}
+	}
+	slices.Sort(r)
+	return r, nil
 }
 
 // ErrFraca: a senha não segue as regras definidas pelo administrador no mailcow.

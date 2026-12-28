@@ -94,6 +94,8 @@ async function extras() {
 
   // tema
   await p.goto(p.url().split("#")[0] + "#configuracoes/geral"); await p.getByLabel("Escuro").check(); ok("tema escuro na hora", (await html(p).getAttribute("data-tema")) === "escuro"); await p.foto("escuro-config"); await conferir(p, "escuro config");
+  await p.route("**/api/eu", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"email":' })); await p.reload(); await p.getByText("Sem conexão").waitFor();
+  await p.unroute("**/api/eu"); await p.getByRole("button", { name: "Tentar de novo" }).click(); await p.locator(".lateral").waitFor(); ok("resposta cortada no meio avisa e deixa tentar de novo", true);
   await p.reload(); await p.locator(".lateral").waitFor(); ok("e continua depois de recarregar", (await html(p).getAttribute("data-tema")) === "escuro");
   await p.locator("label.opcao", { hasText: /^Ativados/ }).locator("input").check(); await p.waitForTimeout(300);
 

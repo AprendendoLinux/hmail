@@ -534,7 +534,7 @@ func (c *Conta) despacharPronta(ctx context.Context, m *Composicao, para []strin
 	if de == "" {
 		de = c.Email
 	}
-	if err := c.g.SMTP.Enviar(c.Email, c.senha, de, para, msg); err != nil {
+	if err := c.g.SMTP().Enviar(c.Email, c.senha, de, para, msg); err != nil {
 		return err
 	}
 	// Daqui em diante a mensagem já saiu: nada pode virar "não enviada", senão a pessoa mandaria de novo.

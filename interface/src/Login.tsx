@@ -51,7 +51,8 @@ export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void
             {cfg.recuperaSenha && <button type="button" className="texto esqueceu" onClick={() => { setErro(""); setRecuperar(true); }}>Esqueceu a senha?</button>}
           </form>
         ) : (
-          <div className="aviso"><h1>Endereço não cadastrado</h1>
+          !cfg.pronto ? <div className="aviso"><h1>Falta pouco</h1><p>O Hmail está no ar, mas ainda não foi configurado.</p><p><a href="/admin">Abrir o painel do administrador</a></p></div>
+          : <div className="aviso"><h1>Endereço não cadastrado</h1>
             <p>Este endereço ainda não está ligado a um domínio de e-mail. Use o endereço de webmail da sua empresa ou fale com o administrador.</p></div>
         )}
       </main>

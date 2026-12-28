@@ -22,6 +22,7 @@ import (
 	"github.com/emersion/go-vcard"
 	"github.com/emersion/go-webdav"
 	"github.com/emersion/go-webdav/carddav"
+	"hmail/interno/correio"
 )
 
 type Contato struct {
@@ -55,12 +56,46 @@ func Novo(davURL string, inseguro bool) *Servico {
 	return &Servico{davURL, &http.Client{Transport: t, Timeout: 30 * time.Second}}
 }
 
+// ErrDesligado: quem chega aqui já entrou no IMAP com a mesma senha. Então a recusa é da
+// permissão da caixa no mailcow, e não da senha.
+const ErrDesligado = correio.ErrPedido("Os contatos estão desligados para a sua conta. Peça ao administrador para liberar o acesso DAV da caixa no mailcow.")
+
+// comPermissao troca a recusa do servidor por uma explicação, em todos os pedidos.
+type comPermissao struct{ webdav.HTTPClient }
+
+func (c comPermissao) Do(p *http.Request) (*http.Response, error) {
+	r, err := c.HTTPClient.Do(p)
+	if err == nil && r.StatusCode == http.StatusUnauthorized {
+		r.Body.Close()
+		return nil, ErrDesligado
+	}
+	return r, err
+}
+
+// Testar confere se o endereço é de um serviço de contatos: ele pede login a quem não entrou.
+func (s *Servico) Testar(ctx context.Context) (string, error) {
+	p, err := http.NewRequestWithContext(ctx, "PROPFIND", s.url+"/", nil)
+	if err != nil || s.url == "" {
+		return "", correio.ErrPedido("informe o endereço")
+	}
+	p.Header.Set("Depth", "0")
+	r, err := s.http.Do(p)
+	if err != nil {
+		return "", correio.ExplicarRede(err)
+	}
+	r.Body.Close()
+	if r.StatusCode != http.StatusUnauthorized || r.Header.Get("WWW-Authenticate") == "" {
+		return "", correio.ErrPedido("o endereço respondeu, mas não parece ser o dos contatos (" + r.Status + "). O do SOGo termina em /SOGo/dav")
+	}
+	return "Servidor de contatos respondendo", nil
+}
+
 func (s *Servico) Agenda(email, senha string) (*Agenda, error) {
 	u, err := url.Parse(s.url)
 	if err != nil {
 		return nil, err
 	}
-	h := webdav.HTTPClientWithBasicAuth(s.http, email, senha)
+	h := comPermissao{webdav.HTTPClientWithBasicAuth(s.http, email, senha)}
 	cli, err := carddav.NewClient(h, s.url)
 	if err != nil {
 		return nil, err

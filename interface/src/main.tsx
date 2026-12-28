@@ -1,12 +1,15 @@
 import "@fontsource-variable/roboto/wght.css";
 import "@fontsource-variable/outfit/wght.css";
 import "./estilo.css";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ler, quandoSair, type Config, type Eu } from "./api";
 import { aplicarTema } from "./tema";
 import { Login } from "./Login";
 import { Caixa } from "./Caixa";
+
+// O painel é outra página: quem usa o e-mail não o baixa.
+const PaginaAdmin = lazy(() => import("./Admin").then((m) => ({ default: m.PaginaAdmin })));
 
 function App() {
   const [cfg, setCfg] = useState<Config>();
@@ -27,4 +30,4 @@ function App() {
 }
 
 aplicarTema();
-createRoot(document.getElementById("raiz")!).render(<App />);
+createRoot(document.getElementById("raiz")!).render(/^\/admin\/?$/.test(location.pathname) ? <Suspense><PaginaAdmin /></Suspense> : <App />);

@@ -15,30 +15,64 @@ import (
 
 // Evento avisa o navegador de que algo mudou.
 type Evento struct {
-	Tipo  string `json:"tipo"` // mudou | sincronizando | pronto | aplicando | aplicado | preferencias | enviada | falha-envio | sair
+	Tipo  string `json:"tipo"` // nova | mudou | sincronizando | pronto | aplicando | aplicado | preferencias | enviada | falha-envio | sair
 	Feito int    `json:"feito,omitempty"`
 	Total int    `json:"total,omitempty"`
 	Erro  string `json:"erro,omitempty"`
 	Envio string `json:"envio,omitempty"`
+	Novas []Nova `json:"novas,omitempty"` // as que acabaram de chegar à entrada
+}
+
+// Nova é o que a notificação mostra de uma mensagem que chegou.
+type Nova struct {
+	ID       int64  `json:"id"`
+	Conversa int64  `json:"conversa"`
+	De       Pessoa `json:"de"`
+	Assunto  string `json:"assunto"`
+	Previa   string `json:"previa"`
 }
 
 const (
 	folgaOciosa    = 10 * time.Minute // sem ninguém usando, a conta desconecta
 	intervaloRonda = 60 * time.Second // conferência geral, caso um aviso se perca
+	folgaNova      = 5 * time.Minute  // mais velha que isso, não vale uma notificação
 	rondaEmUso     = 20 * time.Second // a mesma, com alguém de olho na tela
 )
 
 // Gerente mantém uma Conta viva por caixa em uso.
 type Gerente struct {
 	BD        *sql.DB
-	Servidor  Servidor
-	SMTP      SMTP
 	SenhaCaiu func(contaID int64) // chamado quando o mailcow passa a recusar a senha
 	Cofre     Cofre
+	rede      atomic.Pointer[rede]
 	agenda    chan struct{} // acorda a agenda dos envios programados
 	mu        sync.Mutex
 	contas    map[int64]*Conta
 	ajudantes semaforo
+}
+
+type rede struct {
+	imap Servidor
+	smtp SMTP
+}
+
+func (g *Gerente) Servidor() Servidor { return g.rede.Load().imap }
+func (g *Gerente) SMTP() SMTP         { return g.rede.Load().smtp }
+
+// Trocar passa a usar outros servidores. As contas ligadas ao antigo se encerram, mandando o
+// que estiver pendente; o navegador reconecta sozinho.
+func (g *Gerente) Trocar(imap Servidor, smtp SMTP) {
+	antes := g.rede.Swap(&rede{imap, smtp})
+	if antes == nil || antes.imap == imap {
+		return
+	}
+	g.mu.Lock()
+	velhas := g.contas
+	g.contas = nil
+	g.mu.Unlock()
+	for _, c := range velhas {
+		go c.encerrar()
+	}
 }
 
 // semaforo limita as conexões extras somadas de todas as caixas.
@@ -108,7 +142,7 @@ func (g *Gerente) Conta(id int64, email, senha string) *Conta {
 	c := &Conta{ID: id, Email: email, senha: senha, g: g, log: slog.With("conta", id),
 		gatilho: make(chan struct{}, 1), parar: parar, fim: make(chan struct{}),
 		ouvintes: map[chan Evento]bool{}, ultimo: time.Now(), ctx: ctx}
-	abrir := func() (*imapclient.Client, error) { return g.Servidor.conectar(email, senha, nil) }
+	abrir := func() (*imapclient.Client, error) { return g.Servidor().conectar(email, senha, nil) }
 	c.sinc.abrir, c.uso.abrir, c.procura.abrir, c.escrita.abrir = abrir, abrir, abrir, abrir
 	g.contas[id] = c
 	go c.rodar(ctx)
@@ -307,7 +341,7 @@ func (c *Conta) escutar(ctx context.Context) {
 	}
 	for ctx.Err() == nil {
 		err := func() error {
-			cli, err := c.g.Servidor.conectar(c.Email, c.senha, h)
+			cli, err := c.g.Servidor().conectar(c.Email, c.senha, h)
 			if err != nil {
 				return err
 			}

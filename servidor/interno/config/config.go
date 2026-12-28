@@ -6,34 +6,44 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
 // Dominio liga um endereço do webmail (host) a um domínio de e-mail.
 type Dominio struct {
-	Host    string // ex.: webmail.dominio1.com.br (ou host:porta)
-	Dominio string // ex.: dominio1.com.br
-	Nome    string // nome amigável mostrado no login
+	Host    string `json:"host"`    // ex.: webmail.dominio1.com.br (ou host:porta)
+	Dominio string `json:"dominio"` // ex.: dominio1.com.br
+	Nome    string `json:"nome"`    // nome amigável mostrado no login
+}
+
+// Ajustes é o que o administrador muda pelo painel. As variáveis de ambiente dão o valor
+// inicial; depois que algo é salvo no painel, vale o que está no banco.
+type Ajustes struct {
+	Imap         string    `json:"imap"`
+	Smtp         string    `json:"smtp"`
+	Sieve        string    `json:"sieve"`    // filtros
+	Inseguro     bool      `json:"inseguro"` // aceita certificado autoassinado no IMAP, SMTP, filtros e API
+	Dav          string    `json:"dav"`      // contatos
+	DavInseguro  bool      `json:"davInseguro"`
+	MailcowURL   string    `json:"mailcow"` // API do mailcow: troca de senha e lista de apelidos
+	AvisosEmail  string    `json:"avisos"`  // conta que manda os códigos e avisos de segurança
+	Dominios     []Dominio `json:"dominios"`
+	MailcowChave string    `json:"-"`
+	AvisosSenha  string    `json:"-"`
 }
 
 type Config struct {
+	Ajustes
 	Escuta            string
 	BancoDSN          string
 	Segredo           []byte
-	ImapEndereco      string
-	ImapInseguro      bool   // aceita certificado autoassinado (só em teste)
-	SieveEndereco     string // filtros; o certificado segue a regra do IMAP
-	SMTPEndereco      string // envio; o certificado segue a regra do IMAP
-	DavURL            string
-	DavInseguro       bool
-	MailcowURL        string // API do mailcow: troca de senha e lista de apelidos
-	MailcowChave      string
-	AvisosEmail       string // conta que manda os códigos e avisos de segurança
-	AvisosSenha       string
 	CookieSeguro      bool
-	Dominios          map[string]Dominio
 	ProxiesConfiaveis []netip.Prefix
+	porHost           map[string]Dominio
 }
 
 // valor lê a variável ou, se houver NOME_ARQUIVO, o conteúdo desse arquivo. Assim as
@@ -61,40 +71,30 @@ func obrigatoria(nome string, faltam *[]string) string {
 	return v
 }
 
-// Ler monta a configuração e explica o que faltar.
+// Ler monta a configuração e explica o que faltar. O servidor de e-mail e os domínios podem
+// ficar para o painel do administrador.
 func Ler() (*Config, error) {
 	var faltam []string
 	c := &Config{
 		Escuta:       os.Getenv("HMAIL_ESCUTA"),
 		BancoDSN:     obrigatoria("HMAIL_BANCO_DSN", &faltam),
 		Segredo:      []byte(obrigatoria("HMAIL_SEGREDO", &faltam)),
-		ImapEndereco: obrigatoria("HMAIL_IMAP", &faltam),
-		ImapInseguro: os.Getenv("HMAIL_IMAP_CERTIFICADO_INSEGURO") == "sim",
-		DavURL:       strings.TrimRight(obrigatoria("HMAIL_DAV_URL", &faltam), "/"),
-		DavInseguro:  os.Getenv("HMAIL_DAV_CERTIFICADO_INSEGURO") == "sim",
 		CookieSeguro: os.Getenv("HMAIL_COOKIE_SEGURO") != "nao",
 	}
 	if c.Escuta == "" {
 		c.Escuta = ":8080"
 	}
-	if c.SieveEndereco = os.Getenv("HMAIL_SIEVE"); c.SieveEndereco == "" {
-		if h, _, err := net.SplitHostPort(c.ImapEndereco); err == nil {
-			c.SieveEndereco = net.JoinHostPort(h, "4190")
-		}
+	a := Ajustes{
+		Imap: os.Getenv("HMAIL_IMAP"), Smtp: os.Getenv("HMAIL_SMTP"), Sieve: os.Getenv("HMAIL_SIEVE"), Dav: os.Getenv("HMAIL_DAV_URL"),
+		Inseguro: os.Getenv("HMAIL_IMAP_CERTIFICADO_INSEGURO") == "sim", DavInseguro: os.Getenv("HMAIL_DAV_CERTIFICADO_INSEGURO") == "sim",
+		MailcowURL: os.Getenv("HMAIL_MAILCOW_API"), AvisosEmail: os.Getenv("HMAIL_AVISOS_EMAIL"),
 	}
-	if c.SMTPEndereco = os.Getenv("HMAIL_SMTP"); c.SMTPEndereco == "" {
-		if h, _, err := net.SplitHostPort(c.ImapEndereco); err == nil {
-			c.SMTPEndereco = net.JoinHostPort(h, "465")
-		}
+	if a.MailcowURL != "" {
+		a.MailcowChave = obrigatoria("HMAIL_MAILCOW_API_CHAVE", &faltam)
 	}
-	c.MailcowURL = strings.TrimRight(os.Getenv("HMAIL_MAILCOW_API"), "/")
-	if c.MailcowURL != "" {
-		c.MailcowChave = obrigatoria("HMAIL_MAILCOW_API_CHAVE", &faltam)
+	if a.AvisosEmail != "" {
+		a.AvisosSenha = obrigatoria("HMAIL_AVISOS_SENHA", &faltam)
 	}
-	if c.AvisosEmail = strings.ToLower(os.Getenv("HMAIL_AVISOS_EMAIL")); c.AvisosEmail != "" {
-		c.AvisosSenha = obrigatoria("HMAIL_AVISOS_SENHA", &faltam)
-	}
-	lista := obrigatoria("HMAIL_DOMINIOS", &faltam)
 	if len(faltam) > 0 {
 		return nil, fmt.Errorf("faltam variáveis de ambiente: %s", strings.Join(faltam, ", "))
 	}
@@ -102,7 +102,7 @@ func Ler() (*Config, error) {
 		return nil, fmt.Errorf("HMAIL_SEGREDO precisa ter pelo menos 32 caracteres")
 	}
 	var err error
-	if c.Dominios, err = lerDominios(lista); err != nil {
+	if a.Dominios, err = lerDominios(os.Getenv("HMAIL_DOMINIOS")); err != nil {
 		return nil, err
 	}
 	for _, p := range strings.Split(os.Getenv("HMAIL_PROXIES_CONFIAVEIS"), ",") {
@@ -115,8 +115,107 @@ func Ler() (*Config, error) {
 		}
 		c.ProxiesConfiaveis = append(c.ProxiesConfiaveis, pre)
 	}
-	return c, nil
+	return c.Com(a)
 }
+
+// Com devolve uma cópia da configuração com outros ajustes, já conferidos e completados.
+func (c *Config) Com(a Ajustes) (*Config, error) {
+	if err := a.arrumar(); err != nil {
+		return nil, err
+	}
+	n := *c
+	n.Ajustes, n.porHost = a, map[string]Dominio{}
+	for _, d := range a.Dominios {
+		n.porHost[d.Host] = d
+	}
+	return &n, nil
+}
+
+var (
+	ehDominio = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$`)
+	ehHost    = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$`)
+)
+
+// arrumar limpa, completa o que se deduz do IMAP e confere os ajustes.
+func (a *Ajustes) arrumar() error {
+	for _, x := range []struct {
+		v    *string
+		nome string
+	}{{&a.Imap, "IMAP"}, {&a.Smtp, "SMTP"}, {&a.Sieve, "filtros"}} {
+		if *x.v = strings.ToLower(strings.TrimSpace(*x.v)); *x.v == "" {
+			continue
+		}
+		h, p, err := net.SplitHostPort(*x.v)
+		n, errP := strconv.Atoi(p)
+		if err != nil || errP != nil || h == "" || n < 1 || n > 65535 {
+			return fmt.Errorf("o endereço do servidor de %s precisa ser servidor:porta (ex.: mail.exemplo.com.br:993)", x.nome)
+		}
+	}
+	if h, _, err := net.SplitHostPort(a.Imap); err == nil {
+		if a.Smtp == "" {
+			a.Smtp = net.JoinHostPort(h, "465")
+		}
+		if a.Sieve == "" {
+			a.Sieve = net.JoinHostPort(h, "4190")
+		}
+	}
+	for _, x := range []struct {
+		v    *string
+		nome string
+	}{{&a.Dav, "dos contatos"}, {&a.MailcowURL, "da API do mailcow"}} {
+		if *x.v = strings.TrimRight(strings.TrimSpace(*x.v), "/"); *x.v == "" {
+			continue
+		}
+		if u, err := url.Parse(*x.v); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("o endereço %s precisa começar com https://", x.nome)
+		}
+	}
+	a.MailcowURL = strings.TrimSuffix(a.MailcowURL, "/api/v1")
+	if a.MailcowChave = strings.TrimSpace(a.MailcowChave); a.MailcowURL == "" {
+		a.MailcowChave = ""
+	} else if a.MailcowChave == "" {
+		return fmt.Errorf("informe a chave da API do mailcow")
+	}
+	if a.AvisosEmail = strings.ToLower(strings.TrimSpace(a.AvisosEmail)); a.AvisosEmail == "" {
+		a.AvisosSenha = ""
+	} else if local, dom, _ := strings.Cut(a.AvisosEmail, "@"); local == "" || strings.ContainsAny(local, " \t\r\n<>") || !ehDominio.MatchString(dom) {
+		return fmt.Errorf("a caixa de avisos precisa ser um endereço de e-mail completo")
+	} else if a.AvisosSenha == "" {
+		return fmt.Errorf("informe a senha da caixa de avisos")
+	}
+	vistos := map[string]bool{}
+	ds := make([]Dominio, 0, len(a.Dominios))
+	for _, d := range a.Dominios {
+		d.Host = strings.ToLower(strings.TrimSpace(d.Host))
+		d.Dominio = strings.ToLower(strings.TrimSpace(d.Dominio))
+		d.Nome = strings.Join(strings.Fields(d.Nome), " ")
+		if d.Host == "" || d.Dominio == "" {
+			return fmt.Errorf("informe o endereço do webmail e o domínio de e-mail")
+		}
+		if !ehHost.MatchString(d.Host) {
+			return fmt.Errorf("%q não é um endereço de webmail; use só o nome, sem https:// (ex.: webmail.exemplo.com.br)", d.Host)
+		}
+		if !ehDominio.MatchString(d.Dominio) {
+			return fmt.Errorf("%q não é um domínio de e-mail", d.Dominio)
+		}
+		if vistos[d.Host] {
+			return fmt.Errorf("o endereço %s está repetido", d.Host)
+		}
+		vistos[d.Host] = true
+		if d.Nome == "" {
+			d.Nome = d.Dominio
+		}
+		if len([]rune(d.Nome)) > 100 {
+			return fmt.Errorf("o nome %q é longo demais", d.Nome)
+		}
+		ds = append(ds, d)
+	}
+	a.Dominios = ds
+	return nil
+}
+
+// Pronto: já dá para alguém entrar.
+func (c *Config) Pronto() bool { return c.Imap != "" && len(c.Dominios) > 0 }
 
 // TrocaSenha: há como mudar a senha das caixas.
 func (c *Config) TrocaSenha() bool { return c.MailcowURL != "" }
@@ -125,8 +224,8 @@ func (c *Config) TrocaSenha() bool { return c.MailcowURL != "" }
 func (c *Config) RecuperaSenha() bool { return c.TrocaSenha() && c.AvisosEmail != "" }
 
 // lerDominios entende "host=dominio|Nome, host2=dominio2|Nome 2".
-func lerDominios(lista string) (map[string]Dominio, error) {
-	m := map[string]Dominio{}
+func lerDominios(lista string) ([]Dominio, error) {
+	var r []Dominio
 	for _, item := range strings.Split(lista, ",") {
 		if item = strings.TrimSpace(item); item == "" {
 			continue
@@ -136,37 +235,23 @@ func lerDominios(lista string) (map[string]Dominio, error) {
 			return nil, fmt.Errorf("HMAIL_DOMINIOS: %q deveria ser host=dominio|Nome", item)
 		}
 		dom, nome, _ := strings.Cut(resto, "|")
-		d := Dominio{
-			Host:    strings.ToLower(strings.TrimSpace(host)),
-			Dominio: strings.ToLower(strings.TrimSpace(dom)),
-			Nome:    strings.TrimSpace(nome),
-		}
-		if d.Host == "" || d.Dominio == "" {
-			return nil, fmt.Errorf("HMAIL_DOMINIOS: %q está incompleto", item)
-		}
-		if d.Nome == "" {
-			d.Nome = d.Dominio
-		}
-		m[d.Host] = d
+		r = append(r, Dominio{Host: host, Dominio: dom, Nome: nome})
 	}
-	if len(m) == 0 {
-		return nil, fmt.Errorf("HMAIL_DOMINIOS está vazio")
-	}
-	return m, nil
+	return r, nil
 }
 
 // DominioDoHost acha o domínio pelo cabeçalho Host. Só vale o que está cadastrado:
 // primeiro com a porta, depois sem ela.
 func (c *Config) DominioDoHost(host string) (Dominio, bool) {
 	host = strings.ToLower(strings.TrimSpace(host))
-	if d, ok := c.Dominios[host]; ok {
+	if d, ok := c.porHost[host]; ok {
 		return d, true
 	}
 	if h, _, err := net.SplitHostPort(host); err == nil {
-		d, ok := c.Dominios[strings.TrimSuffix(h, ".")]
+		d, ok := c.porHost[strings.TrimSuffix(h, ".")]
 		return d, ok
 	}
-	d, ok := c.Dominios[strings.TrimSuffix(host, ".")]
+	d, ok := c.porHost[strings.TrimSuffix(host, ".")]
 	return d, ok
 }
 

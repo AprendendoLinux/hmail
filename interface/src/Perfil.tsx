@@ -44,7 +44,7 @@ export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
 }
 
 /** Diálogo com um formulário que mostra o erro do servidor sem perder o que foi digitado. */
-function Formulario({ titulo, botao, fechar, enviar, children, cancelar = "Cancelar" }: { titulo: string; botao: string; fechar: () => void; enviar: (d: FormData) => Promise<void>; children: React.ReactNode; cancelar?: string }) {
+export function Formulario({ titulo, botao, fechar, enviar, children, cancelar = "Cancelar" }: { titulo: string; botao: string; fechar: () => void; enviar: (d: FormData) => Promise<void>; children: React.ReactNode; cancelar?: string }) {
   const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
   return (
     <Dialogo titulo={titulo} fechar={fechar}>

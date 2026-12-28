@@ -4,6 +4,7 @@ import { EditorAssinatura } from "./Compositor";
 import { Botao, Dialogo, Icone } from "./pecas";
 import { Perfil } from "./Perfil";
 import { aplicarTema, type Tema } from "./tema";
+import { aceitaNotificar, avisos, mudarAvisos, tocar } from "./notificar";
 import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
 
@@ -39,6 +40,7 @@ function Geral({ verAtalhos, pref, mudarPref, avisar }: Pick<Props, "verAtalhos"
       </section>
       {opcoes("resposta", "Resposta padrão", [[false, "Responder", "O botão de resposta responde só para quem enviou."], [true, "Responder a todos", "O botão de resposta inclui todos os destinatários."]], pref.responderTodos, (v) => mudarPref({ responderTodos: v }))}
       {opcoes("agrupar", "Lista de mensagens", [[true, "Agrupar por conversa", "As respostas ficam juntas, em uma linha só, como no Gmail."], [false, "Mensagens individuais", "Cada mensagem aparece em sua própria linha. Arquivar, excluir ou marcar vale só para ela."]], pref.agrupar, (v) => mudarPref({ agrupar: v }))}
+      <Avisos avisar={avisar} />
       {opcoes("atalhos", "Atalhos do teclado", [[false, "Desativados", ""], [true, "Ativados", "Os mesmos do Gmail: c para escrever, r para responder, e para arquivar..."]], pref.atalhos, (v) => mudarPref({ atalhos: v }))}
       <button type="button" className="texto" onClick={verAtalhos}><Icone n="keyboard" />Ver a lista de atalhos</button>
       <Assinaturas {...{ pref, mudarPref, avisar }} />
@@ -130,5 +132,25 @@ function Filtros({ pastas, avisar, abrirPainel, versao }: Pick<Props, "pastas" |
         </Dialogo>
       )}
     </section>
+  );
+}
+
+/** Notificações e som: valem só para este navegador, que é quem dá a permissão. */
+function Avisos({ avisar }: { avisar: (t: string) => void }) {
+  const [a, setA] = useState(avisos), aceita = aceitaNotificar();
+  const mudar = (m: Partial<typeof a>) => setA(mudarAvisos(m));
+  const ligar = async (v: boolean) => {
+    if (!v) return mudar({ notificar: false });
+    if ((await Notification.requestPermission()) !== "granted") return avisar("O navegador bloqueou as notificações. Libere-as no cadeado ao lado do endereço.");
+    mudar({ notificar: true });
+    new Notification("Notificações ativadas", { body: "Você será avisado quando chegar um e-mail.", icon: "/hmail-192.png", tag: "hmail-teste" });
+  };
+  return (
+    <fieldset className="opcoes"><legend>Quando chegar um e-mail</legend>
+      <label className="opcao"><input type="checkbox" checked={a.notificar && aceita} disabled={!aceita} onChange={(e) => ligar(e.target.checked)} /><span><strong>Mostrar uma notificação na área de trabalho</strong>
+        <small>{aceita ? "Aparece quando você está em outra aba ou programa." : window.isSecureContext ? "Este navegador não oferece notificações." : "Só funciona com o site em HTTPS."}</small></span></label>
+      <label className="opcao"><input type="checkbox" checked={a.som} onChange={(e) => { mudar({ som: e.target.checked }); if (e.target.checked) tocar(); }} /><span><strong>Tocar um som</strong></span></label>
+      <p className="explica">Vale para este navegador, com o Hmail aberto em alguma aba.</p>
+    </fieldset>
   );
 }

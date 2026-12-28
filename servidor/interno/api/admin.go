@@ -1,0 +1,391 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"hmail/interno/admin"
+	"hmail/interno/config"
+	"hmail/interno/contatos"
+	"hmail/interno/correio"
+	"hmail/interno/filtros"
+	"hmail/interno/mailcow"
+)
+
+const cookieAdmin = "hmail_admin"
+
+// ajustesDaTela é o que o painel manda. Um segredo vazio quer dizer "continua o mesmo".
+type ajustesDaTela struct {
+	config.Ajustes
+	Chave string `json:"mailcowChave"`
+	Senha string `json:"avisosSenha"`
+}
+
+// juntar completa os segredos com os que já estão em uso. Um segredo guardado nunca segue para
+// outro endereço: quem muda o destino precisa digitá-lo de novo.
+func (e ajustesDaTela) juntar(em config.Ajustes) (config.Ajustes, error) {
+	a := e.Ajustes
+	if a.MailcowChave = strings.TrimSpace(e.Chave); a.MailcowChave == "" && a.MailcowURL != "" && em.MailcowChave != "" {
+		if !mesmoServidor(a.MailcowURL, em.MailcowURL) {
+			return a, correio.ErrPedido("o endereço da API mudou; digite a chave de novo")
+		}
+		a.MailcowChave = em.MailcowChave
+	}
+	if a.AvisosSenha = e.Senha; a.AvisosSenha == "" && a.AvisosEmail != "" && em.AvisosSenha != "" {
+		if !strings.EqualFold(strings.TrimSpace(a.AvisosEmail), em.AvisosEmail) {
+			return a, correio.ErrPedido("a caixa de avisos mudou; digite a senha dela")
+		}
+		a.AvisosSenha = em.AvisosSenha
+	}
+	return a, nil
+}
+
+func mesmoServidor(a, b string) bool {
+	x, err1 := url.Parse(strings.TrimSpace(a))
+	y, err2 := url.Parse(b)
+	return err1 == nil && err2 == nil && x.Scheme == y.Scheme && strings.EqualFold(x.Host, y.Host)
+}
+
+type fAdmin func(http.ResponseWriter, *http.Request, *admin.Admin) error
+
+func (a *API) soAdmin(f fAdmin) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		k, err := r.Cookie(cookieAdmin)
+		if err != nil {
+			falhar(w, http.StatusUnauthorized, admin.ErrSessao.Error())
+			return
+		}
+		x, err := a.Admin.Abrir(r.Context(), k.Value)
+		if errors.Is(err, admin.ErrSessao) {
+			falhar(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		if err == nil {
+			err = f(w, r, x)
+		}
+		if err != nil && r.Context().Err() == nil {
+			a.responderErro(w, err)
+		}
+	}
+}
+
+func (a *API) biscoitoAdmin(valor string, idade int) *http.Cookie {
+	return &http.Cookie{Name: cookieAdmin, Value: valor, Path: "/api/admin", MaxAge: idade, HttpOnly: true, Secure: a.sv().Cfg.CookieSeguro, SameSite: http.SameSiteStrictMode}
+}
+
+func (a *API) rotasAdmin(m *http.ServeMux) {
+	porIP, porNome := novoLimite(10, 15*time.Minute), novoLimite(30, 15*time.Minute)
+	entrar := func(w http.ResponseWriter, r *http.Request, usuario, senha string) error {
+		v, err := a.Admin.Entrar(r.Context(), usuario, senha, r.UserAgent())
+		if err != nil {
+			return err
+		}
+		http.SetCookie(w, a.biscoitoAdmin(v, int(admin.Validade.Seconds())))
+		return responder(w, map[string]string{"usuario": strings.ToLower(strings.TrimSpace(usuario))})
+	}
+	// aberta atende sem sessão, com limite de tentativas. Só o erro de senha ou código conta.
+	aberta := func(f func(http.ResponseWriter, *http.Request, map[string]string) error) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var e map[string]string
+			if err := ler(w, r, &e); err != nil {
+				falhar(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			ip, nome := a.ip(r), strings.ToLower(strings.TrimSpace(e["usuario"]))
+			if !porIP.tentar(ip) {
+				falhar(w, http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos")
+				return
+			}
+			if !porNome.tentar(nome) {
+				porIP.perdoar(ip)
+				falhar(w, http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos")
+				return
+			}
+			err := f(w, r, e)
+			if errors.Is(err, admin.ErrLogin) || errors.Is(err, admin.ErrCodigo) {
+				slog.Warn("painel: acesso recusado", "ip", ip)
+				falhar(w, http.StatusUnauthorized, err.Error())
+				return
+			}
+			porIP.perdoar(ip)
+			porNome.perdoar(nome)
+			if err != nil {
+				a.responderErro(w, err)
+				return
+			}
+			slog.Info("painel: entrada", "admin", nome, "ip", ip)
+		}
+	}
+	m.HandleFunc("GET /api/admin/estado", func(w http.ResponseWriter, r *http.Request) {
+		falta, err := a.Admin.Falta(r.Context())
+		if err != nil {
+			erroInterno(w, err)
+			return
+		}
+		usuario := ""
+		if k, err := r.Cookie(cookieAdmin); err == nil {
+			if x, err := a.Admin.Abrir(r.Context(), k.Value); err == nil {
+				usuario = x.Usuario
+			}
+		}
+		responder(w, map[string]any{"criar": falta, "usuario": usuario, "versao": a.Versao})
+	})
+	m.HandleFunc("POST /api/admin/criar", aberta(func(w http.ResponseWriter, r *http.Request, e map[string]string) error {
+		if err := a.Admin.Primeiro(r.Context(), e["codigo"], e["usuario"], e["senha"]); err != nil {
+			return err
+		}
+		return entrar(w, r, e["usuario"], e["senha"])
+	}))
+	m.HandleFunc("POST /api/admin/entrar", aberta(func(w http.ResponseWriter, r *http.Request, e map[string]string) error {
+		return entrar(w, r, e["usuario"], e["senha"])
+	}))
+	m.HandleFunc("POST /api/admin/sair", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		http.SetCookie(w, a.biscoitoAdmin("", -1))
+		return ou(w, map[string]bool{"ok": true}, a.Admin.Sair(r.Context(), x))
+	}))
+	m.HandleFunc("GET /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+		return responder(w, a.telaAjustes(r.Context()))
+	}))
+	// Um salvamento por vez, para o que está em uso ser sempre o último gravado.
+	var salvando sync.Mutex
+	m.HandleFunc("PUT /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		salvando.Lock()
+		defer salvando.Unlock()
+		// Só muda o que veio no pedido.
+		em := a.sv().Cfg.Ajustes
+		e := ajustesDaTela{Ajustes: em}
+		e.Dominios = nil
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		if e.Dominios == nil {
+			e.Dominios = em.Dominios
+		}
+		aj, err := e.juntar(em)
+		if err != nil {
+			return err
+		}
+		cfg, err := a.sv().Cfg.Com(aj)
+		if err != nil {
+			return correio.ErrPedido(err.Error())
+		}
+		if err := a.Admin.Gravar(r.Context(), x.Usuario, cfg.Ajustes); err != nil {
+			return err
+		}
+		a.Aplicar(cfg)
+		slog.Info("painel: ajustes salvos", "admin", x.Usuario)
+		return responder(w, a.telaAjustes(r.Context()))
+	}))
+	m.HandleFunc("DELETE /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		salvando.Lock()
+		defer salvando.Unlock()
+		if !a.Inicial.Pronto() {
+			return correio.ErrPedido("o docker-compose não tem a configuração completa para voltar a ela")
+		}
+		if err := a.Admin.Descartar(r.Context()); err != nil {
+			return err
+		}
+		a.Aplicar(a.Inicial)
+		slog.Info("painel: de volta às variáveis de ambiente", "admin", x.Usuario)
+		return responder(w, a.telaAjustes(r.Context()))
+	}))
+	m.HandleFunc("POST /api/admin/testar", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+		em := a.sv().Cfg.Ajustes
+		e := struct {
+			ajustesDaTela
+			Que  string `json:"que"`
+			Para string `json:"para"`
+		}{ajustesDaTela: ajustesDaTela{Ajustes: em}}
+		e.Dominios = nil
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		aj, err := e.juntar(em)
+		if err != nil {
+			return err
+		}
+		aj.Dominios = nil
+		// Cada teste precisa só da parte dele.
+		if e.Que != "api" && e.Que != "avisos" {
+			aj.MailcowURL, aj.AvisosEmail = "", ""
+		} else if e.Que == "api" {
+			aj.AvisosEmail = ""
+		} else {
+			aj.MailcowURL = ""
+		}
+		cfg, err := a.sv().Cfg.Com(aj)
+		if err != nil {
+			return correio.ErrPedido(err.Error())
+		}
+		ctx, cancela := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancela()
+		t, err := testar(ctx, cfg, e.Que, strings.TrimSpace(e.Para))
+		return ou(w, map[string]string{"detalhe": t}, err)
+	}))
+	m.HandleFunc("GET /api/admin/dominios", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+		mc := a.sv().Mailcow
+		if mc == nil {
+			return responder(w, []string{})
+		}
+		ds, err := mc.Dominios(r.Context())
+		return ou(w, ds, err)
+	}))
+	m.HandleFunc("GET /api/admin/resumo", a.soAdmin(a.resumo))
+	m.HandleFunc("GET /api/admin/contas", a.soAdmin(a.contasAdmin))
+	m.HandleFunc("DELETE /api/admin/contas/{id}/sessoes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		id := numero(r.PathValue("id"))
+		slog.Info("painel: conta desconectada", "admin", x.Usuario, "conta", id)
+		return ou(w, map[string]bool{"ok": true}, a.Sessoes.EncerrarDaConta(r.Context(), id))
+	}))
+	m.HandleFunc("GET /api/admin/admins", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+		l, err := a.Admin.Listar(r.Context())
+		return ou(w, l, err)
+	}))
+	m.HandleFunc("POST /api/admin/admins", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		var e struct{ Usuario, Senha string }
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		slog.Info("painel: novo administrador", "admin", x.Usuario, "novo", e.Usuario)
+		return ou(w, map[string]bool{"ok": true}, a.Admin.Criar(r.Context(), e.Usuario, e.Senha))
+	}))
+	m.HandleFunc("DELETE /api/admin/admins/{id}", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		slog.Info("painel: administrador removido", "admin", x.Usuario, "removido", r.PathValue("id"))
+		return ou(w, map[string]bool{"ok": true}, a.Admin.Remover(r.Context(), x, numero(r.PathValue("id"))))
+	}))
+	m.HandleFunc("POST /api/admin/senha", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		var e struct{ Atual, Nova string }
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		if !porNome.tentar(x.Usuario) {
+			return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
+		}
+		err := a.Admin.TrocarSenha(r.Context(), x, e.Atual, e.Nova)
+		if err == nil {
+			porNome.perdoar(x.Usuario)
+		}
+		return ou(w, map[string]bool{"ok": true}, err)
+	}))
+}
+
+// telaAjustes mostra os ajustes em uso, sem os segredos: só se existem.
+func (a *API) telaAjustes(ctx context.Context) map[string]any {
+	c := a.sv().Cfg.Ajustes
+	if c.Dominios == nil {
+		c.Dominios = []config.Dominio{}
+	}
+	quando, quem := a.Admin.Alterado(ctx)
+	return map[string]any{"ajustes": c, "temChave": c.MailcowChave != "", "temSenha": c.AvisosSenha != "", "alterado": quando, "por": quem, "temInicial": a.Inicial.Pronto()}
+}
+
+func testar(ctx context.Context, c *config.Config, que, para string) (string, error) {
+	switch que {
+	case "imap":
+		return correio.Servidor{Endereco: c.Imap, Inseguro: c.Inseguro}.Testar()
+	case "smtp":
+		return correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}.Testar()
+	case "sieve":
+		return filtros.Novo(c.Sieve, c.Inseguro).Testar()
+	case "dav":
+		return contatos.Novo(c.Dav, c.DavInseguro).Testar(ctx)
+	case "api":
+		if c.MailcowURL == "" {
+			return "", correio.ErrPedido("informe o endereço da API")
+		}
+		return mailcow.Novo(c.MailcowURL, c.MailcowChave, c.Inseguro).Testar(ctx)
+	case "avisos":
+		if c.AvisosEmail == "" {
+			return "", correio.ErrPedido("informe a caixa de avisos")
+		}
+		if !strings.Contains(para, "@") || strings.ContainsAny(para, " \r\n<>,") {
+			return "", correio.ErrPedido("informe um e-mail para receber o teste")
+		}
+		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha}
+		if err := av.Enviar(para, "Teste do Hmail", "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a caixa de avisos está funcionando."); err != nil {
+			if errors.Is(err, correio.ErrSenhaEnvio) {
+				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de avisos")
+			}
+			return "", correio.ErrPedido(err.Error())
+		}
+		return "Mensagem de teste enviada para " + para, nil
+	}
+	return "", correio.ErrPedido("teste desconhecido")
+}
+
+type situacao struct {
+	Que     string `json:"que"`
+	Ligado  bool   `json:"ligado"`
+	Ok      bool   `json:"ok"`
+	Detalhe string `json:"detalhe"`
+}
+
+// resumo é a primeira tela: números e o estado de cada serviço, conferidos na hora.
+func (a *API) resumo(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+	c := a.sv().Cfg
+	var n struct {
+		Contas     int `json:"contas"`
+		Hoje       int `json:"hoje"`
+		Sessoes    int `json:"sessoes"`
+		Programado int `json:"programados"`
+	}
+	if err := a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM contas),
+		(SELECT COUNT(DISTINCT conta_id) FROM sessoes WHERE vista_em > UTC_TIMESTAMP() - INTERVAL 1 DAY),
+		(SELECT COUNT(*) FROM sessoes WHERE expira_em > UTC_TIMESTAMP()),
+		(SELECT COUNT(*) FROM envios WHERE quando IS NOT NULL AND pendente)`).Scan(&n.Contas, &n.Hoje, &n.Sessoes, &n.Programado); err != nil {
+		return err
+	}
+	ctx, cancela := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancela()
+	s := []situacao{{"imap", c.Imap != "", false, ""}, {"smtp", c.Smtp != "", false, ""}, {"sieve", c.Sieve != "", false, ""}, {"dav", c.Dav != "", false, ""}, {"api", c.MailcowURL != "", false, ""}}
+	var wg sync.WaitGroup
+	for i := range s {
+		if s[i].Ligado {
+			wg.Go(func() {
+				t, err := testar(ctx, c, s[i].Que, "")
+				if s[i].Ok, s[i].Detalhe = err == nil, t; err != nil {
+					s[i].Detalhe = err.Error()
+				}
+			})
+		}
+	}
+	wg.Wait()
+	return responder(w, map[string]any{"numeros": n, "servicos": s, "dominios": len(c.Dominios), "avisos": c.AvisosEmail != "", "versao": a.Versao})
+}
+
+func (a *API) contasAdmin(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+	type conta struct {
+		ID      int64      `json:"id"`
+		Email   string     `json:"email"`
+		Nome    string     `json:"nome"`
+		Desde   time.Time  `json:"desde"`
+		Visto   *time.Time `json:"visto"`
+		Sessoes int        `json:"sessoes"`
+		Mensag  int        `json:"mensagens"`
+	}
+	rs, err := a.Sessoes.BD.QueryContext(r.Context(), `SELECT c.id, c.email, c.nome, c.criada_em, s.visto, COALESCE(s.n, 0), (SELECT COUNT(*) FROM mensagens m WHERE m.conta_id = c.id)
+		FROM contas c LEFT JOIN (SELECT conta_id, MAX(vista_em) visto, COUNT(*) n FROM sessoes WHERE expira_em > UTC_TIMESTAMP() GROUP BY conta_id) s ON s.conta_id = c.id ORDER BY s.visto IS NULL, s.visto DESC, c.email LIMIT 1000`)
+	if err != nil {
+		return err
+	}
+	defer rs.Close()
+	l := []conta{}
+	for rs.Next() {
+		var c conta
+		if err := rs.Scan(&c.ID, &c.Email, &c.Nome, &c.Desde, &c.Visto, &c.Sessoes, &c.Mensag); err != nil {
+			return fmt.Errorf("lendo as contas: %w", err)
+		}
+		l = append(l, c)
+	}
+	if err := rs.Err(); err != nil {
+		return err
+	}
+	return responder(w, l)
+}

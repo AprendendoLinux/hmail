@@ -102,9 +102,15 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 
 A senha das contas de teste está em `dados/senha-contas-teste`.
 
+## Publicar uma versão
+
+Ao receber uma tag `vX.Y.Z`, o GitHub Actions testa, publica `ghcr.io/aprendendolinux/hmail:X.Y.Z` e cria a release (texto em `notas/vX.Y.Z.md`). A versão do código precisa ser a mesma da tag. Em produção, atualize o número da imagem na stack, pelo Portainer.
+
+O compose de produção é o `docker-compose.producao.yml`. Ele não tem senhas: cada segredo pode vir de um arquivo, com o nome da variável terminado em `_ARQUIVO` (ex.: `HMAIL_SEGREDO_ARQUIVO`).
+
 ## Antes de ir para produção
 
-- **fail2ban do mailcow:** todos os logins chegam do IP do Hmail. Libere esse IP em *Configuração > Fail2ban > Lista de permissões*, senão poucos erros de senha bloqueiam todo mundo. O Hmail tem o próprio limite: 8 erros por conta e 20 por IP a cada 15 minutos.
+- **Bloqueio do mailcow (netfilter):** todos os logins chegam com o IP do Hmail. No mesmo servidor, o IP é privado e o mailcow o ignora. Em servidores separados, libere o IP do Hmail em *Configuração > Fail2ban > Lista de permissões*, senão poucos erros de senha bloqueiam todo mundo. O Hmail tem o próprio limite: 8 erros por conta e 20 por IP a cada 15 minutos.
 - **Proxy reverso:** informe a rede dele em `HMAIL_PROXIES_CONFIAVEIS` (ex.: `172.18.0.0/16`), para o limite valer por pessoa, e não por proxy.
 - Retire as opções `*_CERTIFICADO_INSEGURO` e `HMAIL_COOKIE_SEGURO: "nao"`.
 - O Hmail precisa alcançar as portas 465 (envio) do Postfix e 4190 (filtros) do Dovecot. O endereço sai de `HMAIL_IMAP`; para outro, use `HMAIL_SIEVE`.

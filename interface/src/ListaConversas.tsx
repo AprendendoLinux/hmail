@@ -1,17 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Conversa, Evento, Lista, Pasta } from "./api";
 import type { Agir } from "./Caixa";
 import { Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
 import { ATALHOS, alternarTermo, temTermo } from "./consulta";
-import { dataCompleta, dataLista, nomeDe, primeiroNome } from "./util";
+import { apertar, useAtalhos } from "./atalhos";
+import { dataCompleta, dataLista, dataProgramada, dataProgramadaCurta, nomeDe, primeiroNome } from "./util";
 
 interface Props {
   abrirRascunho: (c: Conversa) => void;
   lista?: Lista; visao: string; busca: string; titulo: string; pastas: Pasta[]; eu: string; individual: boolean; mudarBusca: (q: string) => void; avancada: () => void; filtrar: (cs: Conversa[]) => void; agir: Agir; carregando: boolean; atualizar: () => void;
-  sinc?: Evento; link: (id: number) => string; linkPagina: (p: number) => string;
+  ativa: boolean; atalhos: boolean; lendo: number; sinc?: Evento; link: (id: number) => string; linkPagina: (p: number) => string;
 }
 
-export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, individual, mudarBusca, avancada, filtrar, agir, abrirRascunho, carregando, atualizar, sinc, link, linkPagina }: Props) {
+export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, individual, mudarBusca, avancada, filtrar, agir, abrirRascunho, carregando, atualizar, ativa, atalhos, lendo, sinc, link, linkPagina }: Props) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [ultimo, setUltimo] = useState(-1);
   const cs = lista?.conversas ?? [];
@@ -27,6 +28,24 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
     });
     setUltimo(i);
   };
+  // Cursor do teclado: fica na conversa que estava aberta, como no Gmail.
+  const [cursor, setCursor] = useState(0), onde = cs.findIndex((c) => c.id === cursor);
+  useEffect(() => { if (lendo) setCursor(lendo); }, [lendo]);
+  const andar = (n: number) => {
+    const c = cs[onde < 0 ? 0 : Math.max(0, Math.min(cs.length - 1, onde + n))];
+    if (!c) return;
+    setCursor(c.id);
+    document.getElementById("linha-" + c.id)?.scrollIntoView({ block: "nearest" });
+  };
+  const alvo = marcadas.length ? marcadas : onde >= 0 ? [cs[onde]] : [];
+  const noAlvo = (acao: string) => () => { if (!alvo.length) return; const prox = cs.slice(onde + 1).find((c) => !alvo.includes(c)); agir(alvo, acao); if (["lixeira", "spam", "arquivar"].includes(acao) && prox && alvo.includes(cs[onde])) setCursor(prox.id); setSel(new Set()); };
+  const abrir = () => { document.querySelector<HTMLElement>(`#linha-${cursor} .linha-link`)?.click(); };
+  useAtalhos(!ativa ? {} : {
+    j: () => andar(1), k: () => andar(-1), ArrowDown: () => andar(1), ArrowUp: () => andar(-1), o: abrir, Enter: abrir, x: () => { if (onde >= 0) marcar(onde, false); },
+    s: () => { if (alvo.length) agir(alvo, alvo.every((c) => c.estrela) ? "sem-estrela" : "estrela"); }, e: visao === "entrada" ? noAlvo("arquivar") : undefined, "#": visao === "lixeira" ? undefined : noAlvo("lixeira"), "!": ["spam", "lixeira"].includes(visao) ? undefined : noAlvo("spam"),
+    I: noAlvo("lida"), U: noAlvo("nao-lida"), l: () => { if (!marcadas.length && onde >= 0) marcar(onde, false); setTimeout(() => apertar("Marcadores")); }, ".": () => apertar("Mais"),
+    "* a": () => escolher(() => true), "* n": () => escolher(() => false), "* r": () => escolher((c) => !c.naoLida), "* u": () => escolher((c) => c.naoLida), "* s": () => escolher((c) => c.estrela), "* t": () => escolher((c) => !c.estrela),
+  });
   const pagina = lista?.pagina ?? 1, total = lista?.total ?? 0;
   const de = (pagina - 1) * 50 + 1, ate = Math.min(total, de + cs.length - 1);
   const estado = !marcadas.length ? "check_box_outline_blank" : marcadas.length === cs.length ? "check_box" : "indeterminate_check_box";
@@ -67,7 +86,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
       {lista?.parcial && <p className="parcial" role="status">Ainda procurando no texto completo das mensagens. A lista se completa sozinha.</p>}
       {!lista ? <div className="carregando" aria-label="Carregando" /> : !cs.length ? <Vazio visao={visao} busca={busca} o={individual ? "mensagem" : "conversa"} parcial={lista.parcial} /> : (
         <ul className="lista" aria-label={individual ? "Mensagens" : "Conversas"}>
-          {cs.map((c, i) => <Linha key={c.id} c={c} visao={visao} busca={!!busca} eu={eu} sel={sel.has(c.id)} marcar={(f) => marcar(i, f)} href={link(c.id)} agir={agir} abrir={visao === "rascunhos" || (c.rascunhos > 0 && c.quantas === 1) ? () => abrirRascunho(c) : undefined} />)}
+          {cs.map((c, i) => <Linha key={c.id} c={c} visao={visao} busca={!!busca} eu={eu} cursor={ativa && atalhos && c.id === cursor} sel={sel.has(c.id)} marcar={(f) => marcar(i, f)} href={link(c.id)} agir={agir} abrir={visao === "rascunhos" || (c.rascunhos > 0 && c.quantas === 1) ? () => abrirRascunho(c) : undefined} />)}
         </ul>
       )}
     </>
@@ -78,7 +97,7 @@ function Vazio({ visao, busca, o, parcial }: { visao: string; busca: string; o: 
   if (parcial) return null;
   const t: Record<string, string> = {
     entrada: "Sua Caixa de entrada está vazia. Tudo em dia!", estrela: `Nenhuma ${o} com estrela. Marque com estrela o que você quer achar depois.`,
-    enviados: "Nenhuma mensagem enviada.", rascunhos: "Nenhum rascunho.", spam: "Nenhum spam por aqui.", lixeira: "A lixeira está vazia.",
+    enviados: "Nenhuma mensagem enviada.", rascunhos: "Nenhum rascunho.", programados: "Nenhum envio programado. Para programar, clique na seta ao lado de “Enviar”.", spam: "Nenhum spam por aqui.", lixeira: "A lixeira está vazia.",
   };
   return <p className="vazio">{busca ? `Nenhuma ${o} encontrada. Tente outras palavras ou o endereço da pessoa.` : t[visao] ?? `Nenhuma ${o} com este marcador.`}</p>;
 }
@@ -86,7 +105,7 @@ function Vazio({ visao, busca, o, parcial }: { visao: string; busca: string; o: 
 /** "Júlio, eu, Bruno 3", com destaque em quem tem mensagem não lida. */
 function Quem({ c, visao, eu }: { c: Conversa; visao: string; eu: string }) {
   if (c.rascunhos > 0 && c.quantas === 1) return <em className="rascunho">Rascunho</em>;
-  if (visao === "enviados" || (c.participantes.length === 1 && c.participantes[0].email === eu && c.para.length)) {
+  if (visao === "enviados" || visao === "programados" || (c.participantes.length === 1 && nomeDe(c.participantes[0], eu) === "eu" && c.para.length)) {
     return <>{"Para: " + (c.para.map((p) => (c.para.length > 1 ? primeiroNome(nomeDe(p, eu)) : nomeDe(p, eu))).join(", ") || "(ninguém)")}{c.rascunhos > 0 && <>, <em className="rascunho">Rascunho</em></>}</>;
   }
   const ps = c.participantes, um = ps.length === 1;
@@ -96,11 +115,11 @@ function Quem({ c, visao, eu }: { c: Conversa; visao: string; eu: string }) {
   ))}{c.rascunhos > 0 && <>, <em className="rascunho">Rascunho</em></>}{c.quantas > 1 && <span className="n">{c.quantas}</span>}</>;
 }
 
-function Linha({ c, visao, busca, eu, sel, marcar, href, agir, abrir }: { abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
+function Linha({ c, visao, busca, eu, cursor, sel, marcar, href, agir, abrir }: { abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; cursor: boolean; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
   const chips = c.etiquetas.filter((e) => "marcador:" + e.id !== visao && (e.papel === "marcador" || (e.papel === "entrada" && (busca || !["entrada", "enviados"].includes(visao)))));
   const descarte = visao === "lixeira" || visao === "spam";
   return (
-    <li className={"linha" + (c.naoLida ? " nao-lida" : "") + (sel ? " sel" : "") + (c.arquivos.length ? " com-anexos" : "")}>
+    <li id={"linha-" + c.id} className={"linha" + (cursor ? " cursor" : "") + (c.naoLida ? " nao-lida" : "") + (sel ? " sel" : "") + (c.arquivos.length ? " com-anexos" : "")}>
       <button type="button" className="redondo caixinha" role="checkbox" aria-checked={sel} aria-label={`Selecionar ${c.assunto || "conversa"}`} onClick={(e) => marcar(e.shiftKey)}><Icone n={sel ? "check_box" : "check_box_outline_blank"} /></button>
       <button type="button" className={"redondo estrela" + (c.estrela ? " ligada" : "")} aria-pressed={c.estrela} aria-label={c.estrela ? "Com estrela" : "Sem estrela"} onClick={() => agir([c], c.estrela ? "sem-estrela" : "estrela")}><Icone n={c.estrela ? "star-fill" : "star"} /></button>
       <a href={href} className="linha-link" onClick={(e) => { if (abrir && !e.ctrlKey && !e.metaKey) { e.preventDefault(); abrir(); } }}>
@@ -110,7 +129,8 @@ function Linha({ c, visao, busca, eu, sel, marcar, href, agir, abrir }: { abrir?
           <span className="assunto">{c.assunto || "(sem assunto)"}</span><span className="previa">{c.previa && <><span className="so-mesa"> - </span>{c.previa}</>}</span>
         </span>
         {c.anexos && <span className="clipe" title="Tem anexo"><Icone n="attach_file" t={18} /></span>}
-        <time dateTime={c.data} title={dataCompleta(c.data)}>{dataLista(c.data)}</time>
+        {visao !== "programados" ? <time dateTime={c.data} title={dataCompleta(c.data)}>{dataLista(c.data)}</time>
+          : c.quando ? <time className="marcada" dateTime={c.quando} title={`Envio programado para ${dataProgramada(new Date(c.quando))}`}>{dataProgramadaCurta(c.quando)}</time> : <time className="marcada rascunho">Não enviada</time>}
       </a>
       {c.arquivos.length > 0 && (
         <span className="linha-anexos">

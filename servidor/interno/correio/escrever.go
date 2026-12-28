@@ -39,7 +39,13 @@ func enderecoValido(e string) bool {
 
 // arrumar confere o que veio do navegador. No rascunho, endereço incompleto é aceito e
 // só fica de fora; no envio, é erro.
-func (c *Conta) arrumar(m *Composicao, envio bool) error {
+func (c *Conta) arrumar(ctx context.Context, m *Composicao, envio bool) error {
+	if m.De = strings.ToLower(strings.TrimSpace(m.De)); m.De != "" && !slices.Contains(c.Enderecos(ctx), m.De) {
+		if envio {
+			return ErrPedido("o endereço " + m.De + " não está mais entre os seus. Escolha outro no campo “De”")
+		}
+		m.De = ""
+	}
 	n := 0
 	for i, g := range m.grupos() {
 		var ok []Pessoa
@@ -151,7 +157,7 @@ func (c *Conta) abrirRef(ctx context.Context, s *sessaoIMAP, ref string) (refRas
 		return r, false, err
 	}
 	for _, p := range ps {
-		if p.id == r.pasta && p.papel == Rascunhos {
+		if p.id == r.pasta && (p.papel == Rascunhos || p.papel == Programados) {
 			d, err := s.selecionar(p.caminho)
 			if err != nil {
 				return r, false, err
@@ -210,10 +216,10 @@ func (c *Conta) pastaDe(ctx context.Context, s *sessaoIMAP, papel, nome string) 
 // Salvar grava o rascunho no mailcow (aparece também no Outlook e no celular) e só
 // depois apaga a versão anterior.
 func (c *Conta) Salvar(ctx context.Context, m *Composicao) error {
-	if err := c.arrumar(m, false); err != nil {
+	if err := c.arrumar(ctx, m, false); err != nil {
 		return err
 	}
-	msg, err := c.montar(m, c.Nome(ctx), time.Now(), true, c.leitorDeAnexos(ctx, m.Ref))
+	msg, err := c.montar(m, c.nomeDe(ctx, m.De), time.Now(), true, c.leitorDeAnexos(ctx, m.Ref))
 	if err != nil {
 		return err
 	}
@@ -291,13 +297,13 @@ type Inicio struct {
 	CIDs map[string]string `json:"cids"` // imagens do corpo original: cid → anexo
 }
 
-func semEu(ps []Pessoa, eu string, ja ...[]Pessoa) []Pessoa {
+func semEu(ps []Pessoa, eu []string, ja ...[]Pessoa) []Pessoa {
 	r := []Pessoa{}
 	for _, p := range ps {
 		tem := func(l []Pessoa) bool {
 			return slices.ContainsFunc(l, func(x Pessoa) bool { return strings.EqualFold(x.Email, p.Email) })
 		}
-		if p.Email == "" || strings.EqualFold(p.Email, eu) || tem(r) || slices.ContainsFunc(ja, tem) {
+		if p.Email == "" || slices.Contains(eu, strings.ToLower(p.Email)) || tem(r) || slices.ContainsFunc(ja, tem) {
 			continue
 		}
 		r = append(r, p)
@@ -348,6 +354,7 @@ func (c *Conta) Comecar(ctx context.Context, modo string, id int64) (*Inicio, er
 	assunto, _ := h.Subject()
 	assunto = limpar(assunto, 900)
 	de, para, cc := k.pessoas("From"), k.pessoas("To"), k.pessoas("Cc")
+	eu := c.Enderecos(ctx)
 	switch modo {
 	case "rascunho":
 		var pasta int64
@@ -359,6 +366,9 @@ func (c *Conta) Comecar(ctx context.Context, modo string, id int64) (*Inicio, er
 		}
 		i.Ref, i.ID, i.Assunto = refRascunho{pasta, val, imap.UID(uid)}.String(), k.MessageID, assunto
 		i.Para, i.Cc, i.Cco = para, cc, k.pessoas("Bcc")
+		if len(de) > 0 && slices.Contains(eu, de[0].Email) {
+			i.De = de[0].Email
+		}
 		i.HTML, i.Simples = k.HTML, k.HTML == ""
 		i.Texto = strings.TrimSuffix(strings.ReplaceAll(k.Texto, "\r\n", "\n"), "\n")
 		i.Referencias = k.ids("References")
@@ -374,14 +384,14 @@ func (c *Conta) Comecar(ctx context.Context, modo string, id int64) (*Inicio, er
 		if len(quem) == 0 {
 			quem = de
 		}
-		if i.Para = semEu(quem, c.Email); len(i.Para) == 0 { // responder a uma enviada continua com quem recebeu
-			if i.Para = semEu(para, c.Email); len(i.Para) == 0 {
+		if i.Para = semEu(quem, eu); len(i.Para) == 0 { // responder a uma enviada continua com quem recebeu
+			if i.Para = semEu(para, eu); len(i.Para) == 0 {
 				i.Para = quem
 			}
 		}
 		if modo == "responder-todos" {
-			i.Para = append(i.Para, semEu(para, c.Email, i.Para)...)
-			i.Cc = semEu(cc, c.Email, i.Para)
+			i.Para = append(i.Para, semEu(para, eu, i.Para)...)
+			i.Cc = semEu(cc, eu, i.Para)
 		}
 		i.Assunto = comPrefixo(assunto, "Re:", "RES:")
 		i.RespostaA = k.MessageID
@@ -392,6 +402,7 @@ func (c *Conta) Comecar(ctx context.Context, modo string, id int64) (*Inicio, er
 		return nil, ErrPedido("modo desconhecido")
 	}
 	i.Origem = id
+	i.De = c.remetenteDaResposta(ctx, k)
 	i.Referencias = k.ids("References")
 	if len(i.Referencias) == 0 {
 		i.Referencias = k.ids("In-Reply-To")
@@ -412,7 +423,7 @@ type envio struct {
 // Enviar guarda a mensagem como rascunho e a envia depois da espera, para dar tempo de
 // desfazer. Se o Hmail cair no meio, ela continua nos rascunhos e a pessoa é avisada.
 func (c *Conta) Enviar(ctx context.Context, m *Composicao, espera time.Duration) (string, error) {
-	if err := c.arrumar(m, true); err != nil {
+	if err := c.arrumar(ctx, m, true); err != nil {
 		return "", err
 	}
 	if err := c.Salvar(ctx, m); err != nil {
@@ -497,7 +508,7 @@ func (c *Conta) despachar(id string) {
 }
 
 func (c *Conta) entregar(ctx context.Context, m *Composicao) error {
-	data, nome, ler := time.Now(), c.Nome(ctx), c.leitorDeAnexos(ctx, m.Ref)
+	data, nome, ler := time.Now(), c.nomeDe(ctx, m.De), c.leitorDeAnexos(ctx, m.Ref)
 	msg, err := c.montar(m, nome, data, false, ler)
 	if err != nil {
 		return err
@@ -514,7 +525,16 @@ func (c *Conta) entregar(ctx context.Context, m *Composicao) error {
 			}
 		}
 	}
-	if err := c.g.SMTP.Enviar(c.Email, c.senha, para, msg); err != nil {
+	return c.despacharPronta(ctx, m, para, msg, copia)
+}
+
+// despacharPronta entrega a mensagem, guarda a cópia em Enviados e apaga a de origem.
+func (c *Conta) despacharPronta(ctx context.Context, m *Composicao, para []string, msg, copia []byte) error {
+	de := m.De
+	if de == "" {
+		de = c.Email
+	}
+	if err := c.g.SMTP.Enviar(c.Email, c.senha, de, para, msg); err != nil {
 		return err
 	}
 	// Daqui em diante a mensagem já saiu: nada pode virar "não enviada", senão a pessoa mandaria de novo.
@@ -585,14 +605,15 @@ func (c *Conta) marcarOrigem(ctx context.Context, m *Composicao) {
 
 // Falha é uma mensagem que não saiu; fica registrada até a pessoa ver.
 type Falha struct {
-	ID       string `json:"id"`
-	Assunto  string `json:"assunto"`
-	Erro     string `json:"erro"`
-	Mensagem int64  `json:"mensagem"` // o rascunho, se ainda existir
+	ID         string `json:"id"`
+	Assunto    string `json:"assunto"`
+	Erro       string `json:"erro"`
+	Mensagem   int64  `json:"mensagem"`   // o rascunho, se ainda existir
+	Programada bool   `json:"programada"` // ainda está na pasta dos programados
 }
 
 func (c *Conta) Falhas(ctx context.Context) ([]Falha, error) {
-	rs, err := c.g.BD.QueryContext(ctx, `SELECT f.id, f.assunto, f.erro, COALESCE(c.mensagem_id, 0) FROM envios f
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT f.id, f.assunto, f.erro, COALESCE(c.mensagem_id, 0), COALESCE((SELECT papel = 'programados' FROM pastas WHERE id = c.pasta_id), FALSE) FROM envios f
 		LEFT JOIN copias c ON CONCAT(c.pasta_id, '-', (SELECT uidvalidity FROM pastas WHERE id = c.pasta_id), '-', c.uid) = f.ref AND c.pasta_id = SUBSTRING_INDEX(f.ref, '-', 1)
 		WHERE f.conta_id = ? AND NOT f.pendente ORDER BY f.criada_em`, c.ID)
 	if err != nil {
@@ -602,7 +623,7 @@ func (c *Conta) Falhas(ctx context.Context) ([]Falha, error) {
 	r := []Falha{}
 	for rs.Next() {
 		var f Falha
-		if err := rs.Scan(&f.ID, &f.Assunto, &f.Erro, &f.Mensagem); err != nil {
+		if err := rs.Scan(&f.ID, &f.Assunto, &f.Erro, &f.Mensagem, &f.Programada); err != nil {
 			return nil, err
 		}
 		r = append(r, f)
@@ -617,7 +638,7 @@ func (c *Conta) FalhaVista(ctx context.Context, id string) error {
 
 // Interrompidos transforma em aviso os envios que estavam em andamento quando o Hmail parou.
 func (g *Gerente) Interrompidos(ctx context.Context) error {
-	_, err := g.BD.ExecContext(ctx, `UPDATE envios SET pendente = FALSE, erro = 'o Hmail foi reiniciado durante o envio. Veja em Enviados se ela saiu antes de mandar de novo' WHERE pendente`)
+	_, err := g.BD.ExecContext(ctx, `UPDATE envios SET pendente = FALSE, erro = 'o Hmail foi reiniciado durante o envio. Veja em Enviados se ela saiu antes de mandar de novo', senha = NULL WHERE pendente AND (quando IS NULL OR iniciado)`)
 	return err
 }
 

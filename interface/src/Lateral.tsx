@@ -5,7 +5,7 @@ import { useEscrever } from "./Compositor";
 import { CORES } from "./util";
 
 const itens: [string, string, string][] = [
-  ["entrada", "Caixa de entrada", "inbox"], ["estrela", "Com estrela", "star"], ["enviados", "Enviados", "send"], ["rascunhos", "Rascunhos", "draft"],
+  ["entrada", "Caixa de entrada", "inbox"], ["estrela", "Com estrela", "star"], ["enviados", "Enviados", "send"], ["programados", "Programados", "schedule_send"], ["rascunhos", "Rascunhos", "draft"],
   ["todos", "Todos os e-mails", "all_inbox"], ["spam", "Spam", "report"], ["lixeira", "Lixeira", "delete"],
 ];
 
@@ -48,7 +48,8 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas:
       <button type="button" className="escrever" aria-label="Escrever" onClick={() => nova()}><Icone n="edit" t={24} /><span>Escrever</span></button>
       {itens.map(([v, nome, ic]) => {
         const p = conta(v);
-        const n = v === "rascunhos" ? p?.total ?? 0 : v === "entrada" || v === "spam" ? p?.naoLidas ?? 0 : 0;
+        if (v === "programados" && !p?.total && visao !== v) return null; // só aparece quando há algum
+        const n = v === "rascunhos" || v === "programados" ? p?.total ?? 0 : v === "entrada" || v === "spam" ? p?.naoLidas ?? 0 : 0;
         return item(v, nome, ic, n, v === "entrada" && n > 0);
       })}
       <a href="#contatos" className={"item so-movel" + (contatos ? " ativo" : "")}><Icone n="contacts" /><span className="nome">Contatos</span></a>

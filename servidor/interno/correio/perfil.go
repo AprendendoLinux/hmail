@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+
+	"hmail/interno/banco"
 )
 
 type Assinatura struct {
@@ -25,10 +27,15 @@ type Preferencias struct {
 	Assinaturas        []Assinatura `json:"assinaturas"`
 	AssinaturaNova     string       `json:"assinaturaNova"`
 	AssinaturaResposta string       `json:"assinaturaResposta"`
+	Tema               string       `json:"tema"`    // claro | escuro | auto
+	Atalhos            bool         `json:"atalhos"` // atalhos de teclado
+	Remetentes         []Pessoa     `json:"remetentes"`
+	RemetentePadrao    string       `json:"remetentePadrao"`  // vazio é o da própria conta
+	ResponderDoMesmo   bool         `json:"responderDoMesmo"` // com o endereço que recebeu
 }
 
 func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
-	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}}
+	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Remetentes: []Pessoa{}, ResponderDoMesmo: true}
 	var j []byte
 	var agrupar bool
 	var nome string
@@ -48,6 +55,15 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 	p.Nome = limpar(p.Nome, 200)
 	if !slices.Contains([]int{0, 5, 10, 20, 30}, p.Desfazer) {
 		return ErrPedido("escolha 5, 10, 20 ou 30 segundos para desfazer o envio")
+	}
+	if !slices.Contains([]string{"claro", "escuro", "auto"}, p.Tema) {
+		return ErrPedido("tema desconhecido")
+	}
+	for i := range p.Remetentes {
+		p.Remetentes[i].Nome = limpar(p.Remetentes[i].Nome, 200)
+	}
+	if !slices.ContainsFunc(p.Remetentes, func(r Pessoa) bool { return r.Email == p.RemetentePadrao }) {
+		p.RemetentePadrao = ""
 	}
 	if len(p.Assinaturas) > 20 {
 		return ErrPedido("o limite é de 20 assinaturas")
@@ -69,9 +85,13 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 	if _, err := c.g.BD.ExecContext(ctx, `UPDATE contas SET agrupar = ?, nome = ?, preferencias = ? WHERE id = ?`, p.Agrupar, p.Nome, string(j), c.ID); err != nil {
 		return err
 	}
+	c.lembrarEnderecos(p)
 	c.avisar(Evento{Tipo: "preferencias"})
 	return nil
 }
+
+// AvisarPerfil faz as outras janelas lerem de novo os dados da pessoa.
+func (c *Conta) AvisarPerfil() { c.avisar(Evento{Tipo: "preferencias"}) }
 
 func (c *Conta) Nome(ctx context.Context) (nome string) {
 	c.g.BD.QueryRowContext(ctx, `SELECT nome FROM contas WHERE id = ?`, c.ID).Scan(&nome)
@@ -102,9 +122,10 @@ func (c *Conta) Pessoas(ctx context.Context, contatos []Pessoa) ([]Pessoa, error
 		n int
 	}
 	por := map[string]*ponto{}
+	meus := c.Enderecos(ctx)
 	somar := func(p Pessoa, n int, nomeCerto bool) {
 		e := strings.ToLower(p.Email)
-		if !enderecoValido(e) || e == c.Email {
+		if !enderecoValido(e) || slices.Contains(meus, e) {
 			return
 		}
 		x := por[e]
@@ -132,7 +153,7 @@ func (c *Conta) Pessoas(ctx context.Context, contatos []Pessoa) ([]Pessoa, error
 		somar(p, n, false)
 	}
 	rs.Close()
-	if rs, err = c.g.BD.QueryContext(ctx, `SELECT para, cc, cco FROM mensagens WHERE conta_id = ? AND de_email = ? ORDER BY recebida DESC LIMIT 3000`, c.ID, c.Email); err != nil {
+	if rs, err = c.g.BD.QueryContext(ctx, `SELECT para, cc, cco FROM mensagens WHERE conta_id = ? AND de_email IN (`+banco.Marcas(len(meus), 0)+`) ORDER BY recebida DESC LIMIT 3000`, append([]any{c.ID}, banco.Args(meus)...)...); err != nil {
 		return nil, err
 	}
 	for rs.Next() {

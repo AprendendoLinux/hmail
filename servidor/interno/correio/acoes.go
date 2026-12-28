@@ -35,6 +35,9 @@ func (a *alvo) em(papel string) bool {
 	return slices.ContainsFunc(a.copias, func(c copiaDe) bool { return c.pasta.papel == papel })
 }
 
+// naoSaiu: ainda está sendo escrita ou espera a hora de sair.
+func (a *alvo) naoSaiu() bool { return a.em(Rascunhos) || a.em(Programados) }
+
 // soDescarte: todas as cópias estão na lixeira ou no spam.
 func (a *alvo) soDescarte() bool {
 	return !slices.ContainsFunc(a.copias, func(c copiaDe) bool { return !c.pasta.descarte() })
@@ -124,10 +127,11 @@ func (o *operacao) carregar(ids []int64, individual bool) ([]*alvo, error) {
 	if individual {
 		coluna = "m.id"
 	}
-	rs, err := o.c.g.BD.QueryContext(o.ctx, `SELECT m.id, `+coluna+`, m.lida, m.estrela, m.de_email = ?, c.pasta_id, c.uid
+	eu := o.c.Enderecos(o.ctx)
+	rs, err := o.c.g.BD.QueryContext(o.ctx, `SELECT m.id, `+coluna+`, m.lida, m.estrela, m.de_email IN (`+banco.Marcas(len(eu), 0)+`), c.pasta_id, c.uid
 		FROM mensagens m JOIN copias c ON c.mensagem_id = m.id
 		WHERE m.conta_id = ? AND `+coluna+` IN (`+banco.Marcas(len(ids), 0)+`) ORDER BY m.recebida, m.id`,
-		append([]any{o.c.Email, o.c.ID}, banco.Args(ids)...)...)
+		append(append(banco.Args(eu), o.c.ID), banco.Args(ids)...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +202,7 @@ func (o *operacao) executar(alvos []*alvo, acao string, marcadorID int64) error 
 		if err != nil {
 			return err
 		}
-		return o.levarTudo(slices.DeleteFunc(alvos, func(a *alvo) bool { return a.em(Enviados) || a.em(Rascunhos) }), p)
+		return o.levarTudo(slices.DeleteFunc(alvos, func(a *alvo) bool { return a.em(Enviados) || a.naoSaiu() }), p)
 	case "entrada", "nao-spam":
 		p := o.principal(Entrada)
 		if p == nil {
@@ -338,7 +342,7 @@ func (o *operacao) esquecer(p *pasta, uids []imap.UID, m map[imap.UID]*alvo) err
 
 func (o *operacao) copiarPara(alvos []*alvo, destino *pasta) error {
 	falta := slices.DeleteFunc(slices.Clone(alvos), func(a *alvo) bool {
-		return a.em(Rascunhos) || slices.ContainsFunc(a.copias, func(k copiaDe) bool { return k.pasta == destino })
+		return a.naoSaiu() || slices.ContainsFunc(a.copias, func(k copiaDe) bool { return k.pasta == destino })
 	})
 	return o.emRodadas(falta, func(p *pasta, uids []imap.UID, m map[imap.UID]*alvo) (map[imap.UID]imap.UID, error) {
 		r, err := o.s.copiar(uids, destino.caminho)
@@ -480,10 +484,30 @@ func (o *operacao) tirarDe(alvos []*alvo, daqui func(*pasta) bool) error {
 	return o.apagarCopias(porPasta(alvos, func(a *alvo, k copiaDe) bool { return ok[a] && daqui(k.pasta) }))
 }
 
+// comSinal diz quais mensagens têm o sinal em alguma das cópias.
+func (o *operacao) comSinal(alvos []*alvo, sinal imap.Flag) (map[*alvo]bool, error) {
+	tem := map[*alvo]bool{}
+	for p, m := range porPasta(alvos, func(*alvo, copiaDe) bool { return true }) {
+		if err := o.s.abrirPasta(p.caminho); err != nil {
+			return nil, err
+		}
+		ms, err := o.s.Fetch(imap.UIDSetNum(chaves(m)...), &imap.FetchOptions{UID: true, Flags: true}).Collect()
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range ms {
+			if a := m[x.UID]; a != nil && slices.ContainsFunc(x.Flags, func(f imap.Flag) bool { return strings.EqualFold(string(f), string(sinal)) }) {
+				tem[a] = true
+			}
+		}
+	}
+	return tem, nil
+}
+
 // trazerParaEntrada desfaz arquivar, excluir e spam. As enviadas voltam para Enviados.
 func (o *operacao) trazerParaEntrada(alvos []*alvo, entrada *pasta) error {
 	alvos = slices.DeleteFunc(slices.Clone(alvos), func(a *alvo) bool {
-		return a.em(Entrada) || a.em(Enviados) || a.em(Rascunhos)
+		return a.em(Entrada) || a.em(Enviados) || a.naoSaiu()
 	})
 	// Se já está em algum marcador, copia; se está só no arquivo, na lixeira ou no spam, move.
 	var mover, copiar, minhas []*alvo
@@ -500,12 +524,26 @@ func (o *operacao) trazerParaEntrada(alvos []*alvo, entrada *pasta) error {
 		return err
 	}
 	if len(minhas) > 0 {
-		env, err := o.garantir(Enviados, "Sent")
+		// Um rascunho (ou um envio programado) excluído volta como rascunho, não como enviada.
+		rasc, err := o.comSinal(minhas, imap.FlagDraft)
 		if err != nil {
 			return err
 		}
-		if err := o.moverPara(minhas, env); err != nil {
-			return err
+		for _, d := range []struct {
+			papel, nome string
+			rascunhos   bool
+		}{{Enviados, "Sent", false}, {Rascunhos, "Drafts", true}} {
+			grupo := slices.DeleteFunc(slices.Clone(minhas), func(a *alvo) bool { return rasc[a] != d.rascunhos })
+			if len(grupo) == 0 {
+				continue
+			}
+			p, err := o.garantir(d.papel, d.nome)
+			if err != nil {
+				return err
+			}
+			if err := o.moverPara(grupo, p); err != nil {
+				return err
+			}
 		}
 	}
 	return o.moverPara(mover, entrada)
@@ -550,7 +588,7 @@ func nomeValido(nome string) (string, error) {
 			return "", ErrPedido("nome inválido: confira as barras e os espaços")
 		}
 	}
-	if strings.EqualFold(nome, "INBOX") {
+	if strings.EqualFold(nome, "INBOX") || strings.EqualFold(nome, PastaProgramados) {
 		return "", ErrPedido("este nome é reservado")
 	}
 	return nome, nil

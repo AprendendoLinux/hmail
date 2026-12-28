@@ -267,6 +267,8 @@ func Lugar(v string) string {
 		return "enviados"
 	case "draft", "drafts", "rascunho", "rascunhos":
 		return "rascunhos"
+	case "scheduled", "programados", "programadas":
+		return "programados"
 	case "trash", "lixeira":
 		return "lixeira"
 	case "spam", "junk":

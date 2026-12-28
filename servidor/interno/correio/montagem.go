@@ -18,6 +18,7 @@ import (
 type Composicao struct {
 	Ref         string   `json:"ref"` // rascunho atual no mailcow: pasta-uidvalidity-uid
 	ID          string   `json:"id"`  // Message-ID; o mesmo do primeiro rascunho até o envio
+	De          string   `json:"de"`  // endereço de envio; vazio é o da própria conta
 	Para        []Pessoa `json:"para"`
 	Cc          []Pessoa `json:"cc"`
 	Cco         []Pessoa `json:"cco"`
@@ -261,7 +262,11 @@ const estiloCorpo = "font-family:Arial,Helvetica,sans-serif;font-size:small"
 func (c *Conta) montar(m *Composicao, nome string, data time.Time, interna bool, ler func(string) (*Anexo, []byte, error)) ([]byte, error) {
 	var h mail.Header
 	h.SetDate(data)
-	h.SetAddressList("From", []*mail.Address{{Name: nome, Address: c.Email}})
+	de := m.De
+	if de == "" {
+		de = c.Email
+	}
+	h.SetAddressList("From", []*mail.Address{{Name: nome, Address: de}})
 	lista := func(campo string, ps []Pessoa) {
 		var as []*mail.Address
 		for _, p := range ps {

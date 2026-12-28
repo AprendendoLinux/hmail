@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ler, type Config, type Conversa, type Evento, type Eu, type Lista, type Mensagem, type Pasta, type Preferencias } from "./api";
-import { Avatar, Botao, Icone, Marca, Menu, Rodape } from "./pecas";
+import { LISTA, ligarAtalhos, useAtalhos } from "./atalhos";
+import { carregarFotos, meusEnderecos, souEu } from "./avatares";
+import { Foto } from "./Perfil";
+import { aplicarTema } from "./tema";
+import { Avatar, Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
 import { Lateral } from "./Lateral";
 import { ListaConversas } from "./ListaConversas";
 import { Leitura } from "./Leitura";
@@ -27,7 +31,9 @@ const somem: Record<string, (v: string) => boolean> = {
   "nao-spam": () => true, entrada: (v) => v === "lixeira" || v === "spam",
 };
 
-export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string; preferencias: Preferencias; saiu: () => void }) {
+export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: () => void }) {
+  const [conta, setConta] = useState(inicial), eu = conta.email;
+  const [ajuda, setAjuda] = useState(false), [foto, setFoto] = useState(false);
   const rota = useRota();
   const [pastas, setPastas] = useState<Pasta[]>([]);
   const [lista, setLista] = useState<Lista>();
@@ -39,7 +45,8 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
   const [gaveta, setGaveta] = useState(false);
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem("hmail.lateral") === "recolhida");
   const [busca, setBusca] = useState("");
-  const [pref, setPref] = useState(preferencias);
+  const [pref, setPref] = useState(inicial.preferencias);
+  meusEnderecos(eu, pref.remetentes.map((r) => r.email));
   const [painel, setPainel] = useState<EstadoPainel>();
   const [versaoFiltros, setVersaoFiltros] = useState(0);
   const areaBusca = useFora<HTMLDivElement>(!!painel, () => setPainel(undefined));
@@ -53,13 +60,18 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
     return () => clearTimeout(t);
   }, [aviso]);
 
+  const lerEu = useCallback(() => { ler<Eu>("/eu").then((x) => { setConta(x); setPref(x.preferencias); carregarFotos(); }, () => {}); }, []);
+  useEffect(carregarFotos, []);
+  useEffect(() => aplicarTema(pref.tema), [pref.tema]);
+  useEffect(() => ligarAtalhos(pref.atalhos), [pref.atalhos]);
+
   const correio = rota.tela === "correio" ? rota : null;
   const chave = correio ? `${individual}|${correio.visao}|${correio.busca}|${correio.pagina}` : "";
 
   const gravarPref = useCallback(async (p: Partial<Preferencias>) => {
     setPref((x) => ({ ...x, ...p }));
-    try { await api("PUT", "/preferencias", p); return true; } catch (e) { avisar((e as Error).message); ler<Eu>("/eu").then((x) => setPref(x.preferencias), () => {}); return false; }
-  }, [avisar]);
+    try { await api("PUT", "/preferencias", p); return true; } catch (e) { avisar((e as Error).message); lerEu(); return false; }
+  }, [avisar, lerEu]);
   const escrever = useControle({ eu, pref, avisar, gravarPref, individual, conversaAberta: correio?.conversa ?? 0 });
   const ctl = useRef(escrever);
   ctl.current = escrever;
@@ -104,7 +116,7 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
       if (e.tipo === "mudou") refazer();
       else if (e.tipo === "sincronizando") setSinc(e);
       else if (e.tipo === "pronto") setSinc(undefined);
-      else if (e.tipo === "preferencias") ler<Eu>("/eu").then((x) => setPref(x.preferencias), () => {});
+      else if (e.tipo === "preferencias") lerEu();
       else if (e.tipo === "enviada") ctl.current.enviada(e.envio ?? "");
       else if (e.tipo === "falha-envio") { setAviso(undefined); ctl.current.conferirFalhas(); }
       else if (e.tipo === "aplicando") avisar(`Aplicando o filtro: ${e.feito?.toLocaleString("pt-BR")} de ${e.total?.toLocaleString("pt-BR")} mensagens.`);
@@ -112,13 +124,13 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
       else if (e.tipo === "sair") saiu();
     };
     return () => { es.close(); clearTimeout(t); };
-  }, [saiu, avisar]);
+  }, [saiu, avisar, lerEu]);
 
   const entrada = pastas.find((p) => p.papel === "entrada");
   const tituloVisao = useMemo(() => {
     if (!correio) return rota.tela === "contatos" ? "Contatos" : "Configurações";
     if (correio.busca) return `Resultados para “${correio.busca}”`;
-    const fixos: Record<string, string> = { entrada: "Caixa de entrada", estrela: "Com estrela", enviados: "Enviados", rascunhos: "Rascunhos", todos: "Todos os e-mails", spam: "Spam", lixeira: "Lixeira" };
+    const fixos: Record<string, string> = { entrada: "Caixa de entrada", estrela: "Com estrela", enviados: "Enviados", rascunhos: "Rascunhos", programados: "Programados", todos: "Todos os e-mails", spam: "Spam", lixeira: "Lixeira" };
     const p = pastas.find((x) => "marcador:" + x.id === correio.visao);
     return fixos[correio.visao] ?? (p ? rotulo(p) : "Marcador");
   }, [correio, rota.tela, pastas]);
@@ -167,10 +179,16 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
     try { const r = await d?.(); avisar(typeof r === "string" ? r : "Ação desfeita."); } catch (e) { avisar((e as Error).message); }
   }
 
+  const irPara = (h: string) => () => { location.hash = h; };
+  useAtalhos({
+    c: () => escrever.nova(), "/": () => document.querySelector<HTMLInputElement>(".busca input")?.focus(), "?": () => setAjuda(true), z: aviso?.desfazer ? () => { desfazer(); } : undefined,
+    "g i": irPara("#entrada"), "g s": irPara("#estrela"), "g t": irPara("#enviados"), "g d": irPara("#rascunhos"), "g p": irPara("#programados"), "g a": irPara("#todos"), "g c": irPara("#contatos"),
+  });
+
   const pesquisar = (q: string) => { setPainel(undefined); setBusca(q); location.hash = q ? linkRota("todos", q) : "#entrada"; };
   // Como no Gmail: parte de quem mandou; se fui eu, de quem recebeu.
   const filtrarAssim = (cs: Conversa[]) => {
-    const unicos = (es: string[]) => [...new Set(es.filter((e) => e && e !== eu))].slice(0, 20);
+    const unicos = (es: string[]) => [...new Set(es.filter((e) => e && e !== eu && !souEu(e)))].slice(0, 20);
     let campo = "de", es = unicos(cs.flatMap((c) => c.participantes.map((p) => p.email)));
     if (!es.length) { campo = "para"; es = unicos(cs.flatMap((c) => c.para.map((p) => p.email))); }
     setPainel({ busca: es.length ? `${campo}:${es.length > 1 ? `(${es.join(" OR ")})` : es[0]}` : "", passo: "criterios" });
@@ -210,10 +228,12 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
           {painel && <PainelPesquisa key={painel.filtro?.id ?? "novo"} estado={painel} pastas={pastas} individual={individual} mudar={setPainel} pesquisar={pesquisar} avisar={avisar} salvou={() => setVersaoFiltros((v) => v + 1)} />}
         </div>
         <a href="#configuracoes/geral" className="redondo so-mesa engrenagem" aria-label="Configurações" data-dica="Configurações"><Icone n="settings" t={24} /></a>
-        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={`Conta: ${eu}`} data-dica={eu}><Avatar nome={eu} email={eu} t={32} /></button>}>
-          {() => (
+        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
+          {(fechar) => (
             <div className="conta-caixa">
-              <Avatar nome={eu} email={eu} t={64} /><strong>{eu}</strong><span>{cfg.nome}</span>
+              <button type="button" className="foto-grande" aria-label={conta.avatar ? "Mudar ou remover a foto" : "Adicionar uma foto"} onClick={() => { fechar(); setFoto(true); }}><Avatar nome={pref.nome} email={eu} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
+              <strong>{pref.nome || eu}</strong>{pref.nome && <span>{eu}</span>}<span>{cfg.nome}</span>
+              <a href="#configuracoes/perfil" className="contorno" onClick={fechar}><Icone n="manage_accounts" /> Gerenciar seu perfil</a>
               <button type="button" className="contorno" onClick={async () => { await api("POST", "/sair").catch(() => {}); location.hash = ""; saiu(); }}><Icone n="logout" /> Sair</button>
             </div>
           )}
@@ -224,7 +244,7 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
         <Lateral pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta} />
         <main className="painel">
           {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
-            <Configuracoes aba={rota.aba} pref={pref} mudarPref={mudarPref} eu={eu} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
+            <Configuracoes aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
           ) : correio && (
             <>
               {correio.conversa > 0 && (
@@ -235,6 +255,7 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
               <div hidden={correio.conversa > 0} className="lista-area">
                 <ListaConversas key={chave} lista={visivel} visao={correio.visao} busca={correio.busca} titulo={tituloVisao} pastas={pastas} eu={eu} individual={individual} agir={agir} abrirRascunho={abrirRascunho}
                   mudarBusca={pesquisar} avancada={() => setPainel({ busca: correio.busca, passo: "criterios" })} filtrar={filtrarAssim}
+                  ativa={!correio.conversa} atalhos={pref.atalhos} lendo={correio.conversa}
                   carregando={carregando} atualizar={() => { api("POST", "/sincronizar").catch(() => {}); atualizar(); }} sinc={sinc} link={(id) => linkRota(correio.visao, correio.busca, correio.pagina, id)}
                   linkPagina={(p) => linkRota(correio.visao, correio.busca, p)} />
               </div>
@@ -257,6 +278,14 @@ export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string
       )}
       {correio && !correio.conversa && <button type="button" className="botao-escrever" onClick={() => escrever.nova()}><Icone n="edit" t={24} />Escrever</button>}
       <Janelas />
+      {foto && <Foto tem={!!conta.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
+      {ajuda && (
+        <Dialogo titulo="Atalhos do teclado" fechar={() => setAjuda(false)}>
+          <p>{pref.atalhos ? "Os atalhos estão ativados." : "Os atalhos de uma tecla estão desativados."} <button type="button" className="texto" onClick={() => gravarPref({ atalhos: !pref.atalhos })}>{pref.atalhos ? "Desativar" : "Ativar"}</button></p>
+          <div className="lista-atalhos">{LISTA.map(([g, l]) => <section key={g}><h3>{g}</h3><dl>{l.map(([k, t]) => <Fragment key={k}><dt>{k.split(" ").map((x, i) => (/^(ou|\/)$/.test(x) && k.length > 1 ? <i key={i}>{x}</i> : <kbd key={i}>{x}</kbd>))}</dt><dd>{t}</dd></Fragment>)}</dl></section>)}</div>
+          <div className="dialogo-pe"><button type="button" className="cheio" autoFocus onClick={() => setAjuda(false)}>Fechar</button></div>
+        </Dialogo>
+      )}
     </div>
     </Escrever>
   );

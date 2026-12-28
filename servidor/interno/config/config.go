@@ -26,6 +26,10 @@ type Config struct {
 	SMTPEndereco      string // envio; o certificado segue a regra do IMAP
 	DavURL            string
 	DavInseguro       bool
+	MailcowURL        string // API do mailcow: troca de senha e lista de apelidos
+	MailcowChave      string
+	AvisosEmail       string // conta que manda os códigos e avisos de segurança
+	AvisosSenha       string
 	CookieSeguro      bool
 	Dominios          map[string]Dominio
 	ProxiesConfiaveis []netip.Prefix
@@ -65,6 +69,13 @@ func Ler() (*Config, error) {
 			c.SMTPEndereco = net.JoinHostPort(h, "465")
 		}
 	}
+	c.MailcowURL = strings.TrimRight(os.Getenv("HMAIL_MAILCOW_API"), "/")
+	if c.MailcowURL != "" {
+		c.MailcowChave = obrigatoria("HMAIL_MAILCOW_API_CHAVE", &faltam)
+	}
+	if c.AvisosEmail = strings.ToLower(os.Getenv("HMAIL_AVISOS_EMAIL")); c.AvisosEmail != "" {
+		c.AvisosSenha = obrigatoria("HMAIL_AVISOS_SENHA", &faltam)
+	}
 	lista := obrigatoria("HMAIL_DOMINIOS", &faltam)
 	if len(faltam) > 0 {
 		return nil, fmt.Errorf("faltam variáveis de ambiente: %s", strings.Join(faltam, ", "))
@@ -88,6 +99,12 @@ func Ler() (*Config, error) {
 	}
 	return c, nil
 }
+
+// TrocaSenha: há como mudar a senha das caixas.
+func (c *Config) TrocaSenha() bool { return c.MailcowURL != "" }
+
+// RecuperaSenha: além de trocar, há de onde mandar o código.
+func (c *Config) RecuperaSenha() bool { return c.TrocaSenha() && c.AvisosEmail != "" }
 
 // lerDominios entende "host=dominio|Nome, host2=dominio2|Nome 2".
 func lerDominios(lista string) (map[string]Dominio, error) {

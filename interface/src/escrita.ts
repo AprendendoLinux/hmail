@@ -16,6 +16,7 @@ let seq = 0;
 export class Escrita {
   chave = ++seq;
   modo: Modo = "nova";
+  de = ""; // endereço de envio; vazio é o da conta
   para: Pessoa[] = []; cc: Pessoa[] = []; cco: Pessoa[] = [];
   assunto = ""; html = ""; citacao = ""; texto = ""; simples = false;
   anexos: Envio[] = [];
@@ -61,7 +62,7 @@ export class Escrita {
   get vazia() { return !this.destinatarios.length && !this.assunto.trim() && !this.anexos.length && !this.textoProprio(); }
 
   private corpo(): Composicao {
-    return { ref: this.ref, id: this.id, para: this.para, cc: this.cc, cco: this.cco, assunto: this.assunto, html: this.simples ? "" : this.html + this.citacao, texto: this.simples ? this.texto : "", simples: this.simples,
+    return { ref: this.ref, id: this.id, de: this.de, para: this.para, cc: this.cc, cco: this.cco, assunto: this.assunto, html: this.simples ? "" : this.html + this.citacao, texto: this.simples ? this.texto : "", simples: this.simples,
       anexos: this.anexos.flatMap((a) => a.anexo ?? []), respostaA: this.respostaA, referencias: this.referencias, encaminha: this.encaminha, origem: this.origem };
   }
   private guardar(r: { ref: string; id: string }) { this.ref = r.ref; this.id = r.id; this.refs.add(r.ref); }
@@ -84,13 +85,15 @@ export class Escrita {
   }
 
   /** Espera os anexos e os salvamentos em andamento; daí em diante, quem cuida é o servidor. */
-  async enviar(): Promise<{ envio: string; segundos: number }> {
+  enviar() { return this.despachar<{ envio: string; segundos: number }>("/enviar"); }
+  programar(quando: Date) { return this.despachar<{ envio: string }>("/programar", { quando: quando.toISOString() }); }
+  private async despachar<T>(caminho: string, mais = {}): Promise<T> {
     await Promise.all(this.anexos.map((a) => a.pronto));
     this.morta = true;
     clearTimeout(this.relogio);
     await this.fila;
     try {
-      const r = await api<{ envio: string; segundos: number; ref: string; id: string }>("POST", "/enviar", this.corpo());
+      const r = await api<T & { ref: string; id: string }>("POST", caminho, { ...this.corpo(), ...mais });
       this.guardar(r);
       return r;
     } catch (e) { this.morta = false; this.tocar(); throw e; }
@@ -104,6 +107,8 @@ export class Escrita {
     if (this.ref) await api("DELETE", "/rascunho/" + this.ref);
     this.ref = "";
   }
+  /** O rascunho voltou com outro número, depois de cancelar o envio programado. */
+  renumerar(ref: string) { this.guardar({ ref, id: this.id }); }
   /** Volta a valer depois de "Desfazer". */
   reviver(salvar: boolean) { this.morta = false; this.giro++; if (salvar) this.tocar(); }
 

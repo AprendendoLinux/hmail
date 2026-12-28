@@ -76,7 +76,7 @@ function Campo({ e, qual, rotulo, focar, aoFocar }: { e: Escrita; qual: "para" |
 }
 
 /** Fechado, mostra só os nomes; ao clicar, abre Para, Cc e Cco, como no Gmail. */
-export function Destinatarios({ e, focar }: { e: Escrita; focar: boolean }) {
+export function Destinatarios({ e, focar, de }: { e: Escrita; focar: boolean; de?: React.ReactNode }) {
   const [aberto, setAberto] = useState(focar), [cc, setCc] = useState(false), [cco, setCco] = useState(false);
   const [alvo, setAlvo] = useState<"para" | "cc" | "cco" | "">(focar ? "para" : "");
   const area = useRef<HTMLDivElement>(null);
@@ -97,6 +97,7 @@ export function Destinatarios({ e, focar }: { e: Escrita; focar: boolean }) {
   const vcc = cc || e.cc.length > 0, vcco = cco || e.cco.length > 0;
   return (
     <div className="dest" ref={area} onBlur={(x) => { if (!area.current?.contains(x.relatedTarget as Node) && document.hasFocus()) setTimeout(() => { if (!area.current?.contains(document.activeElement)) { setAberto(false); setCc(false); setCco(false); setAlvo(""); } }); }}>
+      {de}
       <Campo e={e} qual="para" rotulo="Para" focar={alvo === "para"} aoFocar={() => setAlvo("")} />
       <span className="mais-dest">{!vcc && <button type="button" onClick={() => abrir("cc")} title="Adicionar destinatários em Cc (Ctrl-Shift-C)">Cc</button>}{!vcco && <button type="button" onClick={() => abrir("cco")} title="Adicionar destinatários em Cco (Ctrl-Shift-B)">Cco</button>}</span>
       {vcc && <Campo e={e} qual="cc" rotulo="Cc" focar={alvo === "cc"} aoFocar={() => setAlvo("")} />}

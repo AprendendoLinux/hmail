@@ -56,6 +56,32 @@ func (a *API) rotasEscrever(m *http.ServeMux) {
 	m.HandleFunc("POST /api/enviar/{id}/desfazer", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		return ou(w, map[string]bool{"ok": true}, p.c.Cancelar(r.Context(), r.PathValue("id")))
 	}))
+	m.HandleFunc("POST /api/programar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			correio.Composicao
+			Quando time.Time `json:"quando"`
+		}
+		if err := lerAte(w, r, &e, 12<<20); err != nil {
+			return err
+		}
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
+		defer cancela()
+		envio, err := p.c.Programar(ctx, &e.Composicao, e.Quando)
+		return ou(w, map[string]string{"envio": envio, "ref": e.Ref, "id": e.ID}, err)
+	}))
+	m.HandleFunc("POST /api/programados/cancelar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			Envio    string `json:"envio"`
+			Mensagem int64  `json:"mensagem"`
+		}
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
+		defer cancela()
+		ref, err := p.c.CancelarProgramado(ctx, e.Envio, e.Mensagem)
+		return ou(w, map[string]string{"ref": ref}, err)
+	}))
 	m.HandleFunc("GET /api/localizar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		q := r.URL.Query()
 		id, err := p.c.Localizar(r.Context(), q.Get("id"), q.Get("individual") == "1")

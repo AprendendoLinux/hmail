@@ -2,13 +2,17 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.3.0 (em desenvolvimento).**
+**Versão 0.4.0 (em desenvolvimento).**
 
 ![Caixa de entrada](imagens/entrada.png)
 
 ![Escrever](imagens/escrever.png)
 
 ![Responder na conversa](imagens/responder.png)
+
+![Tema escuro](imagens/escuro.png)
+
+![Perfil](imagens/perfil.png)
 
 ## Como funciona
 
@@ -17,7 +21,7 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 | Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, envio, contatos e proxy de imagens |
 | Filtros | mailcow (Sieve) | Regras de cada pessoa, guardadas e executadas pelo próprio mailcow |
 | Interface | `interface/` (React + TypeScript) | Tudo o que a pessoa vê; vai embutida no servidor |
-| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e preferências (nome, assinaturas). Se for apagado, é refeito a partir do mailcow; só cores e preferências se perdem |
+| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança) e a fila de envios programados. Se for apagado, as mensagens são refeitas a partir do mailcow; cores, perfis e a fila se perdem |
 
 - **Marcador = pasta IMAP.** Uma mensagem com dois marcadores tem cópia em duas pastas; o Hmail mostra uma só e mantém lida, estrela e exclusão iguais em todas. Aparece também no Outlook e no celular.
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
@@ -32,8 +36,26 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 - **Rascunhos** são gravados sozinhos na pasta de rascunhos do mailcow e podem ser continuados no Outlook ou no celular, e vice-versa.
 - **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
 - **Se o servidor recusar**, a mensagem volta para os rascunhos e a pessoa vê o motivo em português.
+- **Programar envio:** na seta ao lado de Enviar. A mensagem fica em *Programados* (pasta `Envios programados` do mailcow) e sai na hora marcada, mesmo com o Hmail fechado no navegador. Para isso a senha fica cifrada no banco com o `HMAIL_SEGREDO` até o envio, e é apagada em seguida. Se a senha mudar antes, a mensagem volta para os rascunhos com um aviso.
+- **Remetente (De):** cada pessoa cadastra em *Configurações > Perfil* os outros endereços que pode usar. Quem decide se pode é o Postfix: no apelido do mailcow, marque a permissão de enviar como ele.
 - Anexos: até 25 MB por mensagem.
 - O envio usa a conta da própria pessoa (`HMAIL_SMTP`, porta 465 ou 587). O padrão é o servidor de `HMAIL_IMAP` na porta 465.
+
+## Perfil, tema e atalhos
+
+- **Perfil** (*Configurações > Perfil*, ou pela foto no topo): foto, nome, endereços de envio, senha, e-mail de segurança e aparelhos conectados. A foto aparece para quem usa este Hmail; não vai junto no e-mail.
+- **Esqueceu a senha?** O código vai para o e-mail de segurança confirmado pela pessoa e vale por 15 minutos.
+- **Trocar a senha** muda a senha da caixa no mailcow. O Dovecot guarda a senha antiga por até 5 minutos: o Hmail já a recusa na hora, mas o Outlook e o celular ainda podem entrar com ela nesse intervalo.
+- **Tema** claro, escuro ou automático. Um e-mail que traz cores próprias continua sobre fundo branco.
+- **Atalhos** iguais aos do Gmail, desligados até a pessoa ativar em *Configurações > Geral*.
+- **Imprimir** a conversa inteira ou uma mensagem só.
+
+Para ligar a troca e a recuperação de senha:
+
+1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail. Preencha `HMAIL_MAILCOW_API` e `HMAIL_MAILCOW_API_CHAVE`. Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
+2. Crie uma caixa só para avisos (ex.: `avisos@...`) e preencha `HMAIL_AVISOS_EMAIL` e `HMAIL_AVISOS_SENHA`.
+
+Sem a API, somem a troca de senha e as sugestões de apelidos; sem a caixa de avisos, some a recuperação. O resto funciona igual.
 
 ## Busca e filtros
 
@@ -73,6 +95,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/filtros.py` | Busca, filtros (com entregas reais) e modo individual. **Apaga tudo da caixa dora@empresa-a.test** |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
+| `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação) e `reinicio` (reinicia o `hmail-dev`; rode sozinho). Usa elis, lia, joel e avisos |
+| `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/desempenho.py` | Primeira carga e tempo das consultas (caixa `carga`) |
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
@@ -92,5 +116,6 @@ A senha das contas de teste está em `dados/senha-contas-teste`.
 - A `go-imap` v2 ainda é beta; a versão está travada no `go.mod`.
 - A busca não lê o conteúdo dos anexos, só os nomes.
 - Se uma pasta for apagada e recriada com o mesmo nome, o índice de texto do mailcow pode ignorar parte das mensagens dela. `doveadm fts rescan -u CAIXA` resolve.
-- Ainda não há envio programado, modo confidencial, impressão nem escolha do remetente (aliases).
+- Não há modo confidencial, Google Drive nem recursos de IA.
+- As configurações do servidor (IMAP, SMTP, domínios) ficam no compose; ainda não há painel do administrador.
 - O Desfazer de uma exclusão recoloca a conversa na entrada com os marcadores em todas as mensagens dela.

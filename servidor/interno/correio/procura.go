@@ -226,8 +226,9 @@ func (t *tradutor) folha(n *busca.No) string {
 	switch n.Campo {
 	case "de":
 		if eu {
-			t.args = append(t.args, t.conta.Email)
-			return "m.de_email = ?"
+			es := t.conta.Enderecos(context.Background())
+			t.args = append(t.args, banco.Args(es)...)
+			return "m.de_email IN (" + banco.Marcas(len(es), 0) + ")"
 		}
 		if busca.Endereco(v) {
 			t.args = append(t.args, min)
@@ -411,7 +412,7 @@ func (c *Conta) aplicar(n *busca.No, acoes []AcaoLote) (feito, total int, err er
 		return 0, 0, errors.New("a busca no texto não terminou")
 	}
 	rs, err := c.g.BD.QueryContext(c.ctx, `SELECT DISTINCT m.id FROM mensagens m JOIN copias c ON c.mensagem_id = m.id JOIN pastas p ON p.id = c.pasta_id
-		WHERE m.conta_id = ? AND p.papel NOT IN ('lixeira','spam','rascunhos') AND `+cond, append([]any{c.ID}, args...)...)
+		WHERE m.conta_id = ? AND p.papel NOT IN ('lixeira','spam','rascunhos','programados') AND `+cond, append([]any{c.ID}, args...)...)
 	if err != nil {
 		return 0, 0, err
 	}

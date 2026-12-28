@@ -20,11 +20,12 @@ import (
 	"hmail/interno/contatos"
 	"hmail/interno/correio"
 	"hmail/interno/filtros"
+	"hmail/interno/mailcow"
 	"hmail/interno/sessao"
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.3.0"
+const Versao = "0.4.0"
 
 //go:embed all:web
 var web embed.FS
@@ -54,8 +55,10 @@ func rodar() error {
 	}
 	defer bd.Close()
 	ss := &sessao.Sessoes{BD: bd, Segredo: cfg.Segredo}
-	g := &correio.Gerente{BD: bd, Servidor: correio.Servidor{Endereco: cfg.ImapEndereco, Inseguro: cfg.ImapInseguro}, SMTP: correio.SMTP{Endereco: cfg.SMTPEndereco, Inseguro: cfg.ImapInseguro},
+	envio := correio.SMTP{Endereco: cfg.SMTPEndereco, Inseguro: cfg.ImapInseguro}
+	g := &correio.Gerente{Cofre: ss, BD: bd, Servidor: correio.Servidor{Endereco: cfg.ImapEndereco, Inseguro: cfg.ImapInseguro}, SMTP: envio,
 		SenhaCaiu: func(id int64) { ss.EncerrarDaConta(context.Background(), id) }}
+	g.Preparar()
 	if err := g.Interrompidos(context.Background()); err != nil {
 		return err
 	}
@@ -63,10 +66,16 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
-	a := &api.API{Cfg: cfg, Sessoes: ss, Gerente: g, Contatos: contatos.Novo(cfg.DavURL, cfg.DavInseguro), Filtros: filtros.Novo(cfg.SieveEndereco, cfg.ImapInseguro), Web: raiz, Versao: Versao}
+	a := &api.API{Cfg: cfg, Sessoes: ss, Gerente: g, Contatos: contatos.Novo(cfg.DavURL, cfg.DavInseguro), Filtros: filtros.Novo(cfg.SieveEndereco, cfg.ImapInseguro), Web: raiz, Versao: Versao,
+		Avisos: correio.Avisos{SMTP: envio, Email: cfg.AvisosEmail, Senha: cfg.AvisosSenha}}
+	if cfg.MailcowURL != "" {
+		a.Mailcow = mailcow.Novo(cfg.MailcowURL, cfg.MailcowChave, cfg.ImapInseguro)
+	}
 
 	ctx, parar := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer parar()
+	agenda := make(chan struct{})
+	go func() { g.Agenda(ctx); close(agenda) }()
 	srv := &http.Server{Addr: cfg.Escuta, Handler: a.Rotas(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 3 * time.Minute, IdleTimeout: 2 * time.Minute}
 	go func() {
 		t := time.NewTicker(time.Hour)
@@ -92,7 +101,7 @@ func rodar() error {
 	}
 	// Antes de sair, manda o que ainda esperava o prazo de desfazer.
 	fim := make(chan struct{})
-	go func() { g.Desligar(); close(fim) }()
+	go func() { <-agenda; g.Desligar(); close(fim) }()
 	select {
 	case <-fim:
 	case <-time.After(40 * time.Second):

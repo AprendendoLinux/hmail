@@ -34,6 +34,8 @@ type Gerente struct {
 	Servidor  Servidor
 	SMTP      SMTP
 	SenhaCaiu func(contaID int64) // chamado quando o mailcow passa a recusar a senha
+	Cofre     Cofre
+	agenda    chan struct{} // acorda a agenda dos envios programados
 	mu        sync.Mutex
 	contas    map[int64]*Conta
 	ajudantes semaforo
@@ -76,14 +78,18 @@ type Conta struct {
 	ultimo   time.Time
 	corpos   cacheCorpos
 
-	ctx     context.Context // vive enquanto a conta estiver ligada
-	geracao atomic.Int64    // muda quando as mensagens mudam; invalida buscas guardadas
-	textos  cacheTextos
-	avisos  atomic.Int64 // quantos avisos a escuta já recebeu
-	escuta  atomic.Pointer[imapclient.Client]
-	limpeza int         // hora da última limpeza de anexos temporários
-	lote    atomic.Bool // há um filtro sendo aplicado às mensagens antigas
+	ctx       context.Context // vive enquanto a conta estiver ligada
+	geracao   atomic.Int64    // muda quando as mensagens mudam; invalida buscas guardadas
+	textos    cacheTextos
+	avisos    atomic.Int64 // quantos avisos a escuta já recebeu
+	escuta    atomic.Pointer[imapclient.Client]
+	limpeza   int                      // hora da última limpeza de anexos temporários
+	enderecos atomic.Pointer[[]string] // os da própria pessoa; ver Enderecos
+	lote      atomic.Bool              // há um filtro sendo aplicado às mensagens antigas
 }
+
+// Preparar deixa o gerente pronto para uso.
+func (g *Gerente) Preparar() { g.agenda = make(chan struct{}, 1) }
 
 // Conta devolve a conta em uso, ligando-a se preciso.
 func (g *Gerente) Conta(id int64, email, senha string) *Conta {
@@ -232,7 +238,10 @@ func (c *Conta) rodar(ctx context.Context) {
 			return
 		case errors.Is(err, ErrSenha):
 			c.log.Warn("o servidor recusou a senha; encerrando a conta")
-			if c.g.SenhaCaiu != nil {
+			c.g.mu.Lock()
+			atual := c.g.contas[c.ID] == c // se já foi trocada por uma com a senha nova, não derruba ninguém
+			c.g.mu.Unlock()
+			if atual && c.g.SenhaCaiu != nil {
 				c.g.SenhaCaiu(c.ID)
 			}
 			c.avisar(Evento{Tipo: "sair"})

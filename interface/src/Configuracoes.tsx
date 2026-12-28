@@ -1,48 +1,46 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ler, type AcoesFiltro, type Assinatura, type Filtro, type Pasta, type Preferencias } from "./api";
+import { api, ler, type Eu, type AcoesFiltro, type Assinatura, type Filtro, type Pasta, type Preferencias } from "./api";
 import { EditorAssinatura } from "./Compositor";
 import { Botao, Dialogo, Icone } from "./pecas";
+import { Perfil } from "./Perfil";
+import { aplicarTema, type Tema } from "./tema";
+import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
 
-interface Props { aba: "geral" | "filtros"; eu: string; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<void>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number }
+interface Props { aba: Aba; conta: Eu; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<void>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number }
 
-export function Configuracoes({ aba, eu, pref, mudarPref, pastas, avisar, abrirPainel, versao }: Props) {
+export function Configuracoes({ aba, conta, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao }: Props) {
   return (
     <div className="config">
       <h1>Configurações</h1>
       <nav className="abas" aria-label="Seções das configurações">
         <a href="#configuracoes/geral" aria-current={aba === "geral" ? "page" : undefined}>Geral</a>
+        <a href="#configuracoes/perfil" aria-current={aba === "perfil" ? "page" : undefined}>Perfil</a>
         <a href="#configuracoes/filtros" aria-current={aba === "filtros" ? "page" : undefined}>Filtros</a>
       </nav>
-      {aba === "geral" ? <Geral {...{ eu, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+      {aba === "geral" ? <Geral {...{ verAtalhos, pref, mudarPref, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
     </div>
   );
 }
 
-function Geral({ eu, pref, mudarPref, avisar }: Pick<Props, "eu" | "pref" | "mudarPref" | "avisar">) {
-  const [nome, setNome] = useState(pref.nome);
-  useEffect(() => setNome(pref.nome), [pref.nome]);
-  const opcoes = (grupo: string, titulo: string, lista: [boolean, string, string][], atual: boolean, mudar: (v: boolean) => void) => (
+function Geral({ verAtalhos, pref, mudarPref, avisar }: Pick<Props, "verAtalhos" | "pref" | "mudarPref" | "avisar">) {
+  const opcoes = <T extends string | boolean>(grupo: string, titulo: string, lista: [T, string, string][], atual: T, mudar: (v: T) => void) => (
     <fieldset className="opcoes">
       <legend>{titulo}</legend>
-      {lista.map(([v, t, d]) => <label key={t} className="opcao"><input type="radio" name={grupo} checked={atual === v} onChange={() => mudar(v)} /><span><strong>{t}</strong><small>{d}</small></span></label>)}
+      {lista.map(([v, t, d]) => <label key={t} className="opcao"><input type="radio" name={grupo} checked={atual === v} onChange={() => mudar(v)} /><span><strong>{t}</strong>{d && <small>{d}</small>}</span></label>)}
     </fieldset>
   );
   return (
     <>
-      <section className="opcoes">
-        <h2>Seu nome</h2>
-        <form className="nome-linha" onSubmit={async (e) => { e.preventDefault(); await mudarPref({ nome: nome.trim() }); avisar("Nome salvo."); }}>
-          <span className="campo"><input aria-label="Seu nome" maxLength={200} value={nome} onChange={(e) => setNome(e.target.value)} /></span><button className="contorno" disabled={nome.trim() === pref.nome}>Salvar</button>
-        </form>
-        <p className="explica">Quem recebe vê: {nome.trim() ? `${nome.trim()} <${eu}>` : eu}</p>
-      </section>
+      {opcoes<Tema>("tema", "Tema", [["claro", "Claro", ""], ["escuro", "Escuro", ""], ["auto", "Automático", "Segue o tema do computador ou do celular."]], pref.tema, (v) => { aplicarTema(v); mudarPref({ tema: v }); })}
       <section className="opcoes">
         <h2>Cancelar envio</h2>
         <label className="em-frase">Tempo para desfazer o envio: <select value={pref.desfazer} onChange={(e) => mudarPref({ desfazer: Number(e.target.value) })}>{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}{pref.desfazer === 0 && <option>0</option>}</select> segundos</label>
       </section>
       {opcoes("resposta", "Resposta padrão", [[false, "Responder", "O botão de resposta responde só para quem enviou."], [true, "Responder a todos", "O botão de resposta inclui todos os destinatários."]], pref.responderTodos, (v) => mudarPref({ responderTodos: v }))}
       {opcoes("agrupar", "Lista de mensagens", [[true, "Agrupar por conversa", "As respostas ficam juntas, em uma linha só, como no Gmail."], [false, "Mensagens individuais", "Cada mensagem aparece em sua própria linha. Arquivar, excluir ou marcar vale só para ela."]], pref.agrupar, (v) => mudarPref({ agrupar: v }))}
+      {opcoes("atalhos", "Atalhos do teclado", [[false, "Desativados", ""], [true, "Ativados", "Os mesmos do Gmail: c para escrever, r para responder, e para arquivar..."]], pref.atalhos, (v) => mudarPref({ atalhos: v }))}
+      <button type="button" className="texto" onClick={verAtalhos}><Icone n="keyboard" />Ver a lista de atalhos</button>
       <Assinaturas {...{ pref, mudarPref, avisar }} />
     </>
   );

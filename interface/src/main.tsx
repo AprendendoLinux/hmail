@@ -4,6 +4,7 @@ import "./estilo.css";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ler, quandoSair, type Config, type Eu } from "./api";
+import { aplicarTema } from "./tema";
 import { Login } from "./Login";
 import { Caixa } from "./Caixa";
 
@@ -22,7 +23,8 @@ function App() {
   if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>Tentar de novo</button></div>;
   if (!cfg || eu === undefined) return <div className="cheia"><img src="/hmail.svg" alt="Abrindo o Hmail" width="72" className="pulsa" /></div>;
   if (!eu) return <Login cfg={cfg} entrou={carregar} />;
-  return <Caixa cfg={cfg} eu={eu.email} preferencias={eu.preferencias} saiu={() => setEu(null)} />;
+  return <Caixa cfg={cfg} inicial={eu} saiu={() => setEu(null)} />;
 }
 
+aplicarTema();
 createRoot(document.getElementById("raiz")!).render(<App />);

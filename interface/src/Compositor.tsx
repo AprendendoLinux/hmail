@@ -4,9 +4,10 @@ import { blocoAssinatura, citarEncaminhada, citarResposta, paraEditor, semCitaca
 import { Destinatarios, esquecerPessoas } from "./Destinatarios";
 import { atalhoEditor, BarraFormatar, Editor, type EditorApi, type Estado } from "./Editor";
 import { EMOJIS } from "./emojis";
+import { Programar } from "./Programar";
 import { emailValido, Escrita, MAXIMO, useEscrita } from "./escrita";
 import { Avatar, Botao, Dialogo, Icone, Menu } from "./pecas";
-import { tamanho, useCelular } from "./util";
+import { dataProgramada, tamanho, useCelular } from "./util";
 
 export type Avisar = (t: string, desfazer?: () => Promise<unknown>, mais?: { ms?: number; acao?: { texto: string; ir: () => void } }) => void;
 type Resposta = "responder" | "responder-todos" | "encaminhar";
@@ -18,7 +19,7 @@ export interface Controle {
   rascunho: (mensagem: number, conversa: number, depoisDe?: number) => Promise<void>;
   trocar: (e: Escrita, modo: Resposta, m: Mensagem) => void;
   janela: (e: Escrita, estado?: Escrita["estado"]) => void;
-  fechar: (e: Escrita) => void; enviar: (e: Escrita) => Promise<void>; descartar: (e: Escrita) => void;
+  fechar: (e: Escrita) => void; enviar: (e: Escrita) => Promise<void>; programar: (e: Escrita, quando: Date) => Promise<void>; cancelarProgramada: (mensagem: number) => Promise<void>; descartar: (e: Escrita) => void;
   falhas: Falha[]; falhaVista: (f: Falha, abrir: boolean) => void; conferirFalhas: () => void; enviada: (envio: string) => void; gravarPref: (p: Partial<Preferencias>) => void;
 }
 export const Escrever = createContext<Controle>(null!);
@@ -50,7 +51,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
   const falhou = (x: unknown) => avisar((x as Error).message);
 
   const nova = (d: Partial<Escrita> = {}) => {
-    const e = new Escrita({ simples: pref.simples, estado: pref.cheia ? "tela-toda" : "normal", ...d });
+    const e = new Escrita({ simples: pref.simples, estado: pref.cheia ? "tela-toda" : "normal", de: pref.remetentePadrao, ...d });
     const ass = assinar(e, pref.assinaturaNova);
     e.html = d.html ?? (ass ? "<div><br></div>" + ass.replace(/^<br>/, "") : "");
     if (e.simples) e.texto = d.texto ?? (ass ? "\n\n" + textoDe(ass).trimStart() : "");
@@ -63,7 +64,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
     return { i, citacao: (modo === "encaminhar" ? citarEncaminhada : citarResposta)(m, corpo) };
   };
   const vestir = (e: Escrita, modo: Resposta, { i, citacao }: Awaited<ReturnType<typeof preparar>>, proprio: string) => {
-    const enc = modo === "encaminhar", campos = { modo, para: i.para, cc: i.cc, cco: i.cco, assunto: i.assunto, respostaA: i.respostaA, referencias: i.referencias, encaminha: i.encaminha, origem: i.origem,
+    const enc = modo === "encaminhar", campos = { modo, de: i.de, para: i.para, cc: i.cc, cco: i.cco, assunto: i.assunto, respostaA: i.respostaA, referencias: i.referencias, encaminha: i.encaminha, origem: i.origem,
       anexos: i.anexos.map((a, k) => ({ chave: -1 - k - Date.now(), nome: a.nome, tamanho: a.tamanho, feito: 1, anexo: a })), giro: e.giro + 1 };
     Object.assign(e, campos, { html: proprio + (enc ? "<br><br>" + citacao : ""), citacao: enc ? "" : citacao });
     if (e.simples) { e.texto = "\n\n" + textoDe(proprio + citacao).trimStart(); e.citacao = ""; }
@@ -115,6 +116,27 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
       }, { ms: r.segundos * 1000 });
     } catch (x) { e.giro++; por(e); falhou(x); }
   };
+  const programar = async (e: Escrita, quando: Date) => {
+    tirar(e);
+    avisar("Programando...", undefined, { ms: 600000 });
+    try {
+      const r = await e.programar(quando);
+      esquecerPessoas();
+      avisar(`Envio programado para ${dataProgramada(quando)}`, async () => {
+        e.renumerar((await api<{ ref: string }>("POST", "/programados/cancelar", { envio: r.envio })).ref);
+        e.reviver(false);
+        por(e);
+        return "Envio cancelado.";
+      }, { ms: 12000, acao: { texto: "Ver programados", ir: () => { location.hash = "#programados"; } } });
+    } catch (x) { e.giro++; por(e); falhou(x); }
+  };
+  const cancelarProgramada = async (mensagem: number) => {
+    try {
+      await api("POST", "/programados/cancelar", { mensagem });
+      avisar("Envio cancelado. A mensagem está nos rascunhos.");
+      await rascunho(mensagem, 0);
+    } catch (x) { falhou(x); }
+  };
   const enviada = (envio: string) => {
     const e = enviando.current.get(envio);
     if (!e) return;
@@ -141,7 +163,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
   const falhaVista = (f: Falha, abrir: boolean) => {
     setFalhas((fs) => fs.filter((x) => x.id !== f.id));
     api("DELETE", "/falhas/" + f.id).catch(() => {});
-    if (abrir && f.mensagem) rascunho(f.mensagem, 0);
+    if (abrir && f.mensagem) (f.programada ? cancelarProgramada : (m: number) => rascunho(m, 0))(f.mensagem);
   };
   useEffect(conferirFalhas, [conferirFalhas]);
 
@@ -152,7 +174,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
     addEventListener("beforeunload", f);
     return () => removeEventListener("beforeunload", f);
   }, []);
-  return { escritas, pref, eu, nova, responder, rascunho, trocar, fechar, enviar, descartar, falhas, falhaVista, conferirFalhas, enviada, gravarPref,
+  return { escritas, pref, eu, nova, responder, rascunho, trocar, fechar, enviar, programar, cancelarProgramada, descartar, falhas, falhaVista, conferirFalhas, enviada, gravarPref,
     janela: (e, estado = "normal") => { e.dentro = 0; e.mostrar({ estado }); arrumarJanelas(e); mudar((es) => [...es]); } };
 }
 
@@ -165,7 +187,7 @@ export function Janelas() {
       {c.falhas[0] && (
         <Dialogo titulo="A mensagem não foi enviada" fechar={() => c.falhaVista(c.falhas[0], false)}>
           <p>{c.falhas[0].assunto ? <>“{c.falhas[0].assunto}”: </> : ""}{c.falhas[0].erro}.</p>
-          {c.falhas[0].mensagem > 0 && <p>Ela continua nos rascunhos.</p>}
+          {c.falhas[0].mensagem > 0 && <p>Ela continua {c.falhas[0].programada ? "guardada" : "nos rascunhos"}.</p>}
           <div className="dialogo-pe"><button type="button" className="texto" onClick={() => c.falhaVista(c.falhas[0], false)}>Fechar</button>
             {c.falhas[0].mensagem > 0 && <button type="button" className="cheio" onClick={() => c.falhaVista(c.falhas[0], true)}>Abrir rascunho</button>}</div>
         </Dialogo>
@@ -225,6 +247,18 @@ export function RespostaNaConversa({ e, mensagem, todos }: { e: Escrita; mensage
   );
 }
 
+/** De que endereço a mensagem sai. */
+function De({ e }: { e: Escrita }) {
+  const { pref, eu } = useEscrever(), todos = [{ nome: pref.nome, email: eu }, ...pref.remetentes];
+  const atual = todos.find((r) => r.email === e.de) ?? todos[0], texto = (r: { nome: string; email: string }) => (r.nome || pref.nome ? `${r.nome || pref.nome} <${r.email}>` : r.email);
+  return (
+    <div className="dest-campo dest-de"><label>De</label>
+      <Menu botao={(abrir) => <button type="button" className="de-escolha" aria-label={`De: ${texto(atual)}`} onClick={abrir}><span>{texto(atual)}</span><Icone n="arrow_drop_down" t={18} /></button>}>
+        {(fechar) => todos.map((r) => <button key={r.email} type="button" role="menuitemradio" aria-checked={r === atual} className="menu-item" onClick={() => { fechar(); e.mudar({ de: r.email }); }}><span className="marca-menu">{r === atual && <Icone n="check" t={18} />}</span>{texto(r)}</button>)}
+      </Menu></div>
+  );
+}
+
 const FALA_DE_ANEXO = /\b(em anexo|(segue|seguem|vai|vão|envio|mando) (em )?(o |a |os |as )?anex\w+|anexei|anexando|anexad[oa]s?|arquivos? anexos?|no anexo|nos anexos)\b/i;
 interface Pergunta { titulo: string; texto: string; sim?: string; fazer?: () => void }
 
@@ -232,6 +266,7 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
   useEscrita(e);
   const c = useEscrever(), dentro = e.dentro > 0;
   const ed = useRef<EditorApi>(null), arquivos = useRef<HTMLInputElement>(null), fotos = useRef<HTMLInputElement>(null), area = useRef<HTMLDivElement>(null), txt = useRef<HTMLTextAreaElement>(null);
+  const [hora, setHora] = useState(false);
   const [formatar, setFormatar] = useState(() => localStorage.getItem("hmail.formatar") === "sim");
   const [estado, setEstado] = useState<Estado>({}), [pergunta, setPergunta] = useState<Pergunta>(), [arrasto, setArrasto] = useState(false), [link, setLink] = useState<{ texto: string; url: string; a?: HTMLAnchorElement; faixa?: Range }>();
   const paraPrimeiro = !e.destinatarios.length;
@@ -252,7 +287,7 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
     e.subir(fs.filter((f) => !imagens.includes(f)));
   };
 
-  const enviar = (ja: "" | "vazia" | "anexo" = "") => {
+  const enviar = (ja: "" | "vazia" | "anexo" = "", depois = () => { c.enviar(e); }) => {
     (document.activeElement as HTMLElement | null)?.matches(".dest-campo input") && (document.activeElement as HTMLElement).blur();
     // O campo de destinatários entrega o que estava digitado ao perder o foco.
     setTimeout(() => {
@@ -264,11 +299,11 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
       }
       const proprio = e.textoProprio(), erro = e.anexos.find((a) => a.erro);
       if (erro) return setPergunta({ titulo: "Erro", texto: `O arquivo “${erro.nome}” não foi anexado. Remova-o ou anexe de novo.` });
-      if (!ja && !e.assunto.trim() && !proprio) return setPergunta({ titulo: "Enviar mesmo assim?", texto: "Enviar esta mensagem sem um assunto ou texto no corpo?", sim: "Enviar", fazer: () => enviar("vazia") });
+      if (!ja && !e.assunto.trim() && !proprio) return setPergunta({ titulo: "Enviar mesmo assim?", texto: "Enviar esta mensagem sem um assunto ou texto no corpo?", sim: "Enviar", fazer: () => enviar("vazia", depois) });
       if (ja !== "anexo" && !e.anexos.length && FALA_DE_ANEXO.test(proprio + " " + (e.modo === "nova" ? e.assunto : ""))) {
-        return setPergunta({ titulo: "Parece que faltou anexar um arquivo", texto: `Você escreveu “${(proprio + " " + e.assunto).match(FALA_DE_ANEXO)![0]}” na mensagem, mas não há arquivos anexados. Enviar mesmo assim?`, sim: "Enviar", fazer: () => enviar("anexo") });
+        return setPergunta({ titulo: "Parece que faltou anexar um arquivo", texto: `Você escreveu “${(proprio + " " + e.assunto).match(FALA_DE_ANEXO)![0]}” na mensagem, mas não há arquivos anexados. Enviar mesmo assim?`, sim: "Enviar", fazer: () => enviar("anexo", depois) });
       }
-      c.enviar(e);
+      depois();
     });
   };
 
@@ -330,7 +365,7 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
 
   return (
     <div className={"compositor" + (dentro ? " dentro" : "")} ref={area} onKeyDown={(x) => { if (!x.defaultPrevented) tecla(x); }}>
-      <div className="compositor-topo">{cabeca}<Destinatarios e={e} focar={paraPrimeiro} />{dentro && <Botao n="open_in_new" dica="Abrir em uma janela" t={18} onClick={() => c.janela(e)} />}</div>
+      <div className="compositor-topo">{cabeca}<Destinatarios e={e} focar={paraPrimeiro} de={c.pref.remetentes.length > 0 && <De e={e} />} />{dentro && <Botao n="open_in_new" dica="Abrir em uma janela" t={18} onClick={() => c.janela(e)} />}</div>
       {!dentro && <input id={`assunto-${e.chave}`} className="assunto-campo" aria-label="Assunto" placeholder="Assunto" maxLength={900} value={e.assunto} onChange={(x) => e.mudar({ assunto: x.target.value })} />}
       <div className="compositor-meio">
         {e.simples
@@ -351,7 +386,10 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
       </div>
       {formatar && !e.simples && <BarraFormatar ed={ed.current} estado={estado} />}
       <footer onMouseDown={(x) => { if (!(x.target as HTMLElement).closest("input, a")) x.preventDefault(); /* o cursor continua no texto */ }}>
-        <button type="button" className="cheio enviar" title="Enviar (Ctrl-Enter)" onClick={() => enviar()}>Enviar</button>
+        <span className="enviar-dupla"><button type="button" className="cheio enviar" title="Enviar (Ctrl-Enter)" onClick={() => enviar()}>Enviar</button>
+          <Menu alinhar="esquerda cima" botao={(abrir) => <button type="button" className="cheio enviar-mais" aria-label="Mais opções de envio" title="Mais opções de envio" onClick={abrir}><Icone n="arrow_drop_down" /></button>}>
+            {(fechar) => <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); enviar("", () => setHora(true)); }}><Icone n="schedule_send" />Programar envio</button>}
+          </Menu></span>
         {!e.simples && <Botao n="match_case" dica="Opções de formatação" className={formatar ? "ligado" : ""} onClick={() => { setFormatar(!formatar); localStorage.setItem("hmail.formatar", formatar ? "nao" : "sim"); }} />}
         <Botao n="attach_file" dica="Anexar arquivos" className="clipe-botao" onClick={() => arquivos.current?.click()} />
         {!e.simples && <Botao n="link" dica="Inserir link (Ctrl-K)" onClick={abrirLink} />}
@@ -389,6 +427,7 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
         </form>
       )}
       {arrasto && <div className="solte" onDragOver={(x) => { x.preventDefault(); }} onDrop={(x) => { x.preventDefault(); setArrasto(false); anexar([...x.dataTransfer.files], true); }}><Icone n="attach_file" t={32} />Solte os arquivos aqui</div>}
+      {hora && <Programar fechar={() => setHora(false)} programar={(d) => { setHora(false); c.programar(e, d); }} />}
       {pergunta && (
         <Dialogo titulo={pergunta.titulo} fechar={() => setPergunta(undefined)}><p>{pergunta.texto}</p>
           <div className="dialogo-pe">{pergunta.sim && <button type="button" className="texto" onClick={() => setPergunta(undefined)}>Cancelar</button>}

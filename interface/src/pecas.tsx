@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { corPessoa, rotulo, useFora } from "./util";
+import { useFoto } from "./avatares";
 import type { Etiqueta } from "./api";
 
 const arquivos = import.meta.glob<string>([
-  "/node_modules/@material-symbols/svg-400/outlined/{inbox,star,star-fill,send,draft,all_inbox,report,delete,label,label-fill,edit,menu,search,close,refresh,more_vert,archive,mark_email_unread,mark_email_read,chevron_left,chevron_right,arrow_back,check_box,check_box_outline_blank,indeterminate_check_box,attach_file,download,contacts,mail,add,logout,move_to_inbox,image,arrow_drop_down,visibility,visibility_off,check,phone,description,picture_as_pdf,person_add,inbox-fill,send-fill,draft-fill,report-fill,delete-fill,all_inbox-fill,contacts-fill,mail-fill,business,notes,tune,settings,filter_alt,undo,redo,format_size,format_bold,format_italic,format_underlined,format_color_text,format_align_left,format_align_center,format_align_right,format_list_numbered,format_list_bulleted,format_indent_decrease,format_indent_increase,format_quote,strikethrough_s,format_clear,match_case,link,mood,add_photo_alternate,ink_pen,minimize,open_in_full,close_fullscreen,open_in_new,reply,reply_all,forward,folder_zip,table,movie,music_note,more_horiz,code}.svg",
+  "/node_modules/@material-symbols/svg-400/outlined/{inbox,star,star-fill,send,draft,all_inbox,report,delete,label,label-fill,edit,menu,search,close,refresh,more_vert,archive,mark_email_unread,mark_email_read,chevron_left,chevron_right,arrow_back,check_box,check_box_outline_blank,indeterminate_check_box,attach_file,download,contacts,mail,add,logout,move_to_inbox,image,arrow_drop_down,visibility,visibility_off,check,phone,description,picture_as_pdf,person_add,inbox-fill,send-fill,draft-fill,report-fill,delete-fill,all_inbox-fill,contacts-fill,mail-fill,business,notes,tune,settings,filter_alt,undo,redo,schedule_send,schedule_send-fill,event,print,photo_camera,key,shield,alternate_email,computer,keyboard,manage_accounts,format_size,format_bold,format_italic,format_underlined,format_color_text,format_align_left,format_align_center,format_align_right,format_list_numbered,format_list_bulleted,format_indent_decrease,format_indent_increase,format_quote,strikethrough_s,format_clear,match_case,link,mood,add_photo_alternate,ink_pen,minimize,open_in_full,close_fullscreen,open_in_new,reply,reply_all,forward,folder_zip,table,movie,music_note,more_horiz,code}.svg",
 ], { query: "?raw", import: "default", eager: true });
 const icones: Record<string, string> = {};
 for (const [k, v] of Object.entries(arquivos)) icones[k.split("/").pop()!.replace(".svg", "")] = v.match(/ d="([^"]+)"/)?.[1] ?? "";
@@ -32,6 +33,8 @@ export function Menu({ botao, children, alinhar = "esquerda" }: { botao: (abrir:
 
 export function Avatar({ nome, email, t = 40 }: { nome: string; email: string; t?: number }) {
   const ini = (nome || email || "?").trim().match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? "?";
+  const foto = useFoto(email);
+  if (foto) return <img className="avatar" src={foto} width={t} height={t} alt="" />;
   return <span className="avatar" style={{ background: corPessoa(email || nome), width: t, height: t, fontSize: t * 0.45 }} aria-hidden="true">{ini}</span>;
 }
 

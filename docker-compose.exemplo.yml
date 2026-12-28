@@ -17,6 +17,12 @@ services:
       HMAIL_IMAP: "dovecot:993"
       HMAIL_SMTP: "postfix:465"
       HMAIL_DAV_URL: "https://nginx:8443/SOGo/dav"
+      # API do mailcow (Sistema > Configuração > Acesso à API, leitura e escrita): troca de senha e apelidos.
+      HMAIL_MAILCOW_API: "https://nginx:8443"
+      HMAIL_MAILCOW_API_CHAVE: "TROQUE_CHAVE_DA_API"
+      # Caixa que manda os códigos e avisos de segurança.
+      HMAIL_AVISOS_EMAIL: "avisos@empresa-a.test"
+      HMAIL_AVISOS_SENHA: "TROQUE_SENHA_AVISOS"
       # endereço do webmail = domínio de e-mail | nome mostrado no login
       HMAIL_DOMINIOS: >-
         webmail.empresa-a.test=empresa-a.test|Empresa A,

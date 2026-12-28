@@ -1,5 +1,6 @@
-// Pacote banco abre o MySQL e cria o esquema. Tudo aqui é um índice: se for
-// apagado, o Hmail refaz a partir do mailcow (menos as cores dos marcadores).
+// Pacote banco abre o MySQL e cria o esquema. As mensagens aqui são só
+// um índice, refeito a partir do mailcow; as escolhas de cada pessoa (cores, preferências,
+// foto, e-mail de segurança) e a agenda dos envios programados só existem aqui.
 package banco
 
 import (
@@ -57,6 +58,11 @@ UPDATE pastas SET uidvalidity = 0, uidnext = 0, modseq = 0;
 ALTER TABLE mensagens ADD cco JSON NOT NULL, ADD destinatarios TEXT NOT NULL, ADD trecho VARCHAR(1200) NOT NULL DEFAULT '',
   ADD nomes_anexos TEXT NOT NULL, ADD lista VARCHAR(300) NOT NULL DEFAULT ''`,
 	2: `ALTER TABLE contas ADD nome VARCHAR(255) NOT NULL DEFAULT '', ADD preferencias MEDIUMTEXT NULL`,
+	3: `CREATE TABLE IF NOT EXISTS envios (id CHAR(24) CHARACTER SET ascii NOT NULL PRIMARY KEY, conta_id BIGINT UNSIGNED NOT NULL, ref VARCHAR(80) NOT NULL, assunto VARCHAR(300) NOT NULL,
+  erro VARCHAR(500) NOT NULL DEFAULT '', pendente BOOL NOT NULL DEFAULT TRUE, criada_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT envios_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE);
+ALTER TABLE envios ADD quando DATETIME NULL, ADD iniciado BOOL NOT NULL DEFAULT FALSE, ADD origem BIGINT NOT NULL DEFAULT 0, ADD senha VARBINARY(1024) NULL, ADD mid VARCHAR(255) NOT NULL DEFAULT '', ADD KEY (quando);
+ALTER TABLE contas ADD email_seguranca VARCHAR(320) CHARACTER SET ascii NOT NULL DEFAULT ''`,
 }
 
 func executar(ctx context.Context, db *sql.DB, comandos string) error {

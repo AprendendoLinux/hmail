@@ -3,32 +3,34 @@ export interface Etiqueta { id: number; nome: string; papel: string; cor: string
 export interface Pessoa { nome: string; email: string }
 export interface Conversa {
   id: number; assunto: string; previa: string; data: string; naoLida: boolean; estrela: boolean; anexos: boolean; arquivos: { mensagem: number; nome: string }[]; rascunhos: number;
-  quantas: number; participantes: (Pessoa & { naoLida: boolean })[]; para: Pessoa[]; etiquetas: Etiqueta[];
+  quantas: number; participantes: (Pessoa & { naoLida: boolean })[]; para: Pessoa[]; etiquetas: Etiqueta[]; quando?: string;
 }
 export interface Lista { conversas: Conversa[]; total: number; pagina: number; parcial: boolean }
 export interface Assinatura { id: string; nome: string; html: string }
 export interface Preferencias {
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;
+  tema: "claro" | "escuro" | "auto"; atalhos: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
 }
 export interface Anexo { id: string; nome: string; tipo: string; tamanho: number }
 export interface Composicao {
-  ref: string; id: string; para: Pessoa[]; cc: Pessoa[]; cco: Pessoa[]; assunto: string; html: string; texto: string; simples: boolean; anexos: Anexo[];
+  ref: string; id: string; de: string; para: Pessoa[]; cc: Pessoa[]; cco: Pessoa[]; assunto: string; html: string; texto: string; simples: boolean; anexos: Anexo[];
   respostaA: string; referencias: string[]; encaminha: string; origem: number;
 }
 export interface Inicio extends Composicao { cids: Record<string, string> }
-export interface Falha { id: string; assunto: string; erro: string; mensagem: number }
-export interface Eu { email: string; preferencias: Preferencias }
+export interface Falha { id: string; assunto: string; erro: string; mensagem: number; programada: boolean }
+export interface Aparelho { id: string; navegador: string; entrou: string; visto: string; este: boolean }
+export interface Eu { email: string; preferencias: Preferencias; avatar: string; seguranca: string; trocaSenha: boolean; recuperaSenha: boolean }
 export interface AcoesFiltro { arquivar: boolean; lida: boolean; estrela: boolean; marcador: string; excluir: boolean; nuncaSpam: boolean; encaminhar: string }
 export interface Filtro { id: string; busca: string; acoes: AcoesFiltro }
 export interface Mensagem {
   id: number; assunto: string; de: Pessoa; para: Pessoa[]; cc: Pessoa[]; data: string; lida: boolean; estrela: boolean;
-  anexos: number; nomes: string[]; rascunho?: string; previa: string; etiquetas: Etiqueta[];
+  anexos: number; nomes: string[]; rascunho?: string; previa: string; etiquetas: Etiqueta[]; programada?: boolean; quando?: string;
 }
 export interface Parte { n: number; nome: string; tipo: string; tamanho: number; cid?: string; embutida: boolean }
 export interface Corpo { html: string; texto: string; partes: Parte[]; messageId: string }
 export interface Contato { id: string; nome: string; emails: string[]; telefones: string[]; empresa: string; cargo: string; notas: string }
-export interface Config { cadastrado: boolean; dominio: string; nome: string; versao: string }
+export interface Config { cadastrado: boolean; dominio: string; nome: string; versao: string; recuperaSenha: boolean }
 export interface Evento { tipo: "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "enviada" | "falha-envio" | "sair"; envio?: string; feito?: number; total?: number; erro?: string }
 
 export class ErroApi extends Error {

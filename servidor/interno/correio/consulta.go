@@ -99,6 +99,7 @@ type Conversa struct {
 	Participantes []Participante `json:"participantes"`
 	Para          []Pessoa       `json:"para"`
 	Etiquetas     []Etiqueta     `json:"etiquetas"`
+	Quando        *time.Time     `json:"quando,omitempty"` // próximo envio programado
 }
 
 type Anexado struct {
@@ -137,6 +138,10 @@ type Mensagem struct {
 	Rascunho  string     `json:"rascunho,omitempty"` // referência, se for um rascunho
 	Previa    string     `json:"previa"`
 	Etiquetas []Etiqueta `json:"etiquetas"`
+	// Espera a hora de sair: está na pasta dos programados. Quando é nulo se a hora se perdeu.
+	Programada bool       `json:"programada,omitempty"`
+	Quando     *time.Time `json:"quando,omitempty"`
+	ref        string
 }
 
 // filtroVisao traduz "entrada", "estrela", "marcador:12"... para a condição SQL
@@ -144,7 +149,7 @@ type Mensagem struct {
 func (c *Conta) filtroVisao(visao string) (string, []any, error) {
 	const semDescarte = `p.papel NOT IN ('lixeira','spam')`
 	switch visao {
-	case Entrada, Enviados, Rascunhos, Lixeira, Spam:
+	case Entrada, Enviados, Rascunhos, Programados, Lixeira, Spam:
 		return `p.papel = ?`, []any{visao}, nil
 	case "estrela":
 		return semDescarte + ` AND c.estrela`, nil, nil
@@ -221,6 +226,14 @@ func (c *Conta) Conversas(ctx context.Context, p Pedido) (*Lista, error) {
 			l.Conversas = append(l.Conversas, resumir(id, por[id]))
 		}
 	}
+	if p.Visao == Programados { // o próximo a sair vem primeiro
+		slices.SortStableFunc(l.Conversas, func(a, b Conversa) int {
+			if a.Quando == nil || b.Quando == nil {
+				return 0
+			}
+			return a.Quando.Compare(*b.Quando)
+		})
+	}
 	return l, nil
 }
 
@@ -237,6 +250,9 @@ func resumir(id int64, ms []Mensagem) Conversa {
 			if len(x.Arquivos) < 20 && !slices.ContainsFunc(x.Arquivos, func(a Anexado) bool { return a.Nome == n }) {
 				x.Arquivos = append(x.Arquivos, Anexado{m.ID, n})
 			}
+		}
+		if m.Quando != nil && (x.Quando == nil || m.Quando.Before(*x.Quando)) {
+			x.Quando = m.Quando
 		}
 		if m.Rascunho != "" {
 			x.Rascunhos++
@@ -275,6 +291,7 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 	}
 	defer rs.Close()
 	var r []Mensagem
+	programadas := false
 	for rs.Next() {
 		var m Mensagem
 		var e Etiqueta
@@ -301,12 +318,26 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 		}
 		if e.Papel == Rascunhos {
 			m.Rascunho = refRascunho{e.ID, val, imap.UID(uid)}.String()
+		} else if e.Papel == Programados {
+			m.Programada, m.ref = true, refRascunho{e.ID, val, imap.UID(uid)}.String()
+			programadas = true
 		}
 		m.Etiquetas = []Etiqueta{e}
 		r = append(r, m)
 	}
 	if err := rs.Err(); err != nil {
 		return nil, err
+	}
+	if programadas {
+		horas, err := c.horas(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for i := range r {
+			if q, ok := horas[r[i].ref]; ok && r[i].Programada {
+				r[i].Quando = &q
+			}
+		}
 	}
 	if visao == VisaoQualquer {
 		return r, nil

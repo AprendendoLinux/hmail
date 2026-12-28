@@ -29,6 +29,11 @@ const (
 	Spam      = "spam"
 	Arquivo   = "arquivo"
 	Marcador  = "marcador"
+
+	Programados = "programados"
+	// PastaProgramados guarda as mensagens à espera da hora. O nome diz o que são também a
+	// quem abrir a caixa no Outlook.
+	PastaProgramados = "Envios programados"
 )
 
 type pasta struct {
@@ -182,6 +187,9 @@ func papelDaPasta(l *imap.ListData) string {
 	if strings.EqualFold(l.Mailbox, "INBOX") {
 		return Entrada
 	}
+	if l.Mailbox == PastaProgramados {
+		return Programados
+	}
 	for _, a := range l.Attrs {
 		switch a {
 		case imap.MailboxAttrSent:
@@ -209,7 +217,7 @@ func (c *Conta) conferirPastas(ctx context.Context, lista []*imap.ListData) (map
 	}
 	// Vários programas criam a própria lixeira ("Lixeira", "Itens excluídos"...). Todas
 	// contam como lixeira, mas só uma recebe o que excluímos: a padrão do mailcow.
-	padrao := map[string]string{Lixeira: "Trash", Enviados: "Sent", Spam: "Junk", Rascunhos: "Drafts", Arquivo: "Archive", Entrada: "INBOX"}
+	padrao := map[string]string{Lixeira: "Trash", Enviados: "Sent", Spam: "Junk", Rascunhos: "Drafts", Arquivo: "Archive", Entrada: "INBOX", Programados: PastaProgramados}
 	principal := map[string]string{}
 	for _, l := range lista {
 		pp := papelDaPasta(l)

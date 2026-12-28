@@ -17,17 +17,16 @@ type SMTP struct {
 	Inseguro bool
 }
 
-// Enviar entrega a mensagem com o login da própria pessoa.
-func (s SMTP) Enviar(email, senha string, para []string, msg []byte) error {
+// entrar conecta e faz o login da pessoa.
+func (s SMTP) entrar(email, senha string) (*smtp.Client, error) {
 	host, porta, err := net.SplitHostPort(s.Endereco)
 	if err != nil {
-		return fmt.Errorf("HMAIL_SMTP precisa ser servidor:porta: %w", err)
+		return nil, fmt.Errorf("HMAIL_SMTP precisa ser servidor:porta: %w", err)
 	}
 	conn, err := net.DialTimeout("tcp", s.Endereco, 15*time.Second)
 	if err != nil {
-		return erroSMTP(err)
+		return nil, erroSMTP(err)
 	}
-	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(5 * time.Minute))
 	cfg := &tls.Config{ServerName: host, InsecureSkipVerify: s.Inseguro, MinVersion: tls.VersionTLS12}
 	if porta == "465" {
@@ -35,28 +34,45 @@ func (s SMTP) Enviar(email, senha string, para []string, msg []byte) error {
 	}
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
-		return erroSMTP(err)
+		conn.Close()
+		return nil, erroSMTP(err)
+	}
+	if err = c.Hello("hmail"); err == nil && porta != "465" {
+		err = c.StartTLS(cfg)
+	}
+	if err == nil {
+		err = c.Auth(smtp.PlainAuth("", email, senha, host))
+	}
+	if err != nil {
+		c.Close()
+		return nil, erroSMTP(err)
+	}
+	return c, nil
+}
+
+// Enviar entrega a mensagem com o login da própria pessoa. de é o endereço dela ou um dos
+// que ela pode usar; quem decide é o servidor.
+func (s SMTP) Enviar(email, senha, de string, para []string, msg []byte) error {
+	c, err := s.entrar(email, senha)
+	if err != nil {
+		return err
 	}
 	defer c.Close()
-	if err := c.Hello("hmail"); err != nil {
-		return erroSMTP(err)
-	}
-	if porta != "465" {
-		if err := c.StartTLS(cfg); err != nil {
-			return erroSMTP(err)
-		}
-	}
-	if err := c.Auth(smtp.PlainAuth("", email, senha, host)); err != nil {
-		return erroSMTP(err)
-	}
-	if err := c.Mail(email); err != nil {
+	if err := c.Mail(de); err != nil {
 		return erroSMTP(err)
 	}
 	for _, p := range para {
 		if err := c.Rcpt(p); err != nil {
 			var e *textproto.Error
 			if errors.As(err, &e) {
-				return ErrPedido(fmt.Sprintf("o servidor recusou o destinatário %s: %s", p, motivo(e)))
+				if naoEDono(e) {
+					return ErrPedido(fmt.Sprintf("o servidor não deixa mais esta conta enviar como %s", de))
+				}
+				t := fmt.Sprintf("o servidor recusou o destinatário %s: %s", p, motivo(e))
+				if e.Code < 500 {
+					return recusaTemporaria(t)
+				}
+				return ErrPedido(t)
 			}
 			return erroSMTP(err)
 		}
@@ -69,11 +85,40 @@ func (s SMTP) Enviar(email, senha string, para []string, msg []byte) error {
 		return erroSMTP(err)
 	}
 	if err := w.Close(); err != nil {
+		var e *textproto.Error
+		if !errors.As(err, &e) {
+			// O servidor já tinha tudo: tentar de novo poderia mandar duas vezes.
+			return ErrPedido("a conexão caiu no fim do envio. Confirme com quem recebe se ela chegou antes de mandar de novo")
+		}
 		return erroSMTP(err)
 	}
 	c.Quit()
 	return nil
 }
+
+// PodeEnviarComo pergunta ao servidor, sem mandar nada, se a conta pode usar o endereço.
+func (s SMTP) PodeEnviarComo(email, senha, de string) (bool, error) {
+	c, err := s.entrar(email, senha)
+	if err != nil {
+		return false, err
+	}
+	defer c.Close()
+	if err = c.Mail(de); err == nil {
+		err = c.Rcpt(email)
+	}
+	var e *textproto.Error
+	if errors.As(err, &e) && e.Code >= 500 {
+		return false, nil
+	}
+	if err != nil {
+		return false, erroSMTP(err)
+	}
+	c.Reset()
+	c.Quit()
+	return true, nil
+}
+
+func naoEDono(e *textproto.Error) bool { return strings.Contains(e.Msg, "not owned by user") }
 
 func motivo(e *textproto.Error) string {
 	switch {
@@ -85,14 +130,25 @@ func motivo(e *textproto.Error) string {
 	return limpar(e.Msg, 300)
 }
 
+const errSenhaEnvio = ErrPedido("o servidor de envio recusou a senha")
+
+// recusaTemporaria é uma recusa que o servidor diz que pode passar (códigos 4xx).
+type recusaTemporaria string
+
+func (e recusaTemporaria) Error() string { return string(e) }
+func (e recusaTemporaria) Unwrap() error { return ErrPedido(e) }
+
 func erroSMTP(err error) error {
 	var e *textproto.Error
 	if errors.As(err, &e) {
 		switch {
 		case e.Code == 535:
-			return ErrPedido("o servidor de envio recusou a senha")
+			return errSenhaEnvio
 		case e.Code == 552 || strings.Contains(e.Msg, "5.3.4"):
 			return ErrPedido("a mensagem é grande demais para o servidor")
+		}
+		if e.Code < 500 {
+			return recusaTemporaria("o servidor recusou a mensagem por enquanto: " + motivo(e))
 		}
 		return ErrPedido("o servidor recusou a mensagem: " + motivo(e))
 	}

@@ -25,6 +25,7 @@ import (
 	"hmail/interno/contatos"
 	"hmail/interno/correio"
 	"hmail/interno/filtros"
+	"hmail/interno/mailcow"
 	"hmail/interno/sessao"
 )
 
@@ -34,10 +35,14 @@ type API struct {
 	Gerente  *correio.Gerente
 	Contatos *contatos.Servico
 	Filtros  *filtros.Servico
+	Mailcow  *mailcow.Cliente // nulo se a API não foi configurada
+	Avisos   correio.Avisos
 	Web      fs.FS
 	Versao   string
 
-	porIP, porConta *limite
+	porIP, porConta      *limite // tentativas de senha e de código
+	porPedido, porCodigo *limite // pedidos de código
+	recentes             senhasRecentes
 }
 
 const cookieNome = "hmail"
@@ -71,7 +76,9 @@ func (a *API) Rotas() http.Handler {
 		if pref.Nome == "" {
 			go a.nomeInicial(p)
 		}
-		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref})
+		seg, versao := a.emailSeguranca(r.Context(), p.s.ContaID), ""
+		a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT versao FROM avatares WHERE conta_id = ?`, p.s.ContaID).Scan(&versao)
+		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.Cfg.TrocaSenha(), "recuperaSenha": a.Cfg.RecuperaSenha()})
 	}))
 	m.HandleFunc("PUT /api/preferencias", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		// Só muda o que veio no pedido.
@@ -79,9 +86,13 @@ func (a *API) Rotas() http.Handler {
 		if err != nil {
 			return err
 		}
+		// Um remetente novo passa pela conferência em POST /api/remetentes; aqui só sai ou muda de nome.
+		meus := p.c.Enderecos(r.Context())
+		e.Remetentes = slices.Clone(e.Remetentes)
 		if err := lerAte(w, r, &e, 6<<20); err != nil {
 			return err
 		}
+		e.Remetentes = slices.DeleteFunc(e.Remetentes, func(x correio.Pessoa) bool { return x.Email == p.s.Email || !slices.Contains(meus, x.Email) })
 		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
 	}))
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
@@ -196,6 +207,7 @@ func (a *API) Rotas() http.Handler {
 	}))
 	m.HandleFunc("GET /api/mensagens/{id}/partes/{n}", a.logado(a.parte))
 	a.rotasEscrever(m)
+	a.rotasPerfil(m)
 	m.HandleFunc("GET /api/imagem", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		b, tipo, err := baixarImagem(r.Context(), r.URL.Query().Get("u"))
 		if err != nil {
@@ -279,7 +291,7 @@ func (a *API) estaticos(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) config(w http.ResponseWriter, r *http.Request) {
 	d, ok := a.Cfg.DominioDoHost(r.Host)
-	responder(w, map[string]any{"cadastrado": ok, "dominio": d.Dominio, "nome": d.Nome, "versao": a.Versao})
+	responder(w, map[string]any{"cadastrado": ok, "dominio": d.Dominio, "nome": d.Nome, "versao": a.Versao, "recuperaSenha": a.Cfg.RecuperaSenha()})
 }
 
 func (a *API) ip(r *http.Request) string {
@@ -345,7 +357,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		falhar(w, http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos")
 		return
 	}
-	err = a.Gerente.Servidor.Conferir(email, e.Senha)
+	err = a.conferir(email, e.Senha)
 	if errors.Is(err, correio.ErrSenha) {
 		slog.Warn("login recusado", "ip", ip, "dominio", d.Dominio)
 		falhar(w, http.StatusUnauthorized, "usuário ou senha incorretos")
@@ -379,6 +391,9 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, k)
 	a.Gerente.Conta(id, email, e.Senha) // já começa a sincronizar
+	if err := a.Gerente.RenovarSenhas(r.Context(), id, e.Senha); err != nil {
+		slog.Error("renovando a senha dos envios programados", "erro", err)
+	}
 	responder(w, map[string]string{"email": email})
 }
 
@@ -411,22 +426,27 @@ func (a *API) logado(f func(http.ResponseWriter, *http.Request, pedido) error) h
 			return
 		}
 		err = f(w, r, pedido{s, a.Gerente.Conta(s.ContaID, s.Email, s.Senha)})
-		var ep correio.ErrPedido
-		var es erroStatus
-		var ef filtros.ErrPedido
-		switch {
-		case err == nil, r.Context().Err() != nil:
-		case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado):
-			falhar(w, http.StatusNotFound, err.Error())
-		case errors.As(err, &ef):
-			falhar(w, http.StatusBadRequest, ef.Error())
-		case errors.As(err, &ep):
-			falhar(w, http.StatusBadRequest, ep.Error())
-		case errors.As(err, &es):
-			falhar(w, es.status, es.texto)
-		default:
-			erroInterno(w, err)
+		if err != nil && r.Context().Err() == nil {
+			a.responderErro(w, err)
 		}
+	}
+}
+
+func (a *API) responderErro(w http.ResponseWriter, err error) {
+	var ep correio.ErrPedido
+	var es erroStatus
+	var ef filtros.ErrPedido
+	switch {
+	case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado):
+		falhar(w, http.StatusNotFound, err.Error())
+	case errors.As(err, &ef):
+		falhar(w, http.StatusBadRequest, ef.Error())
+	case errors.As(err, &ep):
+		falhar(w, http.StatusBadRequest, ep.Error())
+	case errors.As(err, &es):
+		falhar(w, es.status, es.texto)
+	default:
+		erroInterno(w, err)
 	}
 }
 

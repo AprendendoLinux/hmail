@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.4.0 (em desenvolvimento).**
+**Versão 0.5.0.**
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -14,6 +14,8 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 
 ![Perfil](imagens/perfil.png)
 
+![Painel do administrador](imagens/painel.png)
+
 ## Como funciona
 
 | Parte | Onde | O que faz |
@@ -21,14 +23,28 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 | Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, envio, contatos e proxy de imagens |
 | Filtros | mailcow (Sieve) | Regras de cada pessoa, guardadas e executadas pelo próprio mailcow |
 | Interface | `interface/` (React + TypeScript) | Tudo o que a pessoa vê; vai embutida no servidor |
-| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança) e a fila de envios programados. Se for apagado, as mensagens são refeitas a partir do mailcow; cores, perfis e a fila se perdem |
+| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
 
 - **Marcador = pasta IMAP.** Uma mensagem com dois marcadores tem cópia em duas pastas; o Hmail mostra uma só e mantém lida, estrela e exclusão iguais em todas. Aparece também no Outlook e no celular.
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
 - **Tempo real:** o Dovecot avisa as mudanças de todas as pastas (NOTIFY), e o Hmail refaz a assinatura a cada atividade, porque o Dovecot para de avisar quando troca o diário do índice; uma ronda (a cada 20 s com alguém usando) cobre avisos perdidos e religa conexões que congelaram.
+- **Aviso de mensagem nova:** cada pessoa liga a notificação na área de trabalho e o som em *Configurações > Geral*, em cada navegador. Funciona com o Hmail aberto em alguma aba e exige HTTPS.
 - **Conversas ou mensagens individuais:** cada pessoa escolhe em *Configurações > Geral*.
 - **Senha:** fica cifrada na sessão com uma chave que depende do cookie do navegador e do `HMAIL_SEGREDO`.
 - **E-mail em HTML é tratado como hostil:** limpeza (DOMPurify), quadro sem scripts e CSP. Imagens de fora só com permissão e sempre pelo proxy do Hmail.
+
+## Painel do administrador
+
+Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separadas das caixas de e-mail).
+
+- **Primeiro acesso:** o painel pede um código que só aparece no registro (log) do contêiner. No Portainer: contêiner `hmail` > *Logs*. Ele muda a cada reinício e deixa de valer quando o primeiro administrador é criado.
+- **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, caixa de avisos e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
+- **Contas:** mostra quem usa o Hmail e desconecta uma conta de todos os aparelhos. Caixas e cotas continuam no mailcow.
+- **O painel vale mais que o compose.** As variáveis `HMAIL_*` são o ponto de partida; depois do primeiro *Salvar*, mudar IMAP ou domínios no compose não tem efeito. A *Visão geral* mostra de onde vem a configuração e tem o botão para voltar à do compose.
+- **Segredos:** a chave da API e a senha da caixa de avisos ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
+- **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
+
+Só ficam no compose: `HMAIL_BANCO_DSN`, `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL_COOKIE_SEGURO` e `HMAIL_PROXIES_CONFIAVEIS`.
 
 ## Escrever
 
@@ -39,7 +55,7 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 - **Programar envio:** na seta ao lado de Enviar. A mensagem fica em *Programados* (pasta `Envios programados` do mailcow) e sai na hora marcada, mesmo com o Hmail fechado no navegador. Para isso a senha fica cifrada no banco com o `HMAIL_SEGREDO` até o envio, e é apagada em seguida. Se a senha mudar antes, a mensagem volta para os rascunhos com um aviso.
 - **Remetente (De):** cada pessoa cadastra em *Configurações > Perfil* os outros endereços que pode usar. Quem decide se pode é o Postfix: no apelido do mailcow, marque a permissão de enviar como ele.
 - Anexos: até 25 MB por mensagem.
-- O envio usa a conta da própria pessoa (`HMAIL_SMTP`, porta 465 ou 587). O padrão é o servidor de `HMAIL_IMAP` na porta 465.
+- O envio usa a conta da própria pessoa, na porta 465 ou 587.
 
 ## Perfil, tema e atalhos
 
@@ -50,10 +66,10 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 - **Atalhos** iguais aos do Gmail, desligados até a pessoa ativar em *Configurações > Geral*.
 - **Imprimir** a conversa inteira ou uma mensagem só.
 
-Para ligar a troca e a recuperação de senha:
+Para ligar a troca e a recuperação de senha, no painel, em *Senhas e avisos*:
 
-1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail. Preencha `HMAIL_MAILCOW_API` e `HMAIL_MAILCOW_API_CHAVE`. Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
-2. Crie uma caixa só para avisos (ex.: `avisos@...`) e preencha `HMAIL_AVISOS_EMAIL` e `HMAIL_AVISOS_SENHA`.
+1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail (se não souber qual é, o botão *Testar* mostra). Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
+2. Crie uma caixa só para avisos (ex.: `avisos@...`) e informe o endereço e a senha dela.
 
 Sem a API, somem a troca de senha e as sugestões de apelidos; sem a caixa de avisos, some a recuperação. O resto funciona igual.
 
@@ -70,7 +86,7 @@ Um filtro é uma busca mais o que fazer com as mensagens que chegarem. Ele vira 
 
 ## Login por domínio
 
-`HMAIL_DOMINIOS` liga cada endereço a um domínio: `webmail.dominio1.com.br=dominio1.com.br|Nome da Empresa`. Nesse endereço, `usuario1` entra como `usuario1@dominio1.com.br`. Endereço não cadastrado é recusado.
+Cada endereço de webmail é ligado a um domínio, no painel ou em `HMAIL_DOMINIOS` (`webmail.dominio1.com.br=dominio1.com.br|Nome da Empresa`). Em `webmail.dominio1.com.br`, `usuario1` entra como `usuario1@dominio1.com.br`. Endereço não cadastrado é recusado.
 
 ## Desenvolvimento
 
@@ -97,6 +113,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação) e `reinicio` (reinicia o `hmail-dev`; rode sozinho). Usa elis, lia, joel e avisos |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
+| `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
+| `teste/admin.mjs MOTOR [partes]` | O painel, a notificação e o som pela interface. Partes: `painel,celular,notificacao`. O início do arquivo explica o código |
 | `python3 teste/desempenho.py` | Primeira carga e tempo das consultas (caixa `carga`) |
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
@@ -113,7 +131,9 @@ O compose de produção é o `docker-compose.producao.yml`. Ele não tem senhas:
 - **Bloqueio do mailcow (netfilter):** todos os logins chegam com o IP do Hmail. No mesmo servidor, o IP é privado e o mailcow o ignora. Em servidores separados, libere o IP do Hmail em *Configuração > Fail2ban > Lista de permissões*, senão poucos erros de senha bloqueiam todo mundo. O Hmail tem o próprio limite: 8 erros por conta e 20 por IP a cada 15 minutos.
 - **Proxy reverso:** informe a rede dele em `HMAIL_PROXIES_CONFIAVEIS` (ex.: `172.18.0.0/16`), para o limite valer por pessoa, e não por proxy.
 - Retire as opções `*_CERTIFICADO_INSEGURO` e `HMAIL_COOKIE_SEGURO: "nao"`.
-- O Hmail precisa alcançar as portas 465 (envio) do Postfix e 4190 (filtros) do Dovecot. O endereço sai de `HMAIL_IMAP`; para outro, use `HMAIL_SIEVE`.
+- O Hmail precisa alcançar as portas 465 (envio) do Postfix e 4190 (filtros) do Dovecot. O painel tem um teste para cada um.
+- **Contatos:** cada caixa precisa do acesso DAV ligado no mailcow (*E-mail > Mailboxes > Editar > Protocolos permitidos*, opção CalDAV/CardDAV). Sem ele, o e-mail funciona e os contatos não.
+- **API do mailcow:** ela só aceita os IPs liberados. Na produção, os contêineres chegam ao mailcow com o IP do gateway da rede deles.
 - DNS e certificado HTTPS para cada `webmail.dominio`.
 - Cota: cada marcador a mais conta o tamanho da mensagem de novo.
 
@@ -123,5 +143,5 @@ O compose de produção é o `docker-compose.producao.yml`. Ele não tem senhas:
 - A busca não lê o conteúdo dos anexos, só os nomes.
 - Se uma pasta for apagada e recriada com o mesmo nome, o índice de texto do mailcow pode ignorar parte das mensagens dela. `doveadm fts rescan -u CAIXA` resolve.
 - Não há modo confidencial, Google Drive nem recursos de IA.
-- As configurações do servidor (IMAP, SMTP, domínios) ficam no compose; ainda não há painel do administrador.
+- As notificações dependem de uma aba aberta e não aparecem no Android.
 - O Desfazer de uma exclusão recoloca a conversa na entrada com os marcadores em todas as mensagens dela.

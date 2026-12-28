@@ -3,6 +3,7 @@ import { api, ler, type Config, type Conversa, type Evento, type Eu, type Lista,
 import { LISTA, ligarAtalhos, useAtalhos } from "./atalhos";
 import { carregarFotos, meusEnderecos, souEu } from "./avatares";
 import { Foto } from "./Perfil";
+import { chegou } from "./notificar";
 import { aplicarTema } from "./tema";
 import { Avatar, Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
 import { Lateral } from "./Lateral";
@@ -103,7 +104,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   useEffect(() => { setBusca(correio?.busca ?? ""); setGaveta(false); setPainel(undefined); }, [chave]); // eslint-disable-line
 
   // Avisos do servidor: junta os que chegam em sequência.
-  const atual = useRef(atualizar);
+  const atual = useRef(atualizar), individualAtual = useRef(individual);
+  individualAtual.current = individual;
   atual.current = atualizar;
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -113,7 +115,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     es.onopen = () => { if (!primeira) { refazer(); ctl.current.conferirFalhas(); } primeira = false; };
     es.onmessage = (m) => {
       const e: Evento = JSON.parse(m.data);
-      if (e.tipo === "mudou") refazer();
+      if (e.tipo === "nova") chegou(e, (n) => { location.hash = linkRota("entrada", "", 1, individualAtual.current ? n.id : n.conversa); });
+      else if (e.tipo === "mudou") refazer();
       else if (e.tipo === "sincronizando") setSinc(e);
       else if (e.tipo === "pronto") setSinc(undefined);
       else if (e.tipo === "preferencias") lerEu();

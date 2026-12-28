@@ -30,8 +30,9 @@ export interface Mensagem {
 export interface Parte { n: number; nome: string; tipo: string; tamanho: number; cid?: string; embutida: boolean }
 export interface Corpo { html: string; texto: string; partes: Parte[]; messageId: string }
 export interface Contato { id: string; nome: string; emails: string[]; telefones: string[]; empresa: string; cargo: string; notas: string }
-export interface Config { cadastrado: boolean; dominio: string; nome: string; versao: string; recuperaSenha: boolean }
-export interface Evento { tipo: "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "enviada" | "falha-envio" | "sair"; envio?: string; feito?: number; total?: number; erro?: string }
+export interface Config { cadastrado: boolean; dominio: string; nome: string; versao: string; pronto: boolean; recuperaSenha: boolean }
+export interface Nova { id: number; conversa: number; de: Pessoa; assunto: string; previa: string }
+export interface Evento { tipo: "nova" | "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "enviada" | "falha-envio" | "sair"; novas?: Nova[]; envio?: string; feito?: number; total?: number; erro?: string }
 
 export class ErroApi extends Error {
   constructor(public status: number, texto: string) { super(texto); }
@@ -52,7 +53,12 @@ export async function api<T>(metodo: string, caminho: string, corpo?: unknown, s
     if (sinal?.aborted) throw e;
     throw new ErroApi(0, "Sem conexão. Confira a internet e tente de novo.");
   }
-  const j = await r.json().catch(() => null);
+  // Um erro pode vir sem JSON (do proxy, por exemplo). Já um sucesso pela metade é conexão que caiu.
+  const j = await r.json().catch((e) => {
+    if (sinal?.aborted) throw e;
+    if (r.ok) throw new ErroApi(0, "Sem conexão. Confira a internet e tente de novo.");
+    return null;
+  });
   if (!r.ok) {
     if (r.status === 401 && caminho !== "/login") aoSair();
     const t: string = j?.erro ?? "algo deu errado; tente de novo";

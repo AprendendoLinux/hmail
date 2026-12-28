@@ -18,8 +18,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"hmail/interno/admin"
 	"hmail/interno/busca"
 	"hmail/interno/config"
 	"hmail/interno/contatos"
@@ -30,19 +32,41 @@ import (
 )
 
 type API struct {
-	Cfg      *config.Config
-	Sessoes  *sessao.Sessoes
-	Gerente  *correio.Gerente
-	Contatos *contatos.Servico
-	Filtros  *filtros.Servico
-	Mailcow  *mailcow.Cliente // nulo se a API não foi configurada
-	Avisos   correio.Avisos
-	Web      fs.FS
-	Versao   string
+	Sessoes *sessao.Sessoes
+	Gerente *correio.Gerente
+	Admin   *admin.Servico
+	Inicial *config.Config // o que veio das variáveis de ambiente
+	Web     fs.FS
+	Versao  string
+
+	servicos atomic.Pointer[Servicos]
 
 	porIP, porConta      *limite // tentativas de senha e de código
 	porPedido, porCodigo *limite // pedidos de código
 	recentes             senhasRecentes
+}
+
+// Servicos é tudo o que depende dos ajustes; é trocado de uma vez quando o administrador salva.
+type Servicos struct {
+	Cfg      *config.Config
+	Contatos *contatos.Servico
+	Filtros  *filtros.Servico
+	Mailcow  *mailcow.Cliente // nulo se a API não foi configurada
+	Avisos   correio.Avisos
+}
+
+func (a *API) sv() *Servicos { return a.servicos.Load() }
+
+// Aplicar põe uma configuração em uso, sem reiniciar.
+func (a *API) Aplicar(cfg *config.Config) {
+	envio := correio.SMTP{Endereco: cfg.Smtp, Inseguro: cfg.Inseguro}
+	s := &Servicos{Cfg: cfg, Contatos: contatos.Novo(cfg.Dav, cfg.DavInseguro), Filtros: filtros.Novo(cfg.Sieve, cfg.Inseguro),
+		Avisos: correio.Avisos{SMTP: envio, Email: cfg.AvisosEmail, Senha: cfg.AvisosSenha}}
+	if cfg.MailcowURL != "" {
+		s.Mailcow = mailcow.Novo(cfg.MailcowURL, cfg.MailcowChave, cfg.Inseguro)
+	}
+	a.servicos.Store(s)
+	a.Gerente.Trocar(correio.Servidor{Endereco: cfg.Imap, Inseguro: cfg.Inseguro}, envio)
 }
 
 const cookieNome = "hmail"
@@ -72,13 +96,13 @@ func (a *API) Rotas() http.Handler {
 			return err
 		}
 		// Se o SOGo tiver tomado o lugar do script do Hmail, os filtros voltam a valer aqui.
-		go a.Filtros.Conferir(p.s.Email, p.s.Senha)
+		go a.sv().Filtros.Conferir(p.s.Email, p.s.Senha)
 		if pref.Nome == "" {
 			go a.nomeInicial(p)
 		}
 		seg, versao := a.emailSeguranca(r.Context(), p.s.ContaID), ""
 		a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT versao FROM avatares WHERE conta_id = ?`, p.s.ContaID).Scan(&versao)
-		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.Cfg.TrocaSenha(), "recuperaSenha": a.Cfg.RecuperaSenha()})
+		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.sv().Cfg.TrocaSenha(), "recuperaSenha": a.sv().Cfg.RecuperaSenha()})
 	}))
 	m.HandleFunc("PUT /api/preferencias", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		// Só muda o que veio no pedido.
@@ -96,7 +120,7 @@ func (a *API) Rotas() http.Handler {
 		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
 	}))
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		x, err := a.Filtros.Listar(p.s.Email, p.s.Senha)
+		x, err := a.sv().Filtros.Listar(p.s.Email, p.s.Senha)
 		return ou(w, x, err)
 	}))
 	m.HandleFunc("GET /api/filtros/conferir", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
@@ -105,7 +129,7 @@ func (a *API) Rotas() http.Handler {
 	m.HandleFunc("POST /api/filtros", a.logado(a.gravarFiltro))
 	m.HandleFunc("PUT /api/filtros/{id}", a.logado(a.gravarFiltro))
 	m.HandleFunc("DELETE /api/filtros/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		return ou(w, map[string]bool{"ok": true}, a.Filtros.Apagar(p.s.Email, p.s.Senha, r.PathValue("id")))
+		return ou(w, map[string]bool{"ok": true}, a.sv().Filtros.Apagar(p.s.Email, p.s.Senha, r.PathValue("id")))
 	}))
 	m.HandleFunc("GET /api/pastas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := p.c.Pastas(r.Context(), r.URL.Query().Get("individual") == "1")
@@ -137,7 +161,7 @@ func (a *API) Rotas() http.Handler {
 			if err != nil {
 				return err
 			}
-			if err := a.Filtros.TrocarMarcador(p.s.Email, p.s.Senha, func(n string) string {
+			if err := a.sv().Filtros.TrocarMarcador(p.s.Email, p.s.Senha, func(n string) string {
 				if n == antes || strings.HasPrefix(n, antes+"/") {
 					return depois + strings.TrimPrefix(n, antes)
 				}
@@ -160,7 +184,7 @@ func (a *API) Rotas() http.Handler {
 		if err != nil {
 			return err
 		}
-		return ou(w, map[string]bool{"ok": true}, a.Filtros.TrocarMarcador(p.s.Email, p.s.Senha, func(n string) string {
+		return ou(w, map[string]bool{"ok": true}, a.sv().Filtros.TrocarMarcador(p.s.Email, p.s.Senha, func(n string) string {
 			if slices.Contains(nomes, n) {
 				return ""
 			}
@@ -208,6 +232,7 @@ func (a *API) Rotas() http.Handler {
 	m.HandleFunc("GET /api/mensagens/{id}/partes/{n}", a.logado(a.parte))
 	a.rotasEscrever(m)
 	a.rotasPerfil(m)
+	a.rotasAdmin(m)
 	m.HandleFunc("GET /api/imagem", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		b, tipo, err := baixarImagem(r.Context(), r.URL.Query().Get("u"))
 		if err != nil {
@@ -222,7 +247,7 @@ func (a *API) Rotas() http.Handler {
 	}))
 	m.HandleFunc("GET /api/eventos", a.logado(a.eventos))
 	m.HandleFunc("GET /api/contatos", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+		ag, err := a.sv().Contatos.Agenda(p.s.Email, p.s.Senha)
 		if err != nil {
 			return err
 		}
@@ -232,7 +257,7 @@ func (a *API) Rotas() http.Handler {
 	m.HandleFunc("POST /api/contatos", a.logado(a.gravarContato))
 	m.HandleFunc("PUT /api/contatos/{id}", a.logado(a.gravarContato))
 	m.HandleFunc("DELETE /api/contatos/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+		ag, err := a.sv().Contatos.Agenda(p.s.Email, p.s.Senha)
 		if err != nil {
 			return err
 		}
@@ -290,8 +315,8 @@ func (a *API) estaticos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) config(w http.ResponseWriter, r *http.Request) {
-	d, ok := a.Cfg.DominioDoHost(r.Host)
-	responder(w, map[string]any{"cadastrado": ok, "dominio": d.Dominio, "nome": d.Nome, "versao": a.Versao, "recuperaSenha": a.Cfg.RecuperaSenha()})
+	d, ok := a.sv().Cfg.DominioDoHost(r.Host)
+	responder(w, map[string]any{"cadastrado": ok, "dominio": d.Dominio, "nome": d.Nome, "versao": a.Versao, "pronto": a.sv().Cfg.Pronto(), "recuperaSenha": a.sv().Cfg.RecuperaSenha()})
 }
 
 func (a *API) ip(r *http.Request) string {
@@ -304,7 +329,7 @@ func (a *API) ip(r *http.Request) string {
 		return h
 	}
 	confiavel := func(ip netip.Addr) bool {
-		for _, p := range a.Cfg.ProxiesConfiaveis {
+		for _, p := range a.sv().Cfg.ProxiesConfiaveis {
 			if p.Contains(ip.Unmap()) {
 				return true
 			}
@@ -333,7 +358,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		falhar(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	d, ok := a.Cfg.DominioDoHost(r.Host)
+	d, ok := a.sv().Cfg.DominioDoHost(r.Host)
 	if !ok {
 		falhar(w, http.StatusForbidden, "este endereço não está cadastrado no Hmail")
 		return
@@ -385,7 +410,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		erroInterno(w, err)
 		return
 	}
-	k := &http.Cookie{Name: cookieNome, Value: token, Path: "/", HttpOnly: true, Secure: a.Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode}
+	k := &http.Cookie{Name: cookieNome, Value: token, Path: "/", HttpOnly: true, Secure: a.sv().Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode}
 	if e.Manter {
 		k.MaxAge = int(val.Seconds())
 	}
@@ -401,7 +426,7 @@ func (a *API) sair(w http.ResponseWriter, r *http.Request, p pedido) error {
 	if err := a.Sessoes.Encerrar(r.Context(), p.s.ID); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieNome, Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: cookieNome, Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.sv().Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode})
 	return responder(w, map[string]bool{"ok": true})
 }
 
@@ -421,7 +446,7 @@ func (a *API) logado(f func(http.ResponseWriter, *http.Request, pedido) error) h
 			return
 		}
 		// Uma sessão só vale no endereço do próprio domínio.
-		if d, ok := a.Cfg.DominioDoHost(r.Host); !ok || !strings.HasSuffix(s.Email, "@"+d.Dominio) {
+		if d, ok := a.sv().Cfg.DominioDoHost(r.Host); !ok || !strings.HasSuffix(s.Email, "@"+d.Dominio) {
 			falhar(w, http.StatusUnauthorized, "entre na sua conta")
 			return
 		}
@@ -557,7 +582,7 @@ func (a *API) gravarContato(w http.ResponseWriter, r *http.Request, p pedido) er
 			}
 		}
 	}
-	ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+	ag, err := a.sv().Contatos.Agenda(p.s.Email, p.s.Senha)
 	if err != nil {
 		return err
 	}
@@ -591,7 +616,7 @@ func (a *API) gravarFiltro(w http.ResponseWriter, r *http.Request, p pedido) err
 			acoes = append(acoes, correio.AcaoLote{Nome: x.nome})
 		}
 	}
-	id, err := a.Filtros.Gravar(p.s.Email, p.s.Senha, e.Filtro)
+	id, err := a.sv().Filtros.Gravar(p.s.Email, p.s.Senha, e.Filtro)
 	if err != nil {
 		return err
 	}

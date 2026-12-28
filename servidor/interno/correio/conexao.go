@@ -5,11 +5,13 @@ package correio
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"mime"
 	"net"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -29,7 +31,7 @@ type Servidor struct {
 func (s Servidor) conectar(email, senha string, h *imapclient.UnilateralDataHandler) (*imapclient.Client, error) {
 	host, _, err := net.SplitHostPort(s.Endereco)
 	if err != nil {
-		return nil, fmt.Errorf("HMAIL_IMAP precisa ser servidor:porta: %w", err)
+		return nil, fmt.Errorf("o servidor de IMAP não está configurado: %w", err)
 	}
 	cli, err := imapclient.DialTLS(s.Endereco, &imapclient.Options{
 		TLSConfig:             &tls.Config{ServerName: host, InsecureSkipVerify: s.Inseguro, MinVersion: tls.VersionTLS12},
@@ -50,6 +52,48 @@ func (s Servidor) conectar(email, senha string, h *imapclient.UnilateralDataHand
 		return nil, fmt.Errorf("login no servidor de e-mail: %w", err)
 	}
 	return cli, nil
+}
+
+// Testar conecta sem entrar e diz o que o servidor oferece.
+func (s Servidor) Testar() (string, error) {
+	host, _, err := net.SplitHostPort(s.Endereco)
+	if err != nil {
+		return "", ErrPedido("informe servidor:porta")
+	}
+	cli, err := imapclient.DialTLS(s.Endereco, &imapclient.Options{TLSConfig: &tls.Config{ServerName: host, InsecureSkipVerify: s.Inseguro, MinVersion: tls.VersionTLS12},
+		Dialer: &net.Dialer{Timeout: 8 * time.Second}})
+	if err != nil {
+		return "", ExplicarRede(err)
+	}
+	defer cli.Close()
+	if err := cli.WaitGreeting(); err != nil {
+		return "", ExplicarRede(err)
+	}
+	return "Conexão segura e servidor respondendo", nil
+}
+
+// ExplicarRede traduz as falhas de conexão mais comuns.
+func ExplicarRede(err error) error {
+	var cert *tls.CertificateVerificationError
+	var nome x509.HostnameError
+	var dns *net.DNSError
+	var cab tls.RecordHeaderError
+	var ne net.Error
+	switch {
+	case errors.As(err, &nome):
+		return ErrPedido("o certificado do servidor não vale para este nome. Use o nome que está no certificado")
+	case errors.As(err, &cert):
+		return ErrPedido("o certificado do servidor não é confiável (vencido ou autoassinado)")
+	case errors.As(err, &dns):
+		return ErrPedido("o endereço não foi encontrado (DNS)")
+	case errors.As(err, &cab):
+		return ErrPedido("esta porta não usa conexão segura (TLS). Confira o número da porta")
+	case errors.As(err, &ne) && ne.Timeout():
+		return ErrPedido("o servidor não respondeu a tempo. Confira a porta e o firewall")
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return ErrPedido("a conexão foi recusada. Confira a porta")
+	}
+	return ErrPedido(err.Error())
 }
 
 // Conferir testa usuário e senha.

@@ -397,12 +397,16 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 
 	slices.SortFunc(novas, func(a, b imap.UID) int { return int(int64(b) - int64(a)) }) // mais recentes primeiro
 	var chegaram []int64
+	var avisos []Nova
 	err = c.buscarLotes(ctx, s, p, slices.Collect(slices.Chunk(novas, loteMensagens)), func(ms []*mensagemNova) error {
 		ids, err := c.gravarMensagens(ctx, p, ms)
 		if err != nil {
 			return err
 		}
 		chegaram = append(chegaram, ids...)
+		if p.papel == Entrada && !primeira {
+			avisos = append(avisos, c.paraNotificar(ctx, ms)...)
+		}
 		mudou = true
 		progresso(len(ms))
 		if len(novas) > loteMensagens {
@@ -413,6 +417,9 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 	if err != nil {
 		return false, err
 	}
+	if len(avisos) > 0 {
+		c.avisar(Evento{Tipo: "nova", Total: len(avisos), Novas: avisos[:min(3, len(avisos))]})
+	}
 	if p.descarte() && !primeira && len(chegaram) > 0 {
 		if err := c.propagarDescarte(ctx, s, p, chegaram); err != nil {
 			return false, err
@@ -421,6 +428,24 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 	p.uidnext, p.modseq = sel.UIDNext, sel.HighestModSeq
 	_, err = c.g.BD.ExecContext(ctx, `UPDATE pastas SET uidnext = ?, modseq = ? WHERE id = ?`, uint32(p.uidnext), p.modseq, p.id)
 	return mudou, err
+}
+
+// paraNotificar separa as que acabaram de chegar: não lidas, recentes, de outra pessoa e
+// que o Hmail ainda não conhecia. O que foi movido ou restaurado não conta.
+func (c *Conta) paraNotificar(ctx context.Context, ms []*mensagemNova) (r []Nova) {
+	var meus []string
+	for _, m := range ms {
+		if m.nova == nil || m.lida || time.Since(m.recebida) > folgaNova {
+			continue
+		}
+		if meus == nil {
+			meus = append(c.Enderecos(ctx), c.Email)
+		}
+		if !slices.Contains(meus, m.nova.De.Email) {
+			r = append(r, *m.nova)
+		}
+	}
+	return r
 }
 
 // sincronizarSinais traz lida/estrela alteradas por outros programas.
@@ -597,6 +622,7 @@ type mensagemNova struct {
 	trecho   string
 	lista    string
 	conversa [][16]byte
+	nova     *Nova // preenchido ao gravar, se o Hmail ainda não a conhecia
 }
 
 // O começo de cada mensagem traz as referências e quase sempre o texto da prévia.
@@ -819,6 +845,10 @@ func (c *Conta) gravarMensagens(ctx context.Context, p *pasta, ms []*mensagemNov
 		id, _ := r.LastInsertId()
 		for i, m := range novas {
 			existentes[m.chave] = &linha{id + int64(i), conversas[i], m.lida, m.estrela, m.recebida}
+			m.nova = &Nova{ID: id + int64(i), Conversa: conversas[i], Assunto: limpar(m.env.Subject, 200), Previa: limpar(m.trecho, 200)}
+			if ps := pessoas(m.env.From); len(ps) > 0 {
+				m.nova.De = ps[0]
+			}
 		}
 	}
 	var v []any

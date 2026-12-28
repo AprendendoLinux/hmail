@@ -351,7 +351,7 @@ func (g *Gerente) enviarProgramado(id string, contaID int64, email string) (adia
 		err = ErrPedido("o Hmail estava fora do ar na hora marcada")
 	}
 	if err == nil {
-		if err = c.entregarProgramada(ctx, id); errors.Is(err, errSenhaEnvio) {
+		if err = c.entregarProgramada(ctx, id); errors.Is(err, ErrSenhaEnvio) {
 			err = errSenhaMudou
 		}
 	}
@@ -404,7 +404,7 @@ func (g *Gerente) contaDaAgenda(id int64, email string, cifrada []byte, envio st
 	if err != nil {
 		return nil, ErrPedido("o segredo do Hmail mudou depois que ela foi programada. Programe de novo")
 	}
-	if err := g.Servidor.Conferir(email, senha); errors.Is(err, ErrSenha) {
+	if err := g.Servidor().Conferir(email, senha); errors.Is(err, ErrSenha) {
 		return nil, errSenhaMudou
 	} else if err != nil {
 		return nil, err

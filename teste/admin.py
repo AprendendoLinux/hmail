@@ -1,0 +1,137 @@
+"""Painel do administrador e aviso de mensagem nova: python3 teste/admin.py
+
+Recria os administradores do contêiner hmail-dev e, no fim, volta aos ajustes do docker-compose.
+Usa as caixas lia e avisos."""
+import http.client, json, re, subprocess, threading, time
+from email.message import EmailMessage
+from comum import SENHA, Api, entregar, esperar, imap
+from perfil import CHAVE, limpar, mailcow, ok, rel
+
+FORTE = "painel-de-teste-123"
+
+
+def sh(*a): return subprocess.run(a, capture_output=True, text=True)
+def codigo():
+    r = sh("docker", "logs", "hmail-dev"); return re.findall(r"codigo=(\S+)", r.stdout + r.stderr)[-1]
+
+
+class Painel(Api):
+    def __call__(self, m, c, corpo=None, **x): return super().__call__(m, "/admin" + c, corpo, **x)
+
+
+print("Primeiro acesso")
+ok("apagar os administradores pelo contêiner", "removido" in sh("docker", "exec", "hmail-dev", "/hmail", "esquecer-admins").stdout)
+p = Painel()
+ok("sem administrador, o painel pede para criar", p("GET", "/estado")[1]["criar"] is True)
+cod = codigo()
+s, r = p("POST", "/criar", {"codigo": "AAAA-BBBB-CCCC-DDDD", "usuario": "chefe", "senha": FORTE}); ok("código errado não entra", s == 401 and not p.cookie, r)
+s, r = p("POST", "/criar", {"codigo": cod, "usuario": "chefe", "senha": "curta"}); ok("senha curta é recusada", s == 400 and "12" in r["erro"], r)
+s, r = p("POST", "/criar", {"codigo": cod.lower().replace("-", " "), "usuario": " Chefe ", "senha": FORTE}); ok("código certo cria e entra", s == 200 and r["usuario"] == "chefe", r)
+k = p.cabecalhos.get("Set-Cookie"); ok("cookie só do painel e só deste site", "Path=/api/admin" in k and "SameSite=Strict" in k and "HttpOnly" in k, k)
+ok("o código não serve de novo", Painel()("POST", "/criar", {"codigo": cod, "usuario": "outro", "senha": FORTE})[0] == 400)
+ok("de fora, nada abre", all(Painel()(m, c, {} if m != "GET" else None)[0] == 401 for m, c in [("GET", "/ajustes"), ("PUT", "/ajustes"), ("DELETE", "/ajustes"), ("POST", "/testar"), ("GET", "/resumo"), ("GET", "/contas"), ("DELETE", "/contas/1/sessoes"), ("GET", "/dominios"), ("GET", "/admins"), ("POST", "/admins"), ("DELETE", "/admins/1"), ("POST", "/senha")]))
+lia = Api(); lia.entrar("lia"); x = Painel(); x.cookie = lia.cookie + "; hmail_admin=" + lia.cookie.split("=")[1]
+ok("quem entrou no e-mail não entra no painel", x("GET", "/ajustes")[0] == 401)
+y = Api(); y.cookie = p.cookie; ok("nem o administrador lê e-mail", y("GET", "/pastas")[0] == 401)
+ok("pedido de outro site é barrado", p("PUT", "/ajustes", {}, **{"X-Hmail": ""})[0] == 403)
+
+print("Ajustes")
+s, a0 = p("GET", "/ajustes"); aj = a0["ajustes"]
+ok("começa com o que está no docker-compose", s == 200 and a0["alterado"] is None and aj["imap"] and len(aj["dominios"]) == 6 and a0["temChave"] and a0["temSenha"], a0)
+ok("a chave e a senha não voltam para a tela", CHAVE not in json.dumps(a0) and SENHA not in json.dumps(a0))
+t = lambda que, **k: p("POST", "/testar", {"que": que, **k})
+for q in ("imap", "smtp", "sieve", "dav", "api"):
+    s, r = t(q); ok(f"teste de {q}", s == 200, r)
+ok("o teste da API diz a versão e o tipo da chave", "2026" in r["detalhe"] and "escrita" in r["detalhe"], r)
+s, r = t("imap", imap="nao-existe.invalid:993"); ok("endereço errado é explicado", s == 400 and "DNS" in r["erro"], r)
+s, r = t("imap", inseguro=False); ok("certificado ruim é explicado", s == 400 and "certificado" in r["erro"], r)
+s, r = t("imap", imap="dovecot:4"); ok("porta fechada é explicada", s == 400 and ("recusada" in r["erro"] or "não respondeu" in r["erro"]), r)
+s, r = t("dav", dav="https://nginx:8443/"); ok("endereço que não é dos contatos", s == 400 and "SOGo/dav" in r["erro"], r)
+s, r = t("api", mailcowChave="chave-errada"); ok("chave errada da API", s == 400 and "mailcow" in r["erro"], r)
+
+# Quem controla o painel não pode mandar a chave guardada para um servidor dele.
+import socket
+isca = socket.create_server(("0.0.0.0", 20051)); isca.settimeout(3)
+gw = sh("docker", "inspect", "-f", "{{(index .NetworkSettings.Networks \"mailcowdockerized_mailcow-network\").Gateway}}", "hmail-dev").stdout.strip()
+for m, c, d in (("POST", "/testar", {"que": "api", "mailcow": f"http://{gw}:20051"}), ("PUT", "/ajustes", {"mailcow": f"http://{gw}:20051"})):
+    s, r = p(m, c, d); ok(f"a chave guardada não segue para outro endereço ({c})", s == 400 and "de novo" in r["erro"], r)
+try: isca.accept(); ok("nada bateu no servidor falso", False)
+except TimeoutError: ok("nada bateu no servidor falso", True)
+isca.close()
+s, r = p("PUT", "/ajustes", {"avisos": "outra@empresa-a.test"}); ok("outra caixa de avisos pede a senha dela", s == 400 and "senha" in r["erro"], r)
+
+m = imap("lia@empresa-a.test"); limpar(m)
+s, r = t("avisos", para="lia@empresa-a.test"); ok("mensagem de teste sai", s == 200, r)
+esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30); ok("e chega", True)
+
+print("Salvar e aplicar na hora")
+novos = aj["dominios"] + [{"host": "Webmail.Novo.test", "dominio": "empresa-b.test", "nome": "  Novo   Cliente "}]
+s, r = p("PUT", "/ajustes", {"dominios": novos}); ok("acrescenta um domínio", s == 200 and r["ajustes"]["dominios"][-1] == {"host": "webmail.novo.test", "dominio": "empresa-b.test", "nome": "Novo Cliente"} and r["por"] == "chefe", r)
+ok("vale sem reiniciar", Api(host="webmail.novo.test")("GET", "/config")[1] == {**Api()("GET", "/config")[1], "dominio": "empresa-b.test", "nome": "Novo Cliente"})
+n = Api(host="webmail.novo.test"); ok("e já dá para entrar por ele", n.entrar("joel")[0] == 200 and n("GET", "/pastas")[0] == 200)
+ok("o resto ficou igual", r["ajustes"] | {"dominios": 0} == aj | {"dominios": 0} and r["temChave"] and r["temSenha"])
+for nome, d in {"repetido": novos + [novos[0]], "com https": [{"host": "https://a.test", "dominio": "a.test"}], "vazio": [{"host": "", "dominio": ""}]}.items():
+    s, z = p("PUT", "/ajustes", {"dominios": d}); ok(f"domínio {nome} é recusado", s == 400, z)
+ok("quem já estava dentro continua", lia("GET", "/pastas")[0] == 200)
+s, r = p("PUT", "/ajustes", {"mailcow": ""}); ok("desligar a API some com a troca de senha", s == 200 and lia("GET", "/eu")[1]["trocaSenha"] is False and not r["temChave"])
+s, r = p("PUT", "/ajustes", {"mailcow": aj["mailcow"], "mailcowChave": CHAVE}); ok("religar com a chave", s == 200 and lia("GET", "/eu")[1]["trocaSenha"] is True, r)
+s, ds = p("GET", "/dominios"); ok("sugere os domínios do mailcow", {"empresa-a.test", "empresa-b.test"} <= set(ds), ds)
+
+print("Caixa sem permissão de contatos no mailcow")
+LIGADOS = ["imap", "pop3", "smtp", "sieve", "eas", "dav"]
+mailcow("edit/mailbox", {"items": ["lia@empresa-a.test"], "attr": {"protocol_access": [x for x in LIGADOS if x != "dav"]}})
+try:
+    for n, r in (("ler", lia("GET", "/contatos")), ("gravar", lia("POST", "/contatos", {"nome": "Teste", "emails": ["x@fora.test"], "telefones": []}))): ok(f"ao {n} contatos, a pessoa lê o motivo", r[0] == 400 and "DAV" in r[1]["erro"], r)
+    ok("e o e-mail continua funcionando", lia("GET", "/conversas?visao=entrada")[0] == 200)
+finally: mailcow("edit/mailbox", {"items": ["lia@empresa-a.test"], "attr": {"protocol_access": LIGADOS}})
+esperar(lambda: lia("GET", "/contatos")[0] == 200, 60, 1); ok("liberado, os contatos voltam", True)
+
+print("Trocar o servidor de e-mail com gente dentro")
+s, r = p("PUT", "/ajustes", {"imap": "dovecot:1"}); ok("servidor errado fica salvo e avisa no resumo", s == 200 and not next(x for x in p("GET", "/resumo")[1]["servicos"] if x["que"] == "imap")["ok"])
+s, r = Api().entrar("lia"); ok("o login explica que o servidor não respondeu", s == 502, r)
+s, r = p("PUT", "/ajustes", {"imap": aj["imap"]}); ok("de volta ao certo, a mesma sessão funciona", s == 200 and lia("GET", "/conversas?visao=todos")[0] == 200 and Api().entrar("lia")[0] == 200)
+
+print("Depois de reiniciar")
+reinicio = str(int(time.time())); sh("docker", "restart", "hmail-dev"); esperar(lambda: sh("docker", "exec", "hmail-dev", "/hmail", "saude").returncode == 0, 40, .5)
+s, r = p("GET", "/ajustes"); ok("os ajustes salvos continuam", s == 200 and r["ajustes"]["dominios"][-1]["host"] == "webmail.novo.test" and r["temChave"], r)
+ok("a chave guardada abre", t("api")[0] == 200)
+ok("com administrador, o registro não mostra código", "codigo=" not in sh("docker", "logs", "--since", reinicio, "hmail-dev").stderr)
+s, r = p("DELETE", "/ajustes"); ok("voltar ao docker-compose", s == 200 and r["alterado"] is None and r["ajustes"] == aj, r)
+
+print("Resumo, contas e administradores")
+s, r = p("GET", "/resumo"); ok("resumo com tudo respondendo", s == 200 and all(x["ok"] for x in r["servicos"]) and r["numeros"]["contas"] > 5, r)
+s, cs = p("GET", "/contas"); c = next(x for x in cs if x["email"] == "lia@empresa-a.test"); ok("a conta aparece com as sessões", c["sessoes"] >= 1 and c["visto"], c)
+ok("desconectar derruba a sessão", p("DELETE", f"/contas/{c['id']}/sessoes")[0] == 200 and lia("GET", "/pastas")[0] == 401)
+ok("cria outro administrador", p("POST", "/admins", {"usuario": "Ajudante", "senha": FORTE + "x"})[0] == 200 and p("POST", "/admins", {"usuario": "ajudante", "senha": FORTE + "x"})[0] == 400)
+q = Painel(); ok("ele entra", q("POST", "/entrar", {"usuario": "ajudante", "senha": FORTE + "x"})[0] == 200)
+s, l = p("GET", "/admins"); eu, aj2 = (next(x for x in l if x["usuario"] == u) for u in ("chefe", "ajudante")); ok("a lista não traz senhas", set(eu) == {"id", "usuario", "criado", "visto"}, eu)
+ok("ninguém remove a si mesmo", p("DELETE", f"/admins/{eu['id']}")[0] == 400)
+ok("removido, sai na hora", p("DELETE", f"/admins/{aj2['id']}")[0] == 200 and q("GET", "/ajustes")[0] == 401)
+o = Painel(); o("POST", "/entrar", {"usuario": "chefe", "senha": FORTE})
+ok("troca a própria senha só com a atual", p("POST", "/senha", {"atual": "errada", "nova": FORTE + "2"})[0] == 400 and p("POST", "/senha", {"atual": FORTE, "nova": FORTE + "2"})[0] == 200)
+ok("e as outras sessões caem", o("GET", "/ajustes")[0] == 401 and p("GET", "/ajustes")[0] == 200)
+v = p.cookie; ok("sair encerra a sessão", p("POST", "/sair")[0] == 200); p.cookie = v; ok("e o cookie antigo morre", p("GET", "/ajustes")[0] == 401)
+
+print("Aviso de mensagem nova")
+lia = Api(); lia.entrar("lia"); esperar(lambda: lia("GET", "/pastas")[1], 20); time.sleep(2)
+eventos = []
+def ouvir():
+    h = http.client.HTTPConnection("127.0.0.1", 20000, timeout=60); h.request("GET", "/api/eventos", headers={"Host": "127.0.0.1:20000", "Cookie": lia.cookie}); r = h.getresponse()
+    while l := r.readline():
+        if l.startswith(b"data: "): eventos.append((time.time(), json.loads(l[6:])))
+threading.Thread(target=ouvir, daemon=True).start(); time.sleep(3)
+novas = lambda: [(q, e) for q, e in eventos if e["tipo"] == "nova"]
+def carta(assunto, de="Marina <marina@fora.test>"):
+    e = EmailMessage(); e["From"], e["To"], e["Subject"], e["Message-ID"] = de, "lia@empresa-a.test", assunto, f"<{time.time_ns()}@fora.test>"; e.set_content("Tudo certo para amanhã."); return e
+U = str(time.time_ns())[-8:]; t0 = time.time(); entregar("lia@empresa-a.test", carta("Chegou " + U)); esperar(novas, 15, .02)
+q, e = novas()[0]; ok(f"avisa em {q - t0:.2f}s", q - t0 < 3)
+ok("com remetente, assunto e prévia", e["total"] == 1 and e["novas"][0]["de"] == {"nome": "Marina", "email": "marina@fora.test"} and e["novas"][0]["assunto"] == "Chegou " + U and "Tudo certo" in e["novas"][0]["previa"], e)
+ok("e o número abre a conversa", lia("GET", f"/conversas/{e['novas'][0]['conversa']}")[0] == 200)
+m = imap("lia@empresa-a.test"); m.select("INBOX"); u = m.uid("SEARCH", None, "ALL")[1][0].split()[-1]
+m.uid("MOVE", u, "Trash"); time.sleep(3); m.select("Trash"); m.uid("MOVE", m.uid("SEARCH", None, "ALL")[1][0].split()[-1], "INBOX"); time.sleep(3)
+ok("excluir e restaurar não avisa de novo", len(novas()) == 1, novas())
+entregar("lia@empresa-a.test", carta("De mim " + U, "lia@empresa-a.test")); time.sleep(3); ok("o que a própria pessoa manda não avisa", len(novas()) == 1, novas())
+limpar(m)
+
+print(f"\n{sum(c for _, c in rel)} de {len(rel)} passaram")
+raise SystemExit(not all(c for _, c in rel))

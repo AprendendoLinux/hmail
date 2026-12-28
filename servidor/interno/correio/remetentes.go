@@ -52,7 +52,7 @@ func (c *Conta) JuntarRemetente(ctx context.Context, r Pessoa) error {
 	if r.Email == c.Email {
 		return ErrPedido("este já é o endereço da sua conta")
 	}
-	pode, err := c.g.SMTP.PodeEnviarComo(c.Email, c.senha, r.Email)
+	pode, err := c.g.SMTP().PodeEnviarComo(c.Email, c.senha, r.Email)
 	if err != nil {
 		return err
 	}

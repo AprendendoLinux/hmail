@@ -25,6 +25,7 @@ import (
 	"go.guido-berhoerster.org/managesieve"
 
 	"hmail/interno/busca"
+	"hmail/interno/correio"
 )
 
 // ErrPedido é um erro que pode ser mostrado à pessoa como está.
@@ -65,6 +66,29 @@ func Novo(endereco string, inseguro bool) *Servico {
 	return &Servico{endereco: endereco, inseguro: inseguro, travas: map[string]*sync.Mutex{}}
 }
 
+// Testar abre uma conexão segura, sem entrar.
+func (s *Servico) Testar() (string, error) {
+	host, _, err := net.SplitHostPort(s.endereco)
+	if err != nil {
+		return "", correio.ErrPedido("informe servidor:porta")
+	}
+	conn, err := net.DialTimeout("tcp", s.endereco, 8*time.Second)
+	if err != nil {
+		return "", correio.ExplicarRede(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(8 * time.Second))
+	c, err := managesieve.NewClient(conn, host)
+	if err == nil {
+		err = c.StartTLS(&tls.Config{ServerName: host, InsecureSkipVerify: s.inseguro, MinVersion: tls.VersionTLS12})
+	}
+	if err != nil {
+		return "", correio.ExplicarRede(err)
+	}
+	c.Logout()
+	return "Conexão segura e servidor respondendo", nil
+}
+
 // usar abre uma conexão com o serviço de filtros; uma operação por caixa de cada vez.
 func (s *Servico) usar(email, senha string, f func(*managesieve.Client) error) error {
 	s.mu.Lock()
@@ -78,7 +102,7 @@ func (s *Servico) usar(email, senha string, f func(*managesieve.Client) error) e
 	defer t.Unlock()
 	host, _, err := net.SplitHostPort(s.endereco)
 	if err != nil {
-		return fmt.Errorf("HMAIL_SIEVE precisa ser servidor:porta: %w", err)
+		return fmt.Errorf("o serviço de filtros não está configurado: %w", err)
 	}
 	conn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(context.Background(), "tcp", s.endereco)
 	if err != nil {

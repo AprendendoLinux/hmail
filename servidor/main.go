@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -14,18 +15,16 @@ import (
 	"time"
 	_ "time/tzdata" // fusos horários para as datas da busca
 
+	"hmail/interno/admin"
 	"hmail/interno/api"
 	"hmail/interno/banco"
 	"hmail/interno/config"
-	"hmail/interno/contatos"
 	"hmail/interno/correio"
-	"hmail/interno/filtros"
-	"hmail/interno/mailcow"
 	"hmail/interno/sessao"
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.4.0"
+const Versao = "0.5.0"
 
 //go:embed all:web
 var web embed.FS
@@ -38,10 +37,35 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "esquecer-admins" {
+		if err := esquecerAdmins(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := rodar(); err != nil {
 		slog.Error("o Hmail parou", "erro", err)
 		os.Exit(1)
 	}
+}
+
+// esquecerAdmins é a saída para quem perdeu a senha do painel.
+func esquecerAdmins() error {
+	cfg, err := config.Ler()
+	if err != nil {
+		return err
+	}
+	bd, err := banco.Abrir(cfg.BancoDSN)
+	if err != nil {
+		return err
+	}
+	defer bd.Close()
+	n, err := admin.Esquecer(context.Background(), bd)
+	if err == nil {
+		fmt.Printf("%d administrador(es) removido(s). Abra /admin: um código novo vai aparecer no registro do contêiner.\n", n)
+	}
+	return err
 }
 
 func rodar() error {
@@ -55,9 +79,7 @@ func rodar() error {
 	}
 	defer bd.Close()
 	ss := &sessao.Sessoes{BD: bd, Segredo: cfg.Segredo}
-	envio := correio.SMTP{Endereco: cfg.SMTPEndereco, Inseguro: cfg.ImapInseguro}
-	g := &correio.Gerente{Cofre: ss, BD: bd, Servidor: correio.Servidor{Endereco: cfg.ImapEndereco, Inseguro: cfg.ImapInseguro}, SMTP: envio,
-		SenhaCaiu: func(id int64) { ss.EncerrarDaConta(context.Background(), id) }}
+	g := &correio.Gerente{Cofre: ss, BD: bd, SenhaCaiu: func(id int64) { ss.EncerrarDaConta(context.Background(), id) }}
 	g.Preparar()
 	if err := g.Interrompidos(context.Background()); err != nil {
 		return err
@@ -66,10 +88,23 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
-	a := &api.API{Cfg: cfg, Sessoes: ss, Gerente: g, Contatos: contatos.Novo(cfg.DavURL, cfg.DavInseguro), Filtros: filtros.Novo(cfg.SieveEndereco, cfg.ImapInseguro), Web: raiz, Versao: Versao,
-		Avisos: correio.Avisos{SMTP: envio, Email: cfg.AvisosEmail, Senha: cfg.AvisosSenha}}
-	if cfg.MailcowURL != "" {
-		a.Mailcow = mailcow.Novo(cfg.MailcowURL, cfg.MailcowChave, cfg.ImapInseguro)
+	ad := &admin.Servico{BD: bd, Segredo: cfg.Segredo}
+	a := &api.API{Sessoes: ss, Gerente: g, Admin: ad, Inicial: cfg, Web: raiz, Versao: Versao}
+	// O que foi salvo no painel vale mais que as variáveis de ambiente.
+	if salvos, tem, err := ad.Ler(context.Background()); err != nil {
+		return err
+	} else if tem {
+		if cfg, err = cfg.Com(salvos); err != nil {
+			return fmt.Errorf("ajustes salvos no painel: %w", err)
+		}
+		slog.Info("usando os ajustes salvos no painel do administrador")
+	}
+	a.Aplicar(cfg)
+	if _, err := ad.Falta(context.Background()); err != nil {
+		return err
+	}
+	if !cfg.Pronto() {
+		slog.Warn("falta configurar o servidor de e-mail e os domínios; abra /admin")
 	}
 
 	ctx, parar := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -82,6 +117,7 @@ func rodar() error {
 		defer t.Stop()
 		for {
 			ss.LimparVencidas(ctx)
+			ad.Limpar(ctx)
 			select {
 			case <-ctx.Done():
 				return

@@ -98,8 +98,8 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 
 	m.HandleFunc("GET /api/remetentes/sugestoes", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x := []string{}
-		if a.Mailcow != nil {
-			as, err := a.Mailcow.Apelidos(r.Context(), p.s.Email)
+		if a.sv().Mailcow != nil {
+			as, err := a.sv().Mailcow.Apelidos(r.Context(), p.s.Email)
 			if err != nil {
 				slog.Warn("lendo os apelidos", "erro", err) // dá para digitar o endereço
 			}
@@ -128,7 +128,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 	}))
 
 	m.HandleFunc("POST /api/perfil/seguranca", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		if !a.Cfg.RecuperaSenha() {
+		if !a.sv().Cfg.RecuperaSenha() {
 			return erroStatus{http.StatusNotImplemented, "o administrador ainda não ligou a recuperação de senha"}
 		}
 		var e struct{ Email, Senha string }
@@ -152,7 +152,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		if err := a.Avisos.Enviar(e.Email, "Código do Hmail: "+cod, fmt.Sprintf("Olá!\n\nVocê está cadastrando este endereço como e-mail de segurança da conta %s no Hmail.\n\nSeu código é: %s\n\nEle vale por 15 minutos. Se não foi você, ignore esta mensagem.", p.s.Email, cod)); err != nil {
+		if err := a.sv().Avisos.Enviar(e.Email, "Código do Hmail: "+cod, fmt.Sprintf("Olá!\n\nVocê está cadastrando este endereço como e-mail de segurança da conta %s no Hmail.\n\nSeu código é: %s\n\nEle vale por 15 minutos. Se não foi você, ignore esta mensagem.", p.s.Email, cod)); err != nil {
 			return err
 		}
 		return responder(w, ok)
@@ -194,7 +194,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		return responder(w, ok)
 	}))
 	m.HandleFunc("POST /api/perfil/senha", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		if a.Mailcow == nil {
+		if a.sv().Mailcow == nil {
 			return erroStatus{http.StatusNotImplemented, "o administrador ainda não ligou a troca de senha pelo Hmail"}
 		}
 		var e struct{ Atual, Nova string }
@@ -235,11 +235,11 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 
 // contaDoPedido lê o usuário digitado; existe diz se ele tem conta no Hmail.
 func (a *API) contaDoPedido(r *http.Request, usuario string) (id int64, email string, err error) {
-	d, ok := a.Cfg.DominioDoHost(r.Host)
+	d, ok := a.sv().Cfg.DominioDoHost(r.Host)
 	if !ok {
 		return 0, "", erroStatus{http.StatusForbidden, "este endereço não está cadastrado no Hmail"}
 	}
-	if !a.Cfg.RecuperaSenha() {
+	if !a.sv().Cfg.RecuperaSenha() {
 		return 0, "", erroStatus{http.StatusNotImplemented, "a recuperação de senha não está ligada. Fale com o administrador"}
 	}
 	if email, err = d.EnderecoDoUsuario(usuario); err != nil {
@@ -277,7 +277,7 @@ func (a *API) recuperar(w http.ResponseWriter, r *http.Request) {
 			}
 			cod, err := a.novoCodigo(ctx, id, usoSenha, destino)
 			if err == nil {
-				err = a.Avisos.Enviar(destino, "Código para criar uma nova senha: "+cod, fmt.Sprintf("Olá!\n\nRecebemos um pedido para criar uma nova senha para a conta %s no Hmail.\n\nSeu código é: %s\n\nEle vale por 15 minutos. Ninguém da equipe vai pedir esse código a você.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma.", email, cod))
+				err = a.sv().Avisos.Enviar(destino, "Código para criar uma nova senha: "+cod, fmt.Sprintf("Olá!\n\nRecebemos um pedido para criar uma nova senha para a conta %s no Hmail.\n\nSeu código é: %s\n\nEle vale por 15 minutos. Ninguém da equipe vai pedir esse código a você.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma.", email, cod))
 			}
 			if err != nil {
 				slog.Error("mandando o código de recuperação", "conta", id, "erro", err)
@@ -391,7 +391,7 @@ func (s *senhasRecentes) antiga(email string, resumo []byte) bool {
 }
 
 func (a *API) resumoSenha(email, senha string) []byte {
-	h := hmac.New(sha256.New, a.Cfg.Segredo)
+	h := hmac.New(sha256.New, a.sv().Cfg.Segredo)
 	fmt.Fprintf(h, "hmail/recente/v1\x00%s\x00%s", email, senha)
 	return h.Sum(nil)
 }
@@ -400,7 +400,7 @@ func (a *API) conferir(email, senha string) error {
 	if a.recentes.antiga(email, a.resumoSenha(email, senha)) {
 		return correio.ErrSenha
 	}
-	return a.Gerente.Servidor.Conferir(email, senha)
+	return a.Gerente.Servidor().Conferir(email, senha)
 }
 
 func senhaAceita(s string) error {
@@ -414,7 +414,7 @@ func senhaAceita(s string) error {
 }
 
 func (a *API) trocarSenha(ctx context.Context, id int64, email, nova string) error {
-	if err := a.Mailcow.TrocarSenha(ctx, email, nova); err != nil {
+	if err := a.sv().Mailcow.TrocarSenha(ctx, email, nova); err != nil {
 		return err
 	}
 	slog.Info("senha trocada", "conta", id)
@@ -432,7 +432,7 @@ func (a *API) emailSeguranca(ctx context.Context, id int64) (e string) {
 
 // avisarSeguranca conta à pessoa, na caixa e no e-mail de segurança, o que mudou.
 func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
-	if !a.Cfg.RecuperaSenha() {
+	if !a.sv().Cfg.RecuperaSenha() {
 		return
 	}
 	texto = "Olá!\n\n" + texto + "\n\nSe não foi você, fale agora com o administrador do e-mail da sua empresa."
@@ -441,7 +441,7 @@ func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
 			if para == "" {
 				continue
 			}
-			if err := a.Avisos.Enviar(para, assunto, texto); err != nil {
+			if err := a.sv().Avisos.Enviar(para, assunto, texto); err != nil {
 				slog.Error("mandando o aviso de segurança", "erro", err)
 			}
 		}
@@ -451,7 +451,7 @@ func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
 const errCodigo = correio.ErrPedido("o código está errado ou venceu. Confira ou peça outro")
 
 func (a *API) resumoCodigo(id int64, uso, codigo string) []byte {
-	h := hmac.New(sha256.New, a.Cfg.Segredo)
+	h := hmac.New(sha256.New, a.sv().Cfg.Segredo)
 	fmt.Fprintf(h, "hmail/codigo/v1\x00%d\x00%s\x00%s", id, uso, codigo)
 	return h.Sum(nil)
 }

@@ -132,7 +132,7 @@ func (a *API) rotasEscrever(m *http.ServeMux) {
 	m.HandleFunc("GET /api/pessoas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		var cs []correio.Pessoa
 		// Sem o SOGo ainda há as pessoas com quem se troca mensagens.
-		if ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha); err == nil {
+		if ag, err := a.sv().Contatos.Agenda(p.s.Email, p.s.Senha); err == nil {
 			ctx, cancela := context.WithTimeout(r.Context(), 5*time.Second)
 			defer cancela()
 			ls, _ := ag.Listar(ctx)
@@ -158,7 +158,7 @@ func (a *API) composicao(w http.ResponseWriter, r *http.Request) (*correio.Compo
 func (a *API) nomeInicial(p pedido) {
 	ctx, cancela := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancela()
-	ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+	ag, err := a.sv().Contatos.Agenda(p.s.Email, p.s.Senha)
 	if err == nil {
 		p.c.NomeInicial(ctx, ag.NomeDaPessoa)
 	}

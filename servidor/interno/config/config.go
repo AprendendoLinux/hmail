@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"os"
@@ -35,8 +36,25 @@ type Config struct {
 	ProxiesConfiaveis []netip.Prefix
 }
 
+// valor lê a variável ou, se houver NOME_ARQUIVO, o conteúdo desse arquivo. Assim as
+// senhas não precisam aparecer no texto da stack.
+func valor(nome string) string {
+	if v := os.Getenv(nome); v != "" {
+		return v
+	}
+	if arq := os.Getenv(nome + "_ARQUIVO"); arq != "" {
+		b, err := os.ReadFile(arq)
+		if err != nil {
+			slog.Error("lendo o segredo", "variavel", nome, "erro", err)
+			return ""
+		}
+		return strings.TrimSpace(string(b))
+	}
+	return ""
+}
+
 func obrigatoria(nome string, faltam *[]string) string {
-	v := os.Getenv(nome)
+	v := valor(nome)
 	if v == "" {
 		*faltam = append(*faltam, nome)
 	}

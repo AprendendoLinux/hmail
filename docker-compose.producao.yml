@@ -24,6 +24,9 @@ services:
       HMAIL_IMAP: "mailcow.henrique.tec.br:993"
       HMAIL_SMTP: "mailcow.henrique.tec.br:465"
       HMAIL_DAV_URL: "https://mailcow.henrique.tec.br/SOGo/dav"
+      # Troca de senha. No mailcow, a chave precisa liberar o IP do gateway da rede echelon.
+      HMAIL_MAILCOW_API: "https://mailcow.henrique.tec.br"
+      HMAIL_MAILCOW_API_CHAVE_ARQUIVO: "/segredos/mailcow_api_chave"
       HMAIL_DOMINIOS: "webmail.aprendendolinux.com=aprendendolinux.com|Aprendendo Linux"
       # Rede do Nginx Proxy Manager e faixas da Cloudflare (cloudflare.com/ips).
       HMAIL_PROXIES_CONFIAVEIS: >-

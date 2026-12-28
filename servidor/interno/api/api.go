@@ -1,0 +1,577 @@
+// Pacote api atende a interface web.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"mime"
+	"net"
+	"net/http"
+	"net/mail"
+	"net/netip"
+	"net/url"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+
+	"hmail/interno/busca"
+	"hmail/interno/config"
+	"hmail/interno/contatos"
+	"hmail/interno/correio"
+	"hmail/interno/filtros"
+	"hmail/interno/sessao"
+)
+
+type API struct {
+	Cfg      *config.Config
+	Sessoes  *sessao.Sessoes
+	Gerente  *correio.Gerente
+	Contatos *contatos.Servico
+	Filtros  *filtros.Servico
+	Web      fs.FS
+	Versao   string
+
+	porIP, porConta *limite
+}
+
+const cookieNome = "hmail"
+
+type pedido struct {
+	s *sessao.Sessao
+	c *correio.Conta
+}
+
+func (a *API) Rotas() http.Handler {
+	a.porIP = novoLimite(20, 15*time.Minute)
+	a.porConta = novoLimite(8, 15*time.Minute)
+	m := http.NewServeMux()
+	m.HandleFunc("GET /api/saude", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.Sessoes.BD.PingContext(r.Context()); err != nil {
+			http.Error(w, "banco fora do ar", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte("ok"))
+	})
+	m.HandleFunc("GET /api/config", a.config)
+	m.HandleFunc("POST /api/login", a.login)
+	m.HandleFunc("POST /api/sair", a.logado(a.sair))
+	m.HandleFunc("GET /api/eu", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		pref, err := p.c.Preferencias(r.Context())
+		if err != nil {
+			return err
+		}
+		// Se o SOGo tiver tomado o lugar do script do Hmail, os filtros voltam a valer aqui.
+		go a.Filtros.Conferir(p.s.Email, p.s.Senha)
+		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref})
+	}))
+	m.HandleFunc("PUT /api/preferencias", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e correio.Preferencias
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
+	}))
+	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		x, err := a.Filtros.Listar(p.s.Email, p.s.Senha)
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("GET /api/filtros/conferir", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		return ou(w, map[string]bool{"ok": true}, filtros.ConferirBusca(r.URL.Query().Get("q"), p.s.Email))
+	}))
+	m.HandleFunc("POST /api/filtros", a.logado(a.gravarFiltro))
+	m.HandleFunc("PUT /api/filtros/{id}", a.logado(a.gravarFiltro))
+	m.HandleFunc("DELETE /api/filtros/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		return ou(w, map[string]bool{"ok": true}, a.Filtros.Apagar(p.s.Email, p.s.Senha, r.PathValue("id")))
+	}))
+	m.HandleFunc("GET /api/pastas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		x, err := p.c.Pastas(r.Context(), r.URL.Query().Get("individual") == "1")
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("POST /api/marcadores", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			Nome string `json:"nome"`
+			Pai  int64  `json:"pai"`
+			Cor  string `json:"cor"`
+		}
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		id, err := p.c.CriarMarcador(r.Context(), e.Nome, e.Pai, e.Cor)
+		return ou(w, map[string]int64{"id": id}, err)
+	}))
+	m.HandleFunc("PATCH /api/marcadores/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			Cor string `json:"cor"`
+		}
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		return ou(w, map[string]bool{"ok": true}, p.c.ColorirMarcador(r.Context(), numero(r.PathValue("id")), e.Cor))
+	}))
+	m.HandleFunc("GET /api/conversas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		q := r.URL.Query()
+		fuso, err := time.LoadLocation(q.Get("fuso"))
+		if err != nil {
+			fuso = time.UTC
+		}
+		x, err := p.c.Conversas(r.Context(), correio.Pedido{Visao: q.Get("visao"), Busca: busca.Ler(q.Get("q")),
+			Pagina: int(min(numero(q.Get("pagina")), 1e6)), Individual: q.Get("individual") == "1", Fuso: fuso})
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("GET /api/conversas/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		x, err := p.c.Conversa(r.Context(), numero(r.PathValue("id")), r.URL.Query().Get("individual") == "1", r.URL.Query().Get("visao"))
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("POST /api/sincronizar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		p.c.Sincronizar()
+		return responder(w, map[string]bool{"ok": true})
+	}))
+	m.HandleFunc("POST /api/acoes", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			Conversas  []int64 `json:"conversas"`
+			Individual bool    `json:"individual"` // os números são de mensagens, não de conversas
+			Acao       string  `json:"acao"`
+			Visao      string  `json:"visao"`
+			Marcador   int64   `json:"marcador"`
+		}
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		// Uma ação começada vai até o fim, mesmo que a pessoa feche a aba.
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
+		defer cancela()
+		return ou(w, map[string]bool{"ok": true}, p.c.Agir(ctx, e.Conversas, e.Individual, e.Acao, e.Visao, e.Marcador))
+	}))
+	m.HandleFunc("GET /api/mensagens/{id}/corpo", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		x, err := p.c.Corpo(r.Context(), numero(r.PathValue("id")))
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("GET /api/mensagens/{id}/partes/{n}", a.logado(a.parte))
+	m.HandleFunc("GET /api/imagem", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		b, tipo, err := baixarImagem(r.Context(), r.URL.Query().Get("u"))
+		if err != nil {
+			http.Error(w, "imagem indisponível", http.StatusNotFound)
+			return nil
+		}
+		w.Header().Set("Content-Type", tipo)
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+		w.Write(b)
+		return nil
+	}))
+	m.HandleFunc("GET /api/eventos", a.logado(a.eventos))
+	m.HandleFunc("GET /api/contatos", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+		if err != nil {
+			return err
+		}
+		x, err := ag.Listar(r.Context())
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("POST /api/contatos", a.logado(a.gravarContato))
+	m.HandleFunc("PUT /api/contatos/{id}", a.logado(a.gravarContato))
+	m.HandleFunc("DELETE /api/contatos/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+		if err != nil {
+			return err
+		}
+		return ou(w, map[string]bool{"ok": true}, ag.Apagar(r.Context(), r.PathValue("id")))
+	}))
+	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { falhar(w, http.StatusNotFound, "não encontrado") })
+	m.HandleFunc("/", a.estaticos)
+	return a.protecoes(m)
+}
+
+// protecoes aplica os cabeçalhos de segurança e barra pedidos de outros sites.
+func (a *API) protecoes(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := w.Header()
+		c.Set("X-Content-Type-Options", "nosniff")
+		c.Set("Referrer-Policy", "no-referrer")
+		c.Set("X-Frame-Options", "DENY")
+		c.Set("Cross-Origin-Opener-Policy", "same-origin")
+		c.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "+
+			"font-src 'self' data:; connect-src 'self'; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			c.Set("Cache-Control", "no-store")
+			// Um site de fora não consegue mandar este cabeçalho sem permissão (CORS).
+			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("X-Hmail") != "1" {
+				falhar(w, http.StatusForbidden, "pedido recusado")
+				return
+			}
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func (a *API) estaticos(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "método não aceito", http.StatusMethodNotAllowed)
+		return
+	}
+	nome := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	if nome == "" {
+		nome = "index.html"
+	}
+	if st, err := fs.Stat(a.Web, nome); err != nil || st.IsDir() {
+		if path.Ext(nome) != "" {
+			http.NotFound(w, r)
+			return
+		}
+		nome = "index.html"
+	}
+	if strings.HasPrefix(nome, "assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	http.ServeFileFS(w, r, a.Web, nome)
+}
+
+func (a *API) config(w http.ResponseWriter, r *http.Request) {
+	d, ok := a.Cfg.DominioDoHost(r.Host)
+	responder(w, map[string]any{"cadastrado": ok, "dominio": d.Dominio, "nome": d.Nome, "versao": a.Versao})
+}
+
+func (a *API) ip(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	ip, err := netip.ParseAddr(h)
+	if err != nil {
+		return h
+	}
+	confiavel := func(ip netip.Addr) bool {
+		for _, p := range a.Cfg.ProxiesConfiaveis {
+			if p.Contains(ip.Unmap()) {
+				return true
+			}
+		}
+		return false
+	}
+	// Da direita para a esquerda: o primeiro que não é proxy nosso é o cliente.
+	saltos := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(saltos) - 1; i >= 0 && confiavel(ip); i-- {
+		x, err := netip.ParseAddr(strings.TrimSpace(saltos[i]))
+		if err != nil {
+			break
+		}
+		ip = x
+	}
+	return ip.Unmap().String()
+}
+
+func (a *API) login(w http.ResponseWriter, r *http.Request) {
+	var e struct {
+		Usuario string `json:"usuario"`
+		Senha   string `json:"senha"`
+		Manter  bool   `json:"manter"`
+	}
+	if err := ler(w, r, &e); err != nil {
+		falhar(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	d, ok := a.Cfg.DominioDoHost(r.Host)
+	if !ok {
+		falhar(w, http.StatusForbidden, "este endereço não está cadastrado no Hmail")
+		return
+	}
+	email, err := d.EnderecoDoUsuario(e.Usuario)
+	if err != nil {
+		falhar(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if e.Senha == "" || len(e.Senha) > 512 {
+		falhar(w, http.StatusBadRequest, "informe a senha")
+		return
+	}
+	ip := a.ip(r)
+	if !a.porIP.tentar(ip) {
+		falhar(w, http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos")
+		return
+	}
+	if !a.porConta.tentar(email) {
+		a.porIP.perdoar(ip)
+		falhar(w, http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos")
+		return
+	}
+	err = a.Gerente.Servidor.Conferir(email, e.Senha)
+	if errors.Is(err, correio.ErrSenha) {
+		slog.Warn("login recusado", "ip", ip, "dominio", d.Dominio)
+		falhar(w, http.StatusUnauthorized, "usuário ou senha incorretos")
+		return
+	}
+	a.porIP.perdoar(ip)
+	a.porConta.perdoar(email)
+	if err != nil {
+		slog.Error("login", "erro", err)
+		falhar(w, http.StatusBadGateway, "o servidor de e-mail não respondeu; tente de novo em instantes")
+		return
+	}
+	res, err := a.Sessoes.BD.ExecContext(r.Context(), `INSERT INTO contas (email) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`, email)
+	if err != nil {
+		erroInterno(w, err)
+		return
+	}
+	id, _ := res.LastInsertId()
+	val := sessao.ValidadeDia
+	if e.Manter {
+		val = sessao.Validade
+	}
+	token, err := a.Sessoes.Criar(r.Context(), id, e.Senha, r.UserAgent(), val)
+	if err != nil {
+		erroInterno(w, err)
+		return
+	}
+	k := &http.Cookie{Name: cookieNome, Value: token, Path: "/", HttpOnly: true, Secure: a.Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode}
+	if e.Manter {
+		k.MaxAge = int(val.Seconds())
+	}
+	http.SetCookie(w, k)
+	a.Gerente.Conta(id, email, e.Senha) // já começa a sincronizar
+	responder(w, map[string]string{"email": email})
+}
+
+func (a *API) sair(w http.ResponseWriter, r *http.Request, p pedido) error {
+	if err := a.Sessoes.Encerrar(r.Context(), p.s.ID); err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieNome, Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode})
+	return responder(w, map[string]bool{"ok": true})
+}
+
+func (a *API) logado(f func(http.ResponseWriter, *http.Request, pedido) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		k, err := r.Cookie(cookieNome)
+		if err != nil {
+			falhar(w, http.StatusUnauthorized, "entre na sua conta")
+			return
+		}
+		s, err := a.Sessoes.Abrir(r.Context(), k.Value)
+		if errors.Is(err, sessao.ErrInvalida) {
+			falhar(w, http.StatusUnauthorized, "entre na sua conta")
+			return
+		} else if err != nil {
+			erroInterno(w, err)
+			return
+		}
+		// Uma sessão só vale no endereço do próprio domínio.
+		if d, ok := a.Cfg.DominioDoHost(r.Host); !ok || !strings.HasSuffix(s.Email, "@"+d.Dominio) {
+			falhar(w, http.StatusUnauthorized, "entre na sua conta")
+			return
+		}
+		err = f(w, r, pedido{s, a.Gerente.Conta(s.ContaID, s.Email, s.Senha)})
+		var ep correio.ErrPedido
+		var es erroStatus
+		var ef filtros.ErrPedido
+		switch {
+		case err == nil, r.Context().Err() != nil:
+		case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado):
+			falhar(w, http.StatusNotFound, err.Error())
+		case errors.As(err, &ef):
+			falhar(w, http.StatusBadRequest, ef.Error())
+		case errors.As(err, &ep):
+			falhar(w, http.StatusBadRequest, ep.Error())
+		case errors.As(err, &es):
+			falhar(w, es.status, es.texto)
+		default:
+			erroInterno(w, err)
+		}
+	}
+}
+
+func (a *API) parte(w http.ResponseWriter, r *http.Request, p pedido) error {
+	k, err := p.c.Corpo(r.Context(), numero(r.PathValue("id")))
+	if err != nil {
+		return err
+	}
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil || n < 0 || n >= len(k.Partes) {
+		return erroStatus{http.StatusNotFound, "anexo não encontrado"}
+	}
+	x := &k.Partes[n]
+	// Só imagens comuns abrem na página; o resto (HTML, SVG, PDF...) sempre é baixado.
+	disp, tipo := "attachment", "application/octet-stream"
+	det, _, _ := strings.Cut(http.DetectContentType(x.Dados()), ";")
+	if tiposImagem[det] {
+		tipo = det
+		if r.URL.Query().Get("baixar") == "" {
+			disp = "inline"
+		}
+	}
+	h := w.Header()
+	h.Set("Content-Type", tipo)
+	h.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": x.Nome}))
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Cache-Control", "private, max-age=3600")
+	h.Set("Content-Length", strconv.Itoa(len(x.Dados())))
+	w.Write(x.Dados())
+	return nil
+}
+
+// eventos mantém o canal que avisa o navegador das mudanças (SSE).
+func (a *API) eventos(w http.ResponseWriter, r *http.Request, p pedido) error {
+	rc := http.NewResponseController(w)
+	rc.SetWriteDeadline(time.Time{})
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("X-Accel-Buffering", "no")
+	ch, parar := p.c.Ouvir()
+	defer parar()
+	fmt.Fprint(w, "retry: 3000\n\n")
+	if err := rc.Flush(); err != nil {
+		return nil
+	}
+	t := time.NewTicker(25 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return nil
+		case e := <-ch:
+			b, _ := json.Marshal(e)
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			if e.Tipo == "sair" {
+				rc.Flush()
+				return nil
+			}
+		case <-t.C:
+			// A sessão pode ter sido encerrada em outra aba; e a conta, trocada por queda.
+			if _, err := a.Sessoes.Abrir(r.Context(), cookie(r)); errors.Is(err, sessao.ErrInvalida) {
+				fmt.Fprint(w, "data: {\"tipo\":\"sair\"}\n\n")
+				rc.Flush()
+				return nil
+			}
+			if p.c != a.Gerente.Conta(p.s.ContaID, p.s.Email, p.s.Senha) {
+				return nil // o navegador reconecta e pega a conta nova
+			}
+			fmt.Fprint(w, ": vivo\n\n")
+		}
+		if rc.Flush() != nil {
+			return nil
+		}
+	}
+}
+
+func cookie(r *http.Request) string {
+	if k, err := r.Cookie(cookieNome); err == nil {
+		return k.Value
+	}
+	return ""
+}
+
+func (a *API) gravarContato(w http.ResponseWriter, r *http.Request, p pedido) error {
+	var x contatos.Contato
+	if err := ler(w, r, &x); err != nil {
+		return err
+	}
+	x.ID = r.PathValue("id")
+	x.Nome = strings.Join(strings.Fields(x.Nome), " ")
+	if x.Nome == "" && len(x.Emails) > 0 {
+		x.Nome = strings.TrimSpace(x.Emails[0])
+	}
+	if x.Nome == "" {
+		return erroStatus{http.StatusBadRequest, "dê um nome ao contato"}
+	}
+	for _, e := range x.Emails {
+		if e = strings.TrimSpace(e); e != "" {
+			if _, err := mail.ParseAddress(e); err != nil {
+				return erroStatus{http.StatusBadRequest, "e-mail inválido: " + e}
+			}
+		}
+	}
+	ag, err := a.Contatos.Agenda(p.s.Email, p.s.Senha)
+	if err != nil {
+		return err
+	}
+	id, err := ag.Gravar(r.Context(), x)
+	return ou(w, map[string]string{"id": id}, err)
+}
+
+// gravarFiltro cria ou altera um filtro e, se pedido, aplica às mensagens que já existem.
+func (a *API) gravarFiltro(w http.ResponseWriter, r *http.Request, p pedido) error {
+	var e struct {
+		filtros.Filtro
+		Aplicar bool `json:"aplicar"`
+	}
+	if err := ler(w, r, &e); err != nil {
+		return err
+	}
+	e.ID = r.PathValue("id")
+	var acoes []correio.AcaoLote
+	if e.Acoes.Marcador != "" {
+		id, err := p.c.MarcadorPorNome(r.Context(), e.Acoes.Marcador)
+		if err != nil {
+			return err
+		}
+		acoes = append(acoes, correio.AcaoLote{Nome: "marcar", Marcador: id})
+	}
+	for _, x := range []struct {
+		liga bool
+		nome string
+	}{{e.Acoes.Estrela, "estrela"}, {e.Acoes.Lida, "lida"}, {e.Acoes.Arquivar && !e.Acoes.Excluir, "arquivar"}, {e.Acoes.Excluir, "lixeira"}} {
+		if x.liga {
+			acoes = append(acoes, correio.AcaoLote{Nome: x.nome})
+		}
+	}
+	id, err := a.Filtros.Gravar(p.s.Email, p.s.Senha, e.Filtro)
+	if err != nil {
+		return err
+	}
+	if e.Aplicar && len(acoes) > 0 {
+		if err := p.c.AplicarEmLote(busca.Ler(e.Busca), acoes); err != nil {
+			return erroStatus{http.StatusConflict, "o filtro foi salvo, mas " + err.Error()}
+		}
+	}
+	return responder(w, map[string]string{"id": id})
+}
+
+type erroStatus struct {
+	status int
+	texto  string
+}
+
+func (e erroStatus) Error() string { return e.texto }
+
+func ler(w http.ResponseWriter, r *http.Request, v any) error {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err := d.Decode(v); err != nil {
+		return erroStatus{http.StatusBadRequest, "pedido inválido"}
+	}
+	return nil
+}
+
+func numero(s string) int64 { n, _ := strconv.ParseInt(s, 10, 64); return n }
+
+func ou(w http.ResponseWriter, v any, err error) error {
+	if err != nil {
+		return err
+	}
+	return responder(w, v)
+}
+
+func responder(w http.ResponseWriter, v any) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	return json.NewEncoder(w).Encode(v)
+}
+
+func falhar(w http.ResponseWriter, status int, texto string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"erro": texto})
+}
+
+func erroInterno(w http.ResponseWriter, err error) {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = ue.Err // sem o endereço completo no registro
+	}
+	slog.Error("pedido falhou", "erro", err)
+	falhar(w, http.StatusInternalServerError, "algo deu errado; tente de novo")
+}

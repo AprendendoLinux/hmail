@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, ler, type Config, type Conversa, type Evento, type Eu, type Lista, type Pasta, type Preferencias } from "./api";
+import { Avatar, Botao, Icone, Marca, Menu, Rodape } from "./pecas";
+import { Lateral } from "./Lateral";
+import { ListaConversas } from "./ListaConversas";
+import { Leitura } from "./Leitura";
+import { Contatos } from "./Contatos";
+import { Configuracoes } from "./Configuracoes";
+import { PainelPesquisa, type EstadoPainel } from "./Pesquisa";
+import { FUSO, linkRota, rotulo, useFora, useRota } from "./util";
+
+export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
+interface Aviso { texto: string; desfazer?: () => Promise<unknown>; n: number }
+
+const feitos: Record<string, [string, string]> = {
+  arquivar: ["Conversa arquivada.", "conversas arquivadas."],
+  lixeira: ["Conversa movida para a lixeira.", "conversas movidas para a lixeira."],
+  spam: ["Conversa marcada como spam.", "conversas marcadas como spam."],
+  "nao-spam": ["Conversa movida para a entrada.", "conversas movidas para a entrada."],
+  entrada: ["Conversa movida para a entrada.", "conversas movidas para a entrada."],
+  "nao-lida": ["Conversa marcada como não lida.", "conversas marcadas como não lidas."],
+  lida: ["Conversa marcada como lida.", "conversas marcadas como lidas."],
+};
+const somem: Record<string, (v: string) => boolean> = {
+  arquivar: (v) => v === "entrada", lixeira: () => true, spam: () => true,
+  "nao-spam": () => true, entrada: (v) => v === "lixeira" || v === "spam",
+};
+
+export function Caixa({ cfg, eu, preferencias, saiu }: { cfg: Config; eu: string; preferencias: Preferencias; saiu: () => void }) {
+  const rota = useRota();
+  const [pastas, setPastas] = useState<Pasta[]>([]);
+  const [lista, setLista] = useState<Lista>();
+  const [chaveLista, setChaveLista] = useState("");
+  const [versao, setVersao] = useState(0);
+  const [carregando, setCarregando] = useState(false);
+  const [sinc, setSinc] = useState<Evento>();
+  const [aviso, setAviso] = useState<Aviso>();
+  const [gaveta, setGaveta] = useState(false);
+  const [recolhida, setRecolhida] = useState(() => localStorage.getItem("hmail.lateral") === "recolhida");
+  const [busca, setBusca] = useState("");
+  const [pref, setPref] = useState(preferencias);
+  const [painel, setPainel] = useState<EstadoPainel>();
+  const [versaoFiltros, setVersaoFiltros] = useState(0);
+  const areaBusca = useFora<HTMLDivElement>(!!painel, () => setPainel(undefined));
+  const individual = !pref.agrupar;
+  const pedidoLista = useRef<AbortController>(null);
+
+  const avisar = useCallback((texto: string, desfazer?: () => Promise<unknown>) => setAviso({ texto, desfazer, n: Math.random() }), []);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(undefined), aviso.desfazer ? 9000 : 5000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  const correio = rota.tela === "correio" ? rota : null;
+  const chave = correio ? `${individual}|${correio.visao}|${correio.busca}|${correio.pagina}` : "";
+
+  const atualizar = useCallback(async () => {
+    const c = new AbortController();
+    pedidoLista.current?.abort();
+    pedidoLista.current = c;
+    setCarregando(true);
+    try {
+      const ps = ler<Pasta[]>(`/pastas?individual=${individual ? 1 : 0}`, c.signal);
+      ps.catch(() => {}); // o erro é tratado no await abaixo; aqui só evita o aviso se a lista falhar antes
+      if (chave) {
+        const [visao, q, pagina] = [correio!.visao, correio!.busca, correio!.pagina];
+        const l = await ler<Lista>(`/conversas?visao=${encodeURIComponent(visao)}&q=${encodeURIComponent(q)}&pagina=${pagina}&individual=${individual ? 1 : 0}&fuso=${FUSO}`, c.signal);
+        if (c.signal.aborted) return;
+        setLista(l);
+        setChaveLista(chave);
+      }
+      setPastas(await ps);
+    } catch (e) {
+      if (!c.signal.aborted) avisar((e as Error).message);
+    } finally {
+      if (pedidoLista.current === c) setCarregando(false);
+    }
+  }, [chave, individual, avisar]); // eslint-disable-line
+
+  useEffect(() => { atualizar(); }, [atualizar]);
+  useEffect(() => { setBusca(correio?.busca ?? ""); setGaveta(false); setPainel(undefined); }, [chave]); // eslint-disable-line
+
+  // Avisos do servidor: junta os que chegam em sequência.
+  const atual = useRef(atualizar);
+  atual.current = atualizar;
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const es = new EventSource("/api/eventos");
+    const refazer = () => { clearTimeout(t); t = setTimeout(() => { atual.current(); setVersao((v) => v + 1); }, 150); };
+    let primeira = true;
+    es.onopen = () => { if (!primeira) refazer(); primeira = false; };
+    es.onmessage = (m) => {
+      const e: Evento = JSON.parse(m.data);
+      if (e.tipo === "mudou") refazer();
+      else if (e.tipo === "sincronizando") setSinc(e);
+      else if (e.tipo === "pronto") setSinc(undefined);
+      else if (e.tipo === "preferencias") ler<Eu>("/eu").then((x) => setPref(x.preferencias), () => {});
+      else if (e.tipo === "aplicando") avisar(`Aplicando o filtro: ${e.feito?.toLocaleString("pt-BR")} de ${e.total?.toLocaleString("pt-BR")} mensagens.`);
+      else if (e.tipo === "aplicado") avisar(e.erro ?? `Filtro aplicado a ${(e.total ?? 0).toLocaleString("pt-BR")} ${e.total === 1 ? "mensagem" : "mensagens"}.`);
+      else if (e.tipo === "sair") saiu();
+    };
+    return () => { es.close(); clearTimeout(t); };
+  }, [saiu, avisar]);
+
+  const entrada = pastas.find((p) => p.papel === "entrada");
+  const tituloVisao = useMemo(() => {
+    if (!correio) return rota.tela === "contatos" ? "Contatos" : "Configurações";
+    if (correio.busca) return `Resultados para “${correio.busca}”`;
+    const fixos: Record<string, string> = { entrada: "Entrada", estrela: "Com estrela", enviados: "Enviados", rascunhos: "Rascunhos", todos: "Todos os e-mails", spam: "Spam", lixeira: "Lixeira" };
+    const p = pastas.find((x) => "marcador:" + x.id === correio.visao);
+    return fixos[correio.visao] ?? (p ? rotulo(p) : "Marcador");
+  }, [correio, rota.tela, pastas]);
+  useEffect(() => {
+    const n = correio?.visao === "entrada" && entrada?.naoLidas ? ` (${entrada.naoLidas})` : "";
+    document.title = `${tituloVisao}${n} - ${eu} - Hmail`;
+  }, [tituloVisao, entrada?.naoLidas, eu, correio?.visao]);
+
+  const agir: Agir = async (cs, acao, marcador = 0) => {
+    if (!correio || !cs.length) return;
+    const visao = correio.visao, ids = cs.map((c) => c.id);
+    const mudar = (c: Conversa): Conversa => acao === "estrela" ? { ...c, estrela: true } : acao === "sem-estrela" ? { ...c, estrela: false }
+      : acao === "lida" ? { ...c, naoLida: false, participantes: c.participantes.map((p) => ({ ...p, naoLida: false })) } : acao === "nao-lida" ? { ...c, naoLida: true } : c;
+    const some = (somem[acao]?.(visao) ?? false) || (acao === "desmarcar" && visao === "marcador:" + marcador);
+    setLista((l) => l && { ...l, total: l.total - (some ? cs.length : 0), conversas: some ? l.conversas.filter((c) => !ids.includes(c.id)) : l.conversas.map((c) => (ids.includes(c.id) ? mudar(c) : c)) });
+    if (some && correio.conversa) location.hash = linkRota(visao, correio.busca, correio.pagina);
+    const mandar = (i: number[], a: string, v = visao, m = 0) => api("POST", "/acoes", { conversas: i, individual, acao: a, visao: v, marcador: m });
+    try {
+      await mandar(ids, acao, visao, marcador);
+    } catch (e) {
+      avisar((e as Error).message);
+      atual.current();
+      return;
+    }
+    const frase = feitos[acao] && (cs.length > 1 ? `${cs.length} ${feitos[acao][1]}` : feitos[acao][0]);
+    const texto = individual ? frase?.replace("Conversa", "Mensagem").replace("conversas", "mensagens") : frase;
+    if (acao === "marcar" || acao === "desmarcar") {
+      const p = pastas.find((x) => x.id === marcador);
+      avisar(acao === "marcar" ? `Marcador “${p?.nome}” aplicado.` : `Marcador “${p?.nome}” removido.`, () => mandar(ids, acao === "marcar" ? "desmarcar" : "marcar", "todos", marcador));
+    } else if (acao === "arquivar") {
+      avisar(texto, () => mandar(ids, "entrada", "todos"));
+    } else if ((acao === "lixeira" || acao === "spam") && visao === "entrada") {
+      // Volta para a entrada e recoloca os marcadores que cada conversa tinha.
+      avisar(texto, async () => {
+        await mandar(ids, "entrada", acao);
+        const por = new Map<number, number[]>();
+        for (const c of cs) for (const e of c.etiquetas) if (e.papel === "marcador") por.set(e.id, [...(por.get(e.id) ?? []), c.id]);
+        for (const [m, i] of por) await mandar(i, "marcar", "entrada", m);
+      });
+    } else if (texto && acao !== "lida") avisar(texto);
+  };
+
+  async function desfazer() {
+    const d = aviso?.desfazer;
+    setAviso(undefined);
+    try { await d?.(); avisar("Ação desfeita."); } catch (e) { avisar((e as Error).message); }
+  }
+
+  const pesquisar = (q: string) => { setPainel(undefined); setBusca(q); location.hash = q ? linkRota("todos", q) : "#entrada"; };
+  // Como no Gmail: parte de quem mandou; se fui eu, de quem recebeu.
+  const filtrarAssim = (cs: Conversa[]) => {
+    const unicos = (es: string[]) => [...new Set(es.filter((e) => e && e !== eu))].slice(0, 20);
+    let campo = "de", es = unicos(cs.flatMap((c) => c.participantes.map((p) => p.email)));
+    if (!es.length) { campo = "para"; es = unicos(cs.flatMap((c) => c.para.map((p) => p.email))); }
+    setPainel({ busca: es.length ? `${campo}:${es.length > 1 ? `(${es.join(" OR ")})` : es[0]}` : "", passo: "criterios" });
+  };
+  async function mudarPref(p: Preferencias) {
+    const antes = pref;
+    setPref(p);
+    try { await api("PUT", "/preferencias", p); avisar(p.agrupar ? "As mensagens agora aparecem agrupadas por conversa." : "As mensagens agora aparecem uma por linha."); }
+    catch (e) { setPref(antes); avisar((e as Error).message); }
+  }
+
+  const alternar = () => {
+    if (matchMedia("(max-width: 860px)").matches) return setGaveta((x) => !x);
+    setRecolhida((x) => { localStorage.setItem("hmail.lateral", x ? "aberta" : "recolhida"); return !x; });
+  };
+  const visivel = lista && chaveLista === chave ? lista : undefined;
+
+  return (
+    <div className={"caixa" + (recolhida ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "")}>
+      <header className="topo">
+        <div className="topo-marca"><Botao n="menu" dica="Menu principal" onClick={alternar} t={24} /><a href="#entrada" aria-label="Hmail, ir para a entrada"><Marca /></a></div>
+        <div className="busca-area" ref={areaBusca}>
+          <form className={"busca" + (painel ? " aberta" : "")} role="search" onSubmit={(e) => { e.preventDefault(); pesquisar(busca.trim()); (document.activeElement as HTMLElement)?.blur(); }}>
+            <button type="button" className="redondo so-movel" aria-label="Menu principal" onClick={alternar}><Icone n="menu" t={24} /></button>
+            <button className="redondo so-mesa" aria-label="Pesquisar"><Icone n="search" t={24} /></button>
+            <input type="text" enterKeyHint="search" aria-label="Pesquisar e-mail" placeholder="Pesquisar e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            {busca && <Botao n="close" dica="Limpar pesquisa" t={24} onClick={() => { setBusca(""); if (correio?.busca) location.hash = "#entrada"; }} />}
+            <Botao n="tune" dica="Mostrar opções de pesquisa" t={24} className="opcoes-busca" onClick={() => setPainel(painel ? undefined : { busca: busca.trim(), passo: "criterios" })} />
+          </form>
+          {painel && <PainelPesquisa key={painel.filtro?.id ?? "novo"} estado={painel} pastas={pastas} individual={individual} mudar={setPainel} pesquisar={pesquisar} avisar={avisar} salvou={() => setVersaoFiltros((v) => v + 1)} />}
+        </div>
+        <a href="#configuracoes/geral" className="redondo so-mesa engrenagem" aria-label="Configurações" data-dica="Configurações"><Icone n="settings" t={24} /></a>
+        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={`Conta: ${eu}`} data-dica={eu}><Avatar nome={eu} email={eu} t={32} /></button>}>
+          {() => (
+            <div className="conta-caixa">
+              <Avatar nome={eu} email={eu} t={64} /><strong>{eu}</strong><span>{cfg.nome}</span>
+              <button type="button" className="contorno" onClick={async () => { await api("POST", "/sair").catch(() => {}); location.hash = ""; saiu(); }}><Icone n="logout" /> Sair</button>
+            </div>
+          )}
+        </Menu>
+      </header>
+      <div className="corpo">
+        <div className="veu" onClick={() => setGaveta(false)} />
+        <Lateral pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta} />
+        <main className="painel">
+          {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
+            <Configuracoes aba={rota.aba} pref={pref} mudarPref={mudarPref} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
+          ) : correio && (
+            <>
+              {correio.conversa > 0 && (
+                <Leitura key={correio.conversa} id={correio.conversa} individual={individual} filtrar={filtrarAssim} visao={correio.visao} voltar={linkRota(correio.visao, correio.busca, correio.pagina)} eu={eu}
+                  versao={versao} pastas={pastas} agir={agir} resumo={visivel?.conversas.find((c) => c.id === correio.conversa)}
+                  vizinhas={visivel?.conversas ?? []} link={(id) => linkRota(correio.visao, correio.busca, correio.pagina, id)} />
+              )}
+              <div hidden={correio.conversa > 0} className="lista-area">
+                <ListaConversas key={chave} lista={visivel} visao={correio.visao} busca={correio.busca} titulo={tituloVisao} pastas={pastas} eu={eu} individual={individual} agir={agir}
+                  mudarBusca={pesquisar} avancada={() => setPainel({ busca: correio.busca, passo: "criterios" })} filtrar={filtrarAssim}
+                  carregando={carregando} atualizar={() => { api("POST", "/sincronizar").catch(() => {}); atualizar(); }} sinc={sinc} link={(id) => linkRota(correio.visao, correio.busca, correio.pagina, id)}
+                  linkPagina={(p) => linkRota(correio.visao, correio.busca, p)} />
+              </div>
+            </>
+          )}
+          <Rodape versao={cfg.versao} />
+        </main>
+        <nav className="trilho" aria-label="Aplicativos">
+          <a href="#entrada" className={correio ? "ativo" : ""} data-dica="E-mail" aria-label="E-mail"><Icone n={correio ? "mail-fill" : "mail"} /></a>
+          <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica="Contatos" aria-label="Contatos"><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
+        </nav>
+      </div>
+      {aviso && (
+        <div className="aviso-pe" role="status" key={aviso.n}>
+          <span>{aviso.texto}</span>
+          {aviso.desfazer && <button type="button" onClick={desfazer}>Desfazer</button>}
+          <Botao n="close" dica="Fechar" onClick={() => setAviso(undefined)} />
+        </div>
+      )}
+    </div>
+  );
+}

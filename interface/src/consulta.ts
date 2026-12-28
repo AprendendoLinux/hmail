@@ -1,0 +1,70 @@
+/** Converte entre os campos da busca avançada e o texto da busca ("de:ana tem:anexo"). */
+export interface Campos { de: string; para: string; assunto: string; palavras: string; sem: string; anexo: boolean; tamOp: "maior" | "menor"; tam: string; tamUn: "M" | "K"; onde: string; periodo: string; data: string }
+export const vazios: Campos = { de: "", para: "", assunto: "", palavras: "", sem: "", anexo: false, tamOp: "maior", tam: "", tamUn: "M", onde: "", periodo: "7", data: "" };
+
+/** Separa os termos do nível de fora, respeitando aspas e parênteses. */
+function termos(q: string): string[] {
+  const r: string[] = [];
+  let atual = "", nivel = 0, aspas = false;
+  for (const c of q) {
+    if (c === '"') aspas = !aspas;
+    else if (!aspas && (c === "(" || c === "{")) nivel++;
+    else if (!aspas && (c === ")" || c === "}")) nivel = Math.max(0, nivel - 1);
+    if (/\s/.test(c) && !aspas && !nivel) { if (atual) r.push(atual); atual = ""; } else atual += c;
+  }
+  if (atual) r.push(atual);
+  return r;
+}
+const temOu = (q: string) => termos(q).some((t) => t === "OR" || t === "OU" || t === "|");
+const abrir = (v: string) => (/^[({].*[)}]$/s.test(v) && termos(v.slice(1, -1)).length ? v.slice(1, -1) : v);
+const nomes: Record<string, "de" | "para" | "assunto"> = { de: "de", from: "de", para: "para", to: "para", assunto: "assunto", subject: "assunto" };
+
+export function lerConsulta(q: string): Campos {
+  const c = { ...vazios };
+  if (temOu(q)) return { ...c, palavras: q.trim() };
+  const resto: string[] = [], sem: string[] = [];
+  for (const t of termos(q)) {
+    const m = t.match(/^([\p{L}_]+):(.+)$/su), k = m?.[1].toLowerCase() ?? "", v = m?.[2] ?? "";
+    const campo = nomes[k];
+    if (campo && !c[campo] && !v.startsWith("{")) c[campo] = abrir(v);
+    else if (/^(tem:anexo|has:attachment)$/i.test(t)) c.anexo = true;
+    else if (/^(maior|larger|menor|smaller):\d+[mk]$/i.test(t) && !c.tam) { c.tamOp = /^(maior|larger)$/.test(k) ? "maior" : "menor"; c.tam = v.slice(0, -1); c.tamUn = v.slice(-1).toUpperCase() as "M" | "K"; }
+    else if (/^(em|in|está|is|marcador|label)$/.test(k) && !c.onde) c.onde = t;
+    else if (/^-\{.*\}$/s.test(t)) sem.push(t.slice(2, -1));
+    else if (/^-[^-({]/.test(t) && !/^-[\p{L}_]+:/u.test(t)) sem.push(t.slice(1));
+    else resto.push(t);
+  }
+  return { ...c, palavras: resto.join(" "), sem: sem.join(" ") };
+}
+
+export function montarConsulta(c: Campos): string {
+  const r: string[] = [];
+  for (const k of ["de", "para", "assunto"] as const) {
+    const v = c[k].trim();
+    if (v) r.push(`${k}:${termos(v).length > 1 || /[:(){}]/.test(v.replace(/"[^"]*"/g, "")) ? `(${v})` : v}`);
+  }
+  const p = c.palavras.trim();
+  const sem = termos(c.sem.trim());
+  if (sem.length) r.push(sem.length > 1 ? `-{${sem.join(" ")}}` : "-" + sem[0]);
+  if (c.tam.trim() && Number(c.tam) > 0) r.push(`${c.tamOp}:${Math.round(Number(c.tam))}${c.tamUn}`);
+  if (c.anexo) r.push("tem:anexo");
+  if (c.onde) r.push(c.onde);
+  if (c.data) {
+    const d = (dias: number) => { const x = new Date(c.data + "T12:00"); x.setDate(x.getDate() + dias); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()}`; };
+    r.push(`depois:${d(-Number(c.periodo))}`, `antes:${d(Number(c.periodo) + 1)}`);
+  }
+  if (p) r.splice(["de", "para", "assunto"].filter((k) => c[k as "de"].trim()).length, 0, r.length && temOu(p) ? `(${p})` : p);
+  return r.join(" ");
+}
+
+export const marcadorNaBusca = (nome: string) => "marcador:" + nome.toLowerCase().replace(/[\s/]+/g, "-");
+/** Buscas que pedem spam ou lixeira também leem e agem lá. */
+export const incluiDescarte = (q: string) => /(^|[\s({-])(em|in|marcador|label):[({]?"?(lixeira|trash|spam|junk|qualquer|anywhere)/i.test(q);
+
+/** Atalhos que aparecem embaixo da busca. */
+export const ATALHOS: [string, string][] = [["tem:anexo", "Tem anexo"], ["está:não-lida", "Não lidas"], ["para:mim", "Para mim"], ["mais_novo_que:7d", "Últimos 7 dias"], ["em:entrada", "Só na entrada"]];
+export const temTermo = (q: string, t: string) => termos(q).includes(t);
+export function alternarTermo(q: string, t: string) {
+  if (temTermo(q, t)) return termos(q).filter((x) => x !== t).join(" ");
+  return (temOu(q) ? `(${q})` : q) + " " + t;
+}

@@ -1,0 +1,126 @@
+// Pacote banco abre o MySQL e cria o esquema. Tudo aqui é um índice: se for
+// apagado, o Hmail refaz a partir do mailcow (menos as cores dos marcadores).
+package banco
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+)
+
+//go:embed esquema.sql
+var esquema string
+
+func Abrir(dsn string) (*sql.DB, error) {
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("HMAIL_BANCO_DSN inválida: %w", err)
+	}
+	cfg.ParseTime = true
+	cfg.Loc = time.UTC
+	cfg.InterpolateParams = true
+	if cfg.Params == nil {
+		cfg.Params = map[string]string{}
+	}
+	cfg.Params["time_zone"] = "'+00:00'"
+	con, err := mysql.NewConnector(cfg)
+	if err != nil {
+		return nil, err
+	}
+	db := sql.OpenDB(con)
+	db.SetMaxOpenConns(40)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	ctx, cancela := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancela()
+	if err := migrar(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+// migracoes levam um banco antigo até o esquema atual; a posição é a versão de origem.
+var migracoes = []string{
+	1: `ALTER TABLE contas ADD agrupar BOOL NOT NULL DEFAULT TRUE;
+DELETE FROM mensagens;
+DELETE FROM conversas;
+DELETE FROM referencias;
+UPDATE pastas SET uidvalidity = 0, uidnext = 0, modseq = 0;
+ALTER TABLE mensagens ADD cco JSON NOT NULL, ADD destinatarios TEXT NOT NULL, ADD trecho VARCHAR(1200) NOT NULL DEFAULT '',
+  ADD nomes_anexos TEXT NOT NULL, ADD lista VARCHAR(300) NOT NULL DEFAULT ''`,
+}
+
+func executar(ctx context.Context, db *sql.DB, comandos string) error {
+	for _, cmd := range strings.Split(comandos, ";\n") {
+		if strings.TrimSpace(cmd) == "" {
+			continue
+		}
+		if _, err := db.ExecContext(ctx, cmd); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migrar(ctx context.Context, db *sql.DB) error {
+	atual := len(migracoes)
+	var versao, tabelas int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'contas'`).Scan(&tabelas); err != nil {
+		return err
+	}
+	if err := executar(ctx, db, `CREATE TABLE IF NOT EXISTS esquema (unico BOOL NOT NULL DEFAULT TRUE PRIMARY KEY, versao INT NOT NULL)`); err != nil {
+		return err
+	}
+	switch err := db.QueryRowContext(ctx, `SELECT versao FROM esquema`).Scan(&versao); {
+	case err == nil:
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	case tabelas > 0:
+		versao = 1 // bancos da 0.1.0 não guardavam a versão
+	default:
+		versao = atual
+	}
+	if versao > atual {
+		return fmt.Errorf("o banco é de uma versão mais nova do Hmail (esquema %d, este entende até %d)", versao, atual)
+	}
+	for ; versao < atual; versao++ {
+		if err := executar(ctx, db, migracoes[versao]); err != nil {
+			return fmt.Errorf("migrando o banco da versão %d: %w", versao, err)
+		}
+		if _, err := db.ExecContext(ctx, `REPLACE INTO esquema (versao) VALUES (?)`, versao+1); err != nil {
+			return err
+		}
+		slog.Info("banco migrado", "esquema", versao+1)
+	}
+	if err := executar(ctx, db, esquema); err != nil {
+		return fmt.Errorf("criando o esquema: %w", err)
+	}
+	_, err := db.ExecContext(ctx, `REPLACE INTO esquema (versao) VALUES (?)`, atual)
+	return err
+}
+
+// Marcas devolve "(?,?),(?,?)" para n linhas de c colunas, ou "?,?" quando c = 0.
+func Marcas(n, c int) string {
+	um := "?"
+	if c > 0 {
+		um = "(" + strings.TrimSuffix(strings.Repeat("?,", c), ",") + ")"
+	}
+	return strings.TrimSuffix(strings.Repeat(um+",", n), ",")
+}
+
+// Args transforma uma lista de números em argumentos de consulta.
+func Args[T any](v []T) []any {
+	a := make([]any, len(v))
+	for i := range v {
+		a[i] = v[i]
+	}
+	return a
+}

@@ -1,0 +1,92 @@
+// Hmail: webmail para o mailcow.
+package main
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+	_ "time/tzdata" // fusos horários para as datas da busca
+
+	"hmail/interno/api"
+	"hmail/interno/banco"
+	"hmail/interno/config"
+	"hmail/interno/contatos"
+	"hmail/interno/correio"
+	"hmail/interno/filtros"
+	"hmail/interno/sessao"
+)
+
+// Versao vai para o rodapé.
+const Versao = "0.2.0"
+
+//go:embed all:web
+var web embed.FS
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "saude" {
+		r, err := (&http.Client{Timeout: 4 * time.Second}).Get("http://127.0.0.1:8080/api/saude")
+		if err != nil || r.StatusCode != 200 {
+			os.Exit(1)
+		}
+		return
+	}
+	if err := rodar(); err != nil {
+		slog.Error("o Hmail parou", "erro", err)
+		os.Exit(1)
+	}
+}
+
+func rodar() error {
+	cfg, err := config.Ler()
+	if err != nil {
+		return err
+	}
+	bd, err := banco.Abrir(cfg.BancoDSN)
+	if err != nil {
+		return err
+	}
+	defer bd.Close()
+	ss := &sessao.Sessoes{BD: bd, Segredo: cfg.Segredo}
+	g := &correio.Gerente{BD: bd, Servidor: correio.Servidor{Endereco: cfg.ImapEndereco, Inseguro: cfg.ImapInseguro},
+		SenhaCaiu: func(id int64) { ss.EncerrarDaConta(context.Background(), id) }}
+	raiz, err := fs.Sub(web, "web")
+	if err != nil {
+		return err
+	}
+	a := &api.API{Cfg: cfg, Sessoes: ss, Gerente: g, Contatos: contatos.Novo(cfg.DavURL, cfg.DavInseguro), Filtros: filtros.Novo(cfg.SieveEndereco, cfg.ImapInseguro), Web: raiz, Versao: Versao}
+
+	ctx, parar := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer parar()
+	srv := &http.Server{Addr: cfg.Escuta, Handler: a.Rotas(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 3 * time.Minute, IdleTimeout: 2 * time.Minute}
+	srv.RegisterOnShutdown(g.Desligar)
+	go func() {
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			ss.LimparVencidas(ctx)
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	go func() {
+		<-ctx.Done()
+		fim, cancela := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancela()
+		srv.Shutdown(fim)
+	}()
+	slog.Info("Hmail no ar", "versao", Versao, "escuta", cfg.Escuta, "dominios", len(cfg.Dominios))
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

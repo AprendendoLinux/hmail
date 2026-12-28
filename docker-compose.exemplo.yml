@@ -1,0 +1,38 @@
+# Modelo do ambiente de desenvolvimento. Copie para docker-compose.yml (que não vai
+# para o git) e troque os valores TROQUE_*.
+services:
+  hmail:
+    build: .
+    image: hmail:dev
+    container_name: hmail-dev
+    restart: unless-stopped
+    ports:
+      - "20000:8080" # Empresa A
+      - "20001:8080" # Empresa B
+    environment:
+      HMAIL_BANCO_DSN: "hmail_dev:TROQUE_SENHA_BANCO@tcp(SERVIDOR_MYSQL:3306)/hmail_dev"
+      # Protege as senhas das sessões. Gere com: openssl rand -hex 32
+      HMAIL_SEGREDO: "TROQUE_SEGREDO"
+      HMAIL_IMAP: "dovecot:993"
+      HMAIL_DAV_URL: "https://nginx:8443/SOGo/dav"
+      # endereço do webmail = domínio de e-mail | nome mostrado no login
+      HMAIL_DOMINIOS: >-
+        webmail.empresa-a.test=empresa-a.test|Empresa A,
+        webmail.empresa-b.test=empresa-b.test|Empresa B,
+        TROQUE_IP:20000=empresa-a.test|Empresa A,
+        TROQUE_IP:20001=empresa-b.test|Empresa B,
+        127.0.0.1:20000=empresa-a.test|Empresa A,
+        127.0.0.1:20001=empresa-b.test|Empresa B
+      # Só no teste: o mailcow local usa certificado autoassinado e o acesso é sem HTTPS.
+      HMAIL_IMAP_CERTIFICADO_INSEGURO: "sim"
+      HMAIL_DAV_CERTIFICADO_INSEGURO: "sim"
+      HMAIL_COOKIE_SEGURO: "nao"
+    networks:
+      - padrao
+      - mailcow
+
+networks:
+  padrao:
+  mailcow:
+    external: true
+    name: mailcowdockerized_mailcow-network

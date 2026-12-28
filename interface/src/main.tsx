@@ -1,0 +1,28 @@
+import "@fontsource-variable/roboto/wght.css";
+import "@fontsource-variable/outfit/wght.css";
+import "./estilo.css";
+import { useCallback, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { ler, quandoSair, type Config, type Eu } from "./api";
+import { Login } from "./Login";
+import { Caixa } from "./Caixa";
+
+function App() {
+  const [cfg, setCfg] = useState<Config>();
+  const [eu, setEu] = useState<Eu | null>();
+  const [erro, setErro] = useState("");
+  const carregar = useCallback(async () => {
+    setErro("");
+    try {
+      setCfg(await ler<Config>("/config"));
+      setEu(await ler<Eu>("/eu").catch((e) => { if (e.status === 401) return null; throw e; }));
+    } catch (e) { setErro((e as Error).message); }
+  }, []);
+  useEffect(() => { quandoSair(() => setEu(null)); carregar(); }, [carregar]);
+  if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>Tentar de novo</button></div>;
+  if (!cfg || eu === undefined) return <div className="cheia"><img src="/hmail.svg" alt="Abrindo o Hmail" width="72" className="pulsa" /></div>;
+  if (!eu) return <Login cfg={cfg} entrou={carregar} />;
+  return <Caixa cfg={cfg} eu={eu.email} preferencias={eu.preferencias} saiu={() => setEu(null)} />;
+}
+
+createRoot(document.getElementById("raiz")!).render(<App />);

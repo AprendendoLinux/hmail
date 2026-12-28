@@ -1,0 +1,231 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import DOMPurify from "dompurify";
+import { ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta } from "./api";
+import type { Agir } from "./Caixa";
+import { AcoesConversa } from "./ListaConversas";
+import { Avatar, Botao, Chip, Icone, Menu } from "./pecas";
+import { dataCompleta, dataLista, dataMensagem, nomeDe, tamanho } from "./util";
+
+interface Props {
+  id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
+}
+
+export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, resumo, vizinhas, link }: Props) {
+  const [ms, setMs] = useState<Mensagem[]>();
+  const [abertas, setAbertas] = useState<Set<number>>();
+  const [erro, setErro] = useState("");
+  const jaLeu = useRef(false);
+
+  useEffect(() => {
+    const c = new AbortController();
+    ler<Mensagem[]>(`/conversas/${id}?visao=${encodeURIComponent(visao)}&individual=${individual ? 1 : 0}`, c.signal).then((x) => {
+      setMs(x);
+      setErro("");
+      setAbertas((a) => a ?? new Set(x.filter((m, i) => !m.lida || i === x.length - 1).map((m) => m.id)));
+    }, (e) => {
+      if (c.signal.aborted) return;
+      if (e instanceof ErroApi && e.status === 404 && ms) location.hash = voltar; // saiu desta lista por outro programa
+      else setErro(e.message);
+    });
+    return () => c.abort();
+  }, [id, visao, versao]); // eslint-disable-line
+
+  const conversa = useMemo<Conversa | undefined>(() => {
+    if (!ms?.length) return resumo;
+    const etiquetas = ms.flatMap((m) => m.etiquetas).filter((e, i, t) => t.findIndex((x) => x.id === e.id) === i);
+    const u = ms[ms.length - 1];
+    return { id, assunto: ms[0].assunto, previa: u.previa, data: u.data, naoLida: ms.some((m) => !m.lida), estrela: ms.some((m) => m.estrela), anexos: ms.some((m) => m.anexos > 0),
+      quantas: ms.length, participantes: ms.map((m) => ({ ...m.de, naoLida: !m.lida })), para: u.para, etiquetas };
+  }, [ms, resumo, id]);
+
+  // Abrir a conversa a marca como lida.
+  useEffect(() => {
+    if (conversa && ms && !jaLeu.current) {
+      jaLeu.current = true;
+      if (conversa.naoLida) agir([conversa], "lida");
+    }
+  }, [conversa, ms]); // eslint-disable-line
+
+  const i = vizinhas.findIndex((c) => c.id === id);
+  const fazer = (acao: string, marcador?: number) => {
+    if (!conversa) return;
+    agir([conversa], acao, marcador);
+    if (acao === "nao-lida") location.hash = voltar;
+  };
+  if (erro) return <div className="vazio"><p>{erro}</p><a href={voltar}>Voltar para a lista</a></div>;
+  return (
+    <article className="leitura">
+      <div className="barra">
+        <Botao n="arrow_back" dica="Voltar" onClick={() => (location.hash = voltar)} />
+        {conversa && ms && <AcoesConversa visao={visao} conversas={[conversa]} pastas={pastas} fazer={fazer} filtrar={() => filtrar([conversa])} />}
+        <span className="espaco" />
+        <div className="paginas">
+          <Botao n="chevron_left" dica="Mais recente" desligado={i <= 0} onClick={() => (location.hash = link(vizinhas[i - 1].id))} />
+          <Botao n="chevron_right" dica="Mais antiga" desligado={i < 0 || i >= vizinhas.length - 1} onClick={() => (location.hash = link(vizinhas[i + 1].id))} />
+        </div>
+      </div>
+      <div className="leitura-rolagem">
+        <h1>{conversa?.assunto || (conversa ? "(sem assunto)" : "")}{" "}
+          <span className="chips">{conversa?.etiquetas.filter((e) => e.papel === "marcador" || e.papel === "entrada").map((e) => (
+            <Chip key={e.id} e={e} tirar={visao === "lixeira" || visao === "spam" ? undefined : () => (e.papel === "entrada" ? fazer("arquivar") : fazer("desmarcar", e.id))} />))}</span></h1>
+        {visao === "spam" && <p className="alerta">Isto está no spam. Não clique em links nem baixe anexos se não conhecer o remetente.</p>}
+        {!ms && <div className="carregando" aria-label="Carregando" />}
+        {ms?.map((m) => <UmaMensagem key={m.id} m={m} eu={eu} spam={visao === "spam"} aberta={abertas?.has(m.id) ?? false}
+          alternar={() => setAbertas((a) => { const n = new Set(a); if (!n.delete(m.id)) n.add(m.id); return n; })} unica={ms.length === 1} />)}
+      </div>
+    </article>
+  );
+}
+
+const lista = (ps: { nome: string; email: string }[], eu: string) => ps.map((p) => (p.email === eu ? "mim" : p.nome || p.email)).join(", ");
+
+function UmaMensagem({ m, eu, aberta, alternar, unica, spam }: { m: Mensagem; eu: string; aberta: boolean; alternar: () => void; unica: boolean; spam: boolean }) {
+  const [corpo, setCorpo] = useState<Corpo>();
+  const [erro, setErro] = useState("");
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    if (!aberta || corpo) return;
+    const c = new AbortController();
+    setErro("");
+    ler<Corpo>(`/mensagens/${m.id}/corpo`, c.signal).then(setCorpo, (e) => { if (!c.signal.aborted) setErro(e.message); });
+    return () => c.abort();
+  }, [aberta, m.id, vez]); // eslint-disable-line
+  const nome = nomeDe(m.de, eu);
+  if (!aberta) {
+    return (
+      <button type="button" className={"mensagem fechada" + (m.lida ? "" : " nao-lida")} onClick={alternar}>
+        <Avatar nome={m.de.nome} email={m.de.email} /><span className="fechada-texto"><strong>{nome}</strong><span className="previa">{m.previa}</span></span>
+        {m.anexos > 0 && <Icone n="attach_file" t={18} />}<time dateTime={m.data} title={dataCompleta(m.data)}>{dataLista(m.data)}</time>
+      </button>
+    );
+  }
+  return (
+    <section className="mensagem" aria-label={`Mensagem de ${nome}`}>
+      <Avatar nome={m.de.nome} email={m.de.email} />
+      <div className="mensagem-topo" onClick={(e) => { if (!unica && !(e.target as HTMLElement).closest(".menu, button")) alternar(); }}>
+        <div className="de"><strong>{m.de.nome || m.de.email}</strong>{m.de.nome && <span className="endereco">&lt;{m.de.email}&gt;</span>}</div>
+        <time dateTime={m.data} title={dataCompleta(m.data)}><span className="so-mesa">{dataMensagem(m.data)}</span><span className="so-movel">{dataLista(m.data)}</span></time>
+        <Menu botao={(abrir) => <button type="button" className="para" onClick={abrir}>para {lista(m.para.length ? m.para : [{ nome: "destinatários ocultos", email: "" }], eu)}{m.cc.length > 0 && ", " + lista(m.cc, eu)}<Icone n="arrow_drop_down" t={16} /></button>}>
+          {() => <dl className="detalhes">
+            <dt>de:</dt><dd><strong>{m.de.nome}</strong> &lt;{m.de.email}&gt;</dd>
+            <dt>para:</dt><dd>{m.para.map((p) => p.nome ? `${p.nome} <${p.email}>` : p.email).join(", ") || "destinatários ocultos"}</dd>
+            {m.cc.length > 0 && <><dt>cc:</dt><dd>{m.cc.map((p) => p.nome ? `${p.nome} <${p.email}>` : p.email).join(", ")}</dd></>}
+            <dt>data:</dt><dd>{dataCompleta(m.data)}</dd><dt>assunto:</dt><dd>{m.assunto}</dd></dl>}
+        </Menu>
+      </div>
+      <div className="mensagem-corpo">
+        {erro ? <p className="erro">{erro} <button type="button" className="texto" onClick={() => setVez(vez + 1)}>Tentar de novo</button></p>
+          : !corpo ? <div className="carregando" aria-label="Carregando" />
+          : <><Conteudo id={m.id} corpo={corpo} remetente={m.de.email} spam={spam} /><Anexos id={m.id} partes={corpo.partes.filter((p) => !p.embutida)} /></>}
+      </div>
+    </section>
+  );
+}
+
+function Anexos({ id, partes }: { id: number; partes: Parte[] }) {
+  if (!partes.length) return null;
+  return (
+    <div className="anexos">
+      <h3>{partes.length === 1 ? "Um anexo" : `${partes.length} anexos`}</h3>
+      <ul>{partes.map((p) => {
+        const url = `/api/mensagens/${id}/partes/${p.n}`, img = /^image\/(png|jpe?g|gif|webp)$/.test(p.tipo);
+        return (
+          <li key={p.n}><a href={url + "?baixar=1"} download={p.nome} title={`Baixar ${p.nome}`}>
+            <span className="amostra">{img ? <img src={url} alt="" loading="lazy" /> : <Icone n={p.tipo === "application/pdf" ? "picture_as_pdf" : "description"} t={44} />}</span>
+            <span className="anexo-nome"><span>{p.nome}</span><small>{tamanho(p.tamanho)}</small></span><span className="baixar"><Icone n="download" /></span>
+          </a></li>
+        );
+      })}</ul>
+    </div>
+  );
+}
+
+const permitidos = () => new Set<string>(JSON.parse(localStorage.getItem("hmail.imagens") ?? "[]"));
+
+/**
+ * O HTML do e-mail é tratado como hostil, em três camadas: DOMPurify tira o que é ativo;
+ * o iframe não tem permissão para rodar scripts nem enviar formulários; e a CSP dele só
+ * deixa carregar imagens pelo próprio Hmail. Imagens de fora esperam a pessoa pedir.
+ */
+function preparar(html: string, id: number, partes: Parte[], imagens: boolean) {
+  let bloqueadas = 0;
+  const cid = new Map(partes.filter((p) => p.cid).map((p) => [p.cid!, `${location.origin}/api/mensagens/${id}/partes/${p.n}`]));
+  const trocar = (u: string): string | null => {
+    u = u.trim();
+    if (/^cid:/i.test(u)) { let c = u.slice(4); try { c = decodeURIComponent(c); } catch { /* fica como veio */ } return cid.get(c) ?? null; }
+    if (/^data:image\/(png|jpe?g|gif|webp);/i.test(u)) return u;
+    if (u.startsWith("//")) u = "https:" + u;
+    if (/^https?:\/\//i.test(u)) {
+      if (imagens) return `${location.origin}/api/imagem?u=${encodeURIComponent(u)}`;
+      bloqueadas++;
+    }
+    return null;
+  };
+  // "u\\72l(" também é "url(" em CSS. Só letras são decodificadas: decodificar "<" abriria outra brecha.
+  const letras = (t: string) => t.replace(/\\(?:0000([46][1-9a-f]|[57][0-9a])\s?|0{0,3}([46][1-9a-f]|[57][0-9a])(?![0-9a-f])\s?|([g-z]))/gi, (_, a, b, l) => l ?? String.fromCharCode(parseInt(a ?? b, 16)));
+  const css = (t: string) => letras(t).replace(/@import[^;]*;?/gi, "").replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (_, _a, u) => { const n = trocar(u); return n ? `url("${n.replace(/["\\\n]/g, encodeURIComponent)}")` : "none"; });
+  const p = DOMPurify();
+  p.addHook("uponSanitizeElement", (n, d) => { if (d.tagName === "style" && n.textContent) n.textContent = css(n.textContent); });
+  p.addHook("afterSanitizeAttributes", (n) => {
+    if (!(n instanceof Element)) return;
+    for (const a of ["src", "background", "poster"]) if (n.hasAttribute(a)) { const v = trocar(n.getAttribute(a)!); if (v) n.setAttribute(a, v); else n.removeAttribute(a); }
+    if (n.hasAttribute("style")) n.setAttribute("style", css(n.getAttribute("style")!));
+    n.removeAttribute("srcset");
+    if (n.tagName === "A" || n.tagName === "AREA") {
+      const h = n.getAttribute("href") ?? "";
+      if (/^(https?:|mailto:|tel:)/i.test(h.trim())) { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); if (!n.getAttribute("title")) n.setAttribute("title", h); }
+      else n.removeAttribute("href");
+    }
+  });
+  const limpo = p.sanitize(html, { WHOLE_DOCUMENT: true, FORCE_BODY: false, ADD_TAGS: ["style", "center", "font"], ADD_ATTR: ["target", "background", "bgcolor"],
+    FORBID_TAGS: ["form", "input", "button", "select", "textarea", "meta", "link", "base", "iframe", "object", "embed", "svg", "math", "video", "audio", "source", "title"], ALLOW_UNKNOWN_PROTOCOLS: true });
+  return { limpo, bloqueadas };
+}
+
+const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Texto puro: links clicáveis e o trecho citado no fim recolhido. */
+function textoEmHTML(t: string) {
+  const link = (s: string) => escapar(s).replace(/\bhttps?:\/\/[^\s<>]+[^\s<>.,;:!?)\]'"]/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  const ls = t.replace(/\r\n?/g, "\n").trimEnd().split("\n");
+  let f = ls.length;
+  while (f > 0 && (/^\s*>/.test(ls[f - 1]) || !ls[f - 1].trim())) f--;
+  const temCitacao = ls.slice(f).some((l) => /^\s*>/.test(l));
+  if (temCitacao && f > 0 && /(escreveu|wrote):\s*$/.test(ls[f - 1])) f--;
+  const cita = temCitacao && f > 0 ? ls.slice(f).join("\n") : "";
+  return `<div class="tx">${link((cita ? ls.slice(0, f) : ls).join("\n").trimEnd())}</div>` + (cita ? `<details><summary title="Mostrar o texto citado">•••</summary><div class="tx cit">${link(cita)}</div></details>` : "");
+}
+
+function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; remetente: string; spam: boolean }) {
+  const [imagens, setImagens] = useState(() => !spam && permitidos().has(remetente));
+  const ref = useRef<HTMLIFrameElement>(null);
+  const { doc, bloqueadas } = useMemo(() => {
+    const ehHTML = !!corpo.html.trim();
+    const r = ehHTML ? preparar(corpo.html, id, corpo.partes, imagens) : { limpo: textoEmHTML(corpo.texto || "(mensagem sem texto)"), bloqueadas: 0 };
+    const o = location.origin;
+    const base = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${o}/api/ data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">`
+      + `<meta name="referrer" content="no-referrer"><style>html{overflow-y:hidden}body{margin:0;display:flow-root;font:14px/1.5 Roboto,Arial,sans-serif;color:#1f1f1f;overflow-wrap:anywhere}img{max-width:100%}a{color:#3b46c4}.tx{white-space:pre-wrap}.cit{color:#5f6368;border-left:2px solid #c9ccd6;padding-left:10px;margin-top:8px}summary{list-style:none;display:inline-block;margin-top:10px;padding:0 8px;border-radius:7px;background:#e8eaed;font-size:10px;line-height:14px;cursor:pointer}</style>`;
+    return { doc: `<!doctype html><html><head><meta charset="utf-8">${base}</head><body>${r.limpo.replace(/<\/?(html|head|body)\b[^>]*>/gi, (t) => {
+      // O corpo do e-mail vira um bloco, para manter a cor de fundo e o estilo dele.
+      if (/^<body/i.test(t)) return t.replace(/^<body/i, "<div data-corpo");
+      return /^<\/body/i.test(t) ? "</div>" : "";
+    })}</body></html>`, bloqueadas: r.bloqueadas };
+  }, [corpo, imagens, id]);
+
+  const ajustar = () => {
+    const d = ref.current?.contentDocument;
+    if (!d?.body) return;
+    const medir = () => { if (ref.current) ref.current.style.height = Math.ceil(d.body.getBoundingClientRect().height + (d.documentElement.scrollWidth > d.documentElement.clientWidth ? 18 : 2)) + "px"; };
+    medir();
+    new ResizeObserver(medir).observe(d.body);
+  };
+  return (
+    <>
+      {bloqueadas > 0 && (
+        <p className="imagens"><Icone n="image" /> As imagens de fora não são exibidas, para o remetente não saber que você abriu.{" "}
+          <button type="button" className="texto" onClick={() => setImagens(true)}>Exibir agora</button>
+          {!spam && remetente && <button type="button" className="texto" onClick={() => { localStorage.setItem("hmail.imagens", JSON.stringify([...permitidos().add(remetente)])); setImagens(true); }}>Sempre exibir de {remetente}</button>}</p>
+      )}
+      <iframe ref={ref} className="conteudo-email" title="Conteúdo da mensagem" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={ajustar} />
+    </>
+  );
+}

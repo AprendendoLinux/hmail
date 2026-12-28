@@ -1,0 +1,8 @@
+/docker-compose.yml
+/dados/
+/teste/mailcow/
+/interface/node_modules/
+/interface/dist/
+/servidor/web/*
+!/servidor/web/.gitkeep
+__pycache__/

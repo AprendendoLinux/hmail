@@ -1,0 +1,289 @@
+// Pacote filtros guarda os filtros da pessoa dentro do próprio mailcow, como um script
+// Sieve. Quem os executa é o Dovecot, na entrega: valem com o Hmail fechado e para quem
+// usa Outlook ou celular.
+//
+// O mailcow aceita um só script ativo por caixa. O do Hmail inclui o que já estava ativo
+// (as férias e as regras do SOGo, por exemplo), em vez de substituí-lo.
+package filtros
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/mail"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"go.guido-berhoerster.org/managesieve"
+
+	"hmail/interno/busca"
+)
+
+// ErrPedido é um erro que pode ser mostrado à pessoa como está.
+type ErrPedido string
+
+func (e ErrPedido) Error() string { return string(e) }
+
+type Acoes struct {
+	Arquivar   bool   `json:"arquivar"`
+	Lida       bool   `json:"lida"`
+	Estrela    bool   `json:"estrela"`
+	Marcador   string `json:"marcador"` // nome completo da pasta
+	Excluir    bool   `json:"excluir"`
+	NuncaSpam  bool   `json:"nuncaSpam"`
+	Encaminhar string `json:"encaminhar"`
+}
+
+// Filtro: as mensagens que a busca acharia recebem as ações ao chegar.
+type Filtro struct {
+	ID    string `json:"id"`
+	Busca string `json:"busca"`
+	Acoes Acoes  `json:"acoes"`
+}
+
+const (
+	nomeScript = "hmail"
+	maxFiltros = 200
+)
+
+type Servico struct {
+	endereco string
+	inseguro bool
+	mu       sync.Mutex
+	travas   map[string]*sync.Mutex
+}
+
+func Novo(endereco string, inseguro bool) *Servico {
+	return &Servico{endereco: endereco, inseguro: inseguro, travas: map[string]*sync.Mutex{}}
+}
+
+// usar abre uma conexão com o serviço de filtros; uma operação por caixa de cada vez.
+func (s *Servico) usar(email, senha string, f func(*managesieve.Client) error) error {
+	s.mu.Lock()
+	t := s.travas[email]
+	if t == nil {
+		t = &sync.Mutex{}
+		s.travas[email] = t
+	}
+	s.mu.Unlock()
+	t.Lock()
+	defer t.Unlock()
+	host, _, err := net.SplitHostPort(s.endereco)
+	if err != nil {
+		return fmt.Errorf("HMAIL_SIEVE precisa ser servidor:porta: %w", err)
+	}
+	conn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(context.Background(), "tcp", s.endereco)
+	if err != nil {
+		return fmt.Errorf("sem conexão com o serviço de filtros: %w", err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(30 * time.Second))
+	c, err := managesieve.NewClient(conn, host)
+	if err != nil {
+		return err
+	}
+	if err := c.StartTLS(&tls.Config{ServerName: host, InsecureSkipVerify: s.inseguro, MinVersion: tls.VersionTLS12}); err != nil {
+		return fmt.Errorf("conexão segura com o serviço de filtros: %w", err)
+	}
+	if err := c.Authenticate(managesieve.PlainAuth("", email, senha, host)); err != nil {
+		return fmt.Errorf("login no serviço de filtros: %w", err)
+	}
+	if err := f(c); err != nil {
+		return err
+	}
+	c.Logout()
+	return nil
+}
+
+type estado struct {
+	filtros []Filtro
+	inclui  string // script de outro programa que continua valendo
+	existe  bool
+	ativo   bool
+}
+
+func lerEstado(c *managesieve.Client) (*estado, error) {
+	nomes, ativo, err := c.ListScripts()
+	if err != nil {
+		return nil, err
+	}
+	e := &estado{filtros: []Filtro{}, existe: slices.Contains(nomes, nomeScript), ativo: ativo == nomeScript}
+	if e.existe {
+		txt, err := c.GetScript(nomeScript)
+		if err != nil {
+			return nil, err
+		}
+		if e.filtros, e.inclui, err = interpretar(txt); err != nil {
+			return nil, err
+		}
+	}
+	if ativo != "" && !e.ativo {
+		e.inclui = ativo
+	}
+	return e, nil
+}
+
+func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
+	if len(e.filtros) == 0 {
+		// Sem filtros, tudo volta a ser como era antes do Hmail.
+		if !e.existe {
+			return nil
+		}
+		nomes, _, err := c.ListScripts()
+		if err != nil {
+			return err
+		}
+		anterior := e.inclui
+		if !slices.Contains(nomes, anterior) {
+			anterior = ""
+		}
+		if err := c.ActivateScript(anterior); err != nil {
+			return err
+		}
+		return c.DeleteScript(nomeScript)
+	}
+	txt, err := gerar(e.filtros, e.inclui, eu)
+	if err != nil {
+		return err
+	}
+	if _, err := c.PutScript(nomeScript, txt); err != nil {
+		return fmt.Errorf("o mailcow recusou o script: %w", err)
+	}
+	return c.ActivateScript(nomeScript)
+}
+
+func (s *Servico) Listar(email, senha string) (r []Filtro, err error) {
+	err = s.usar(email, senha, func(c *managesieve.Client) error {
+		e, err := lerEstado(c)
+		if err == nil {
+			r = e.filtros
+		}
+		return err
+	})
+	return
+}
+
+// Gravar cria o filtro ou, se tiver ID, altera o que existe.
+func (s *Servico) Gravar(email, senha string, f Filtro) (string, error) {
+	f.Busca = strings.Join(strings.Fields(f.Busca), " ")
+	if err := validar(&f, email); err != nil {
+		return "", err
+	}
+	err := s.usar(email, senha, func(c *managesieve.Client) error {
+		e, err := lerEstado(c)
+		if err != nil {
+			return err
+		}
+		if f.ID == "" {
+			if len(e.filtros) >= maxFiltros {
+				return ErrPedido(fmt.Sprintf("o limite é de %d filtros", maxFiltros))
+			}
+			b := make([]byte, 6)
+			rand.Read(b)
+			f.ID = hex.EncodeToString(b)
+			e.filtros = append(e.filtros, f)
+		} else {
+			i := slices.IndexFunc(e.filtros, func(x Filtro) bool { return x.ID == f.ID })
+			if i < 0 {
+				return ErrPedido("este filtro não existe mais")
+			}
+			e.filtros[i] = f
+		}
+		return gravarEstado(c, e, email)
+	})
+	return f.ID, err
+}
+
+func (s *Servico) Apagar(email, senha, id string) error {
+	return s.usar(email, senha, func(c *managesieve.Client) error {
+		e, err := lerEstado(c)
+		if err != nil {
+			return err
+		}
+		e.filtros = slices.DeleteFunc(e.filtros, func(x Filtro) bool { return x.ID == id })
+		return gravarEstado(c, e, email)
+	})
+}
+
+// Conferir reativa os filtros se outro programa tiver trocado o script ativo. O SOGo faz
+// isso sempre que a pessoa salva as preferências nele.
+func (s *Servico) Conferir(email, senha string) {
+	err := s.usar(email, senha, func(c *managesieve.Client) error {
+		e, err := lerEstado(c)
+		if err != nil || !e.existe || e.ativo {
+			return err
+		}
+		slog.Info("reativando os filtros do Hmail", "incluindo", e.inclui)
+		return gravarEstado(c, e, email)
+	})
+	if err != nil {
+		slog.Error("conferindo os filtros", "erro", err)
+	}
+}
+
+// ConferirBusca diz se a busca serve como critério de filtro.
+func ConferirBusca(q, email string) error {
+	n := busca.Ler(q)
+	if n == nil {
+		return ErrPedido("diga quais mensagens o filtro deve pegar")
+	}
+	if len(q) > 1500 {
+		return ErrPedido("a busca do filtro é longa demais")
+	}
+	_, err := condicao(n, email)
+	return err
+}
+
+func validar(f *Filtro, email string) error {
+	if err := ConferirBusca(f.Busca, email); err != nil {
+		return err
+	}
+	a := &f.Acoes
+	if a.Encaminhar = strings.ToLower(strings.TrimSpace(a.Encaminhar)); a.Encaminhar != "" {
+		x, err := mail.ParseAddress(a.Encaminhar)
+		if err != nil || x.Address != a.Encaminhar || !busca.Endereco(a.Encaminhar) || strings.ContainsAny(a.Encaminhar, "\"\\$") {
+			return ErrPedido("o endereço para encaminhar é inválido")
+		}
+		if a.Encaminhar == email {
+			return ErrPedido("não dá para encaminhar para a própria caixa")
+		}
+	}
+	if (*a == Acoes{}) {
+		return ErrPedido("escolha pelo menos uma ação para o filtro")
+	}
+	return nil
+}
+
+const (
+	marcaFiltro = "# hmail-filtro: "
+	marcaInclui = "# hmail-inclui: "
+)
+
+// interpretar recupera os filtros dos comentários do script.
+func interpretar(txt string) (fs []Filtro, inclui string, err error) {
+	fs = []Filtro{}
+	l := bufio.NewScanner(strings.NewReader(txt))
+	l.Buffer(nil, 1<<20)
+	for l.Scan() {
+		if j, ok := strings.CutPrefix(l.Text(), marcaFiltro); ok {
+			var f Filtro
+			if err := json.Unmarshal([]byte(j), &f); err != nil {
+				return nil, "", fmt.Errorf("script de filtros ilegível: %w", err)
+			}
+			fs = append(fs, f)
+		} else if j, ok := strings.CutPrefix(l.Text(), marcaInclui); ok {
+			if err := json.Unmarshal([]byte(j), &inclui); err != nil {
+				return nil, "", fmt.Errorf("script de filtros ilegível: %w", err)
+			}
+		}
+	}
+	return fs, inclui, l.Err()
+}

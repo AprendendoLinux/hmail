@@ -1,0 +1,6 @@
+dados
+teste
+docker-compose.yml
+**/node_modules
+interface/dist
+imagens

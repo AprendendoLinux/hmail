@@ -1,0 +1,50 @@
+export interface Pasta { id: number; nome: string; papel: string; cor: string; naoLidas: number; total: number }
+export interface Etiqueta { id: number; nome: string; papel: string; cor: string }
+export interface Pessoa { nome: string; email: string }
+export interface Conversa {
+  id: number; assunto: string; previa: string; data: string; naoLida: boolean; estrela: boolean; anexos: boolean;
+  quantas: number; participantes: (Pessoa & { naoLida: boolean })[]; para: Pessoa[]; etiquetas: Etiqueta[];
+}
+export interface Lista { conversas: Conversa[]; total: number; pagina: number; parcial: boolean }
+export interface Preferencias { agrupar: boolean }
+export interface Eu { email: string; preferencias: Preferencias }
+export interface AcoesFiltro { arquivar: boolean; lida: boolean; estrela: boolean; marcador: string; excluir: boolean; nuncaSpam: boolean; encaminhar: string }
+export interface Filtro { id: string; busca: string; acoes: AcoesFiltro }
+export interface Mensagem {
+  id: number; assunto: string; de: Pessoa; para: Pessoa[]; cc: Pessoa[]; data: string; lida: boolean; estrela: boolean;
+  anexos: number; previa: string; etiquetas: Etiqueta[];
+}
+export interface Parte { n: number; nome: string; tipo: string; tamanho: number; cid?: string; embutida: boolean }
+export interface Corpo { html: string; texto: string; partes: Parte[]; messageId: string }
+export interface Contato { id: string; nome: string; emails: string[]; telefones: string[]; empresa: string; cargo: string; notas: string }
+export interface Config { cadastrado: boolean; dominio: string; nome: string; versao: string }
+export interface Evento { tipo: "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "sair"; feito?: number; total?: number; erro?: string }
+
+export class ErroApi extends Error {
+  constructor(public status: number, texto: string) { super(texto); }
+}
+
+let aoSair = () => {};
+export function quandoSair(f: () => void) { aoSair = f; }
+
+export async function api<T>(metodo: string, caminho: string, corpo?: unknown, sinal?: AbortSignal): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch("/api" + caminho, {
+      method: metodo, signal: sinal, credentials: "same-origin",
+      headers: { "X-Hmail": "1", ...(corpo === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+  } catch (e) {
+    if (sinal?.aborted) throw e;
+    throw new ErroApi(0, "Sem conexão. Confira a internet e tente de novo.");
+  }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) {
+    if (r.status === 401 && caminho !== "/login") aoSair();
+    const t: string = j?.erro ?? "algo deu errado; tente de novo";
+    throw new ErroApi(r.status, t[0].toUpperCase() + t.slice(1));
+  }
+  return j as T;
+}
+export const ler = <T,>(c: string, s?: AbortSignal) => api<T>("GET", c, undefined, s);

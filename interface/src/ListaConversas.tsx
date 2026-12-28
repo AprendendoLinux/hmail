@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import type { Conversa, Evento, Lista, Pasta } from "./api";
 import type { Agir } from "./Caixa";
-import { Botao, Chip, Icone, Menu } from "./pecas";
+import { Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
 import { ATALHOS, alternarTermo, temTermo } from "./consulta";
 import { dataCompleta, dataLista, nomeDe, primeiroNome } from "./util";
 
 interface Props {
+  abrirRascunho: (c: Conversa) => void;
   lista?: Lista; visao: string; busca: string; titulo: string; pastas: Pasta[]; eu: string; individual: boolean; mudarBusca: (q: string) => void; avancada: () => void; filtrar: (cs: Conversa[]) => void; agir: Agir; carregando: boolean; atualizar: () => void;
   sinc?: Evento; link: (id: number) => string; linkPagina: (p: number) => string;
 }
 
-export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, individual, mudarBusca, avancada, filtrar, agir, carregando, atualizar, sinc, link, linkPagina }: Props) {
+export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, individual, mudarBusca, avancada, filtrar, agir, abrirRascunho, carregando, atualizar, sinc, link, linkPagina }: Props) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [ultimo, setUltimo] = useState(-1);
   const cs = lista?.conversas ?? [];
@@ -66,7 +67,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
       {lista?.parcial && <p className="parcial" role="status">Ainda procurando no texto completo das mensagens. A lista se completa sozinha.</p>}
       {!lista ? <div className="carregando" aria-label="Carregando" /> : !cs.length ? <Vazio visao={visao} busca={busca} o={individual ? "mensagem" : "conversa"} parcial={lista.parcial} /> : (
         <ul className="lista" aria-label={individual ? "Mensagens" : "Conversas"}>
-          {cs.map((c, i) => <Linha key={c.id} c={c} visao={visao} busca={!!busca} eu={eu} sel={sel.has(c.id)} marcar={(f) => marcar(i, f)} href={link(c.id)} agir={agir} />)}
+          {cs.map((c, i) => <Linha key={c.id} c={c} visao={visao} busca={!!busca} eu={eu} sel={sel.has(c.id)} marcar={(f) => marcar(i, f)} href={link(c.id)} agir={agir} abrir={visao === "rascunhos" || (c.rascunhos > 0 && c.quantas === 1) ? () => abrirRascunho(c) : undefined} />)}
         </ul>
       )}
     </>
@@ -76,7 +77,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
 function Vazio({ visao, busca, o, parcial }: { visao: string; busca: string; o: string; parcial: boolean }) {
   if (parcial) return null;
   const t: Record<string, string> = {
-    entrada: "Sua entrada está vazia. Tudo em dia!", estrela: `Nenhuma ${o} com estrela. Marque com estrela o que você quer achar depois.`,
+    entrada: "Sua Caixa de entrada está vazia. Tudo em dia!", estrela: `Nenhuma ${o} com estrela. Marque com estrela o que você quer achar depois.`,
     enviados: "Nenhuma mensagem enviada.", rascunhos: "Nenhum rascunho.", spam: "Nenhum spam por aqui.", lixeira: "A lixeira está vazia.",
   };
   return <p className="vazio">{busca ? `Nenhuma ${o} encontrada. Tente outras palavras ou o endereço da pessoa.` : t[visao] ?? `Nenhuma ${o} com este marcador.`}</p>;
@@ -84,24 +85,25 @@ function Vazio({ visao, busca, o, parcial }: { visao: string; busca: string; o: 
 
 /** "Júlio, eu, Bruno 3", com destaque em quem tem mensagem não lida. */
 function Quem({ c, visao, eu }: { c: Conversa; visao: string; eu: string }) {
-  if (visao === "enviados" || visao === "rascunhos" || (c.participantes.length === 1 && c.participantes[0].email === eu && c.para.length)) {
-    return <>{visao === "rascunhos" ? <em className="rascunho">Rascunho</em> : "Para: " + (c.para.map((p) => (c.para.length > 1 ? primeiroNome(nomeDe(p, eu)) : nomeDe(p, eu))).join(", ") || "(ninguém)")}</>;
+  if (c.rascunhos > 0 && c.quantas === 1) return <em className="rascunho">Rascunho</em>;
+  if (visao === "enviados" || (c.participantes.length === 1 && c.participantes[0].email === eu && c.para.length)) {
+    return <>{"Para: " + (c.para.map((p) => (c.para.length > 1 ? primeiroNome(nomeDe(p, eu)) : nomeDe(p, eu))).join(", ") || "(ninguém)")}{c.rascunhos > 0 && <>, <em className="rascunho">Rascunho</em></>}</>;
   }
   const ps = c.participantes, um = ps.length === 1;
   const mostra = ps.length > 3 ? [ps[0], ...ps.slice(-2)] : ps;
   return <>{mostra.map((p, i) => (
     <span key={p.email + i}>{i > 0 && (ps.length > 3 && i === 1 ? " .. " : ", ")}<span className={p.naoLida ? "nl" : ""}>{um ? nomeDe(p, eu) : primeiroNome(nomeDe(p, eu))}</span></span>
-  ))}{c.quantas > 1 && <span className="n">{c.quantas}</span>}</>;
+  ))}{c.rascunhos > 0 && <>, <em className="rascunho">Rascunho</em></>}{c.quantas > 1 && <span className="n">{c.quantas}</span>}</>;
 }
 
-function Linha({ c, visao, busca, eu, sel, marcar, href, agir }: { c: Conversa; visao: string; busca: boolean; eu: string; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
+function Linha({ c, visao, busca, eu, sel, marcar, href, agir, abrir }: { abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
   const chips = c.etiquetas.filter((e) => "marcador:" + e.id !== visao && (e.papel === "marcador" || (e.papel === "entrada" && (busca || !["entrada", "enviados"].includes(visao)))));
   const descarte = visao === "lixeira" || visao === "spam";
   return (
-    <li className={"linha" + (c.naoLida ? " nao-lida" : "") + (sel ? " sel" : "")}>
+    <li className={"linha" + (c.naoLida ? " nao-lida" : "") + (sel ? " sel" : "") + (c.arquivos.length ? " com-anexos" : "")}>
       <button type="button" className="redondo caixinha" role="checkbox" aria-checked={sel} aria-label={`Selecionar ${c.assunto || "conversa"}`} onClick={(e) => marcar(e.shiftKey)}><Icone n={sel ? "check_box" : "check_box_outline_blank"} /></button>
       <button type="button" className={"redondo estrela" + (c.estrela ? " ligada" : "")} aria-pressed={c.estrela} aria-label={c.estrela ? "Com estrela" : "Sem estrela"} onClick={() => agir([c], c.estrela ? "sem-estrela" : "estrela")}><Icone n={c.estrela ? "star-fill" : "star"} /></button>
-      <a href={href} className="linha-link">
+      <a href={href} className="linha-link" onClick={(e) => { if (abrir && !e.ctrlKey && !e.metaKey) { e.preventDefault(); abrir(); } }}>
         <span className="quem"><Quem c={c} visao={visao} eu={eu} /></span>
         <span className="conteudo">
           {chips.length > 0 && <span className="chips">{chips.slice(0, 3).map((e) => <Chip key={e.id} e={e} />)}</span>}
@@ -110,9 +112,16 @@ function Linha({ c, visao, busca, eu, sel, marcar, href, agir }: { c: Conversa; 
         {c.anexos && <span className="clipe" title="Tem anexo"><Icone n="attach_file" t={18} /></span>}
         <time dateTime={c.data} title={dataCompleta(c.data)}>{dataLista(c.data)}</time>
       </a>
+      {c.arquivos.length > 0 && (
+        <span className="linha-anexos">
+          {c.arquivos.slice(0, 2).map((a, i) => { const [ic, cor] = tipoDeArquivo(a.nome); return (
+            <a key={i} href={`/api/mensagens/${a.mensagem}/partes/0?nome=${encodeURIComponent(a.nome)}`} target="_blank" rel="noreferrer" title={a.nome}><span style={{ color: cor }}><Icone n={ic} t={16} /></span><span>{a.nome}</span></a>); })}
+          {c.arquivos.length > 2 && <a href={href} className="mais-anexos">+{c.arquivos.length - 2}</a>}
+        </span>
+      )}
       <span className="rapidas">
         {visao === "entrada" && <Botao n="archive" dica="Arquivar" onClick={() => agir([c], "arquivar")} />}
-        {descarte ? <Botao n="move_to_inbox" dica="Mover para a entrada" onClick={() => agir([c], "entrada")} /> : <Botao n="delete" dica="Excluir" onClick={() => agir([c], "lixeira")} />}
+        {descarte ? <Botao n="move_to_inbox" dica="Mover para a Caixa de entrada" onClick={() => agir([c], "entrada")} /> : <Botao n="delete" dica="Excluir" onClick={() => agir([c], "lixeira")} />}
         <Botao n={c.naoLida ? "mark_email_read" : "mark_email_unread"} dica={c.naoLida ? "Marcar como lida" : "Marcar como não lida"} onClick={() => agir([c], c.naoLida ? "lida" : "nao-lida")} />
       </span>
     </li>
@@ -132,7 +141,7 @@ export function AcoesConversa({ visao, conversas, pastas, fazer, filtrar }: { fi
       </span>
       <span className="grupo">
         <Botao n={naoLida ? "mark_email_read" : "mark_email_unread"} dica={naoLida ? "Marcar como lida" : "Marcar como não lida"} onClick={() => fazer(naoLida ? "lida" : "nao-lida")} />
-        {(visao === "lixeira" || (!descarte && !naEntrada)) && <Botao n="move_to_inbox" dica="Mover para a entrada" onClick={() => fazer("entrada")} />}
+        {(visao === "lixeira" || (!descarte && !naEntrada)) && <Botao n="move_to_inbox" dica="Mover para a Caixa de entrada" onClick={() => fazer("entrada")} />}
         {!descarte && <MenuMarcadores conversas={conversas} pastas={pastas} fazer={fazer} />}
         <Menu botao={(abrir) => <Botao n="more_vert" dica="Mais" onClick={abrir} />}>
           {(fechar) => <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); filtrar(); }}><Icone n="filter_alt" />Filtrar mensagens assim</button>}

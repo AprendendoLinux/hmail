@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -65,6 +66,30 @@ func (s *Servico) Agenda(email, senha string) (*Agenda, error) {
 		return nil, err
 	}
 	return &Agenda{cli: cli, http: h, base: u.Scheme + "://" + u.Host, raiz: strings.TrimRight(u.Path, "/") + "/" + email + "/Contacts/personal/"}, nil
+}
+
+// NomeDaPessoa é o nome cadastrado na caixa, no mailcow.
+func (a *Agenda) NomeDaPessoa(ctx context.Context) (string, error) {
+	r, err := http.NewRequestWithContext(ctx, "PROPFIND", a.base+strings.TrimSuffix(a.raiz, "Contacts/personal/"),
+		strings.NewReader(`<?xml version="1.0"?><propfind xmlns="DAV:"><prop><displayname/></prop></propfind>`))
+	if err != nil {
+		return "", err
+	}
+	r.Header.Set("Depth", "0")
+	r.Header.Set("Content-Type", "application/xml")
+	res, err := a.http.Do(r)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusMultiStatus {
+		return "", fmt.Errorf("o SOGo respondeu %s", res.Status)
+	}
+	var x struct {
+		Nome string `xml:"response>propstat>prop>displayname"`
+	}
+	err = xml.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&x)
+	return x.Nome, err
 }
 
 func (a *Agenda) Listar(ctx context.Context) ([]Contato, error) {

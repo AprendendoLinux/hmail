@@ -42,7 +42,7 @@ async function mesa() {
   await f.hover(); await f.getByRole("button", { name: "Arquivar" }).click();
   await f.waitFor({ state: "detached" }); await item.locator("a").click(); await linha(p, "Fotos do evento").waitFor();
   ok("arquivada, continua no marcador", true);
-  await p.getByRole("button", { name: "Desfazer" }).click(); await p.locator(".item", { hasText: "Entrada" }).first().click(); await f.waitFor(); ok("desfazer devolve à entrada", true);
+  await p.getByRole("button", { name: "Desfazer" }).click(); await p.locator(".item", { hasText: "Caixa de entrada" }).first().click(); await f.waitFor(); ok("desfazer devolve à entrada", true);
   await p.getByText("Ação desfeita.").waitFor();
   await f.hover(); await f.getByRole("button", { name: "Excluir" }).click(); await f.waitFor({ state: "detached" });
   await p.getByText("movida para a lixeira").waitFor(); await p.waitForTimeout(600);
@@ -93,13 +93,13 @@ async function filtros() {
   await p.evaluate(() => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1" }, body: '{"agrupar":true}' })); await p.reload(); await papo.first().waitFor();
   ok("agrupadas: a conversa é uma linha", (await papo.count()) === 1);
   await p.getByRole("link", { name: "Configurações" }).click(); await p.getByLabel("Mensagens individuais").check(); await p.getByText("uma por linha").waitFor(); await p.foto("geral");
-  await p.locator(".item", { hasText: "Entrada" }).first().click(); await papo.nth(1).waitFor(); await p.foto("individuais");
+  await p.locator(".item", { hasText: "Caixa de entrada" }).first().click(); await papo.nth(1).waitFor(); await p.foto("individuais");
   const antes = await papo.count(); ok("individuais: uma linha por mensagem", antes > 1, String(antes));
   await papo.first().locator("a").click(); await p.locator(".conteudo-email").waitFor(); ok("a leitura mostra só a mensagem", (await p.locator(".mensagem").count()) === 1); await p.goBack();
   await papo.first().hover(); await papo.first().getByRole("button", { name: "Arquivar" }).click(); await p.getByText("Mensagem arquivada.").waitFor(); await p.waitForTimeout(500);
   ok("arquivar tira só ela", (await papo.count()) === antes - 1); await p.getByRole("button", { name: "Desfazer" }).click(); await papo.nth(antes - 1).waitFor(); ok("desfazer traz de volta", true);
   await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Agrupar por conversa").check(); await p.getByText("agrupadas por conversa.").waitFor();
-  await p.locator(".item", { hasText: "Entrada" }).first().click(); await papo.first().waitFor(); await p.waitForTimeout(400); ok("e volta a agrupar", (await papo.count()) === 1);
+  await p.locator(".item", { hasText: "Caixa de entrada" }).first().click(); await papo.first().waitFor(); await p.waitForTimeout(400); ok("e volta a agrupar", (await papo.count()) === 1);
 
   await p.getByRole("button", { name: "Mostrar opções de pesquisa" }).click(); await painel.getByLabel("De", { exact: true }).fill("ana@x.test"); await painel.getByLabel("Assunto").fill("orcamento"); await painel.getByLabel("Tem anexo").check(); await p.foto("avancada");
   await painel.getByRole("button", { name: "Pesquisar" }).click(); await linha(p, "Orçamento do site").waitFor();
@@ -119,7 +119,7 @@ async function filtros() {
   await painel.getByRole("button", { name: "Atualizar filtro" }).click(); await li.getByText(/assunto:proposta/).waitFor(); ok("altera", await li.getByText(/Marcar com estrela/).isVisible());
   await li.getByRole("button", { name: "Excluir" }).click(); await p.getByRole("button", { name: "Excluir filtro" }).click(); await li.waitFor({ state: "detached" }); ok("exclui", true);
   // Devolve a mensagem à entrada, para o teste poder repetir.
-  await p.locator(".item.marcador", { hasText: nome }).locator("a").click(); const o = linha(p, "Orçamento do site"); await o.getByRole("checkbox").click(); await p.getByRole("button", { name: "Mover para a entrada" }).click(); await p.getByText("movida para a entrada").waitFor();
+  await p.locator(".item.marcador", { hasText: nome }).locator("a").click(); const o = linha(p, "Orçamento do site"); await o.getByRole("checkbox").click(); await p.getByRole("button", { name: "Mover para a Caixa de entrada" }).click(); await p.getByText("movida para a Caixa de entrada").waitFor();
   ok("console sem erros (filtros)", !p.erros.filter((e) => !/400/.test(e)).length, p.erros.join(" | ").slice(0, 400));
 
   const c = await entrar({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, "celf", URL_A, "dora");
@@ -130,7 +130,7 @@ async function filtros() {
 
 async function outroDominio() {
   const p = await entrar({ viewport: { width: 1100, height: 700 } }, "b", "http://127.0.0.1:20001/");
-  ok("o mesmo 'ana' no outro domínio abre outra caixa", (await p.locator(".linha").count()) === 1 && await linha(p, "Bem-vinda à Empresa B").isVisible()); await p.foto("lista");
+  ok("o mesmo 'ana' no outro domínio abre outra caixa", await linha(p, "Bem-vinda à Empresa B").isVisible() && !(await linha(p, "Fotos do evento").count())); await p.foto("lista");
 }
 for (const r of await Promise.allSettled([mesa(), celular(), outroDominio(), filtros()])) if (r.status === "rejected") ok("roteiro interrompido", false, r.reason.message.slice(0, 700));
 await b.close();

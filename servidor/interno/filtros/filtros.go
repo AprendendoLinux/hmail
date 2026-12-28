@@ -213,6 +213,36 @@ func (s *Servico) Apagar(email, senha, id string) error {
 	})
 }
 
+// TrocarMarcador acompanha um marcador renomeado ou apagado. troca recebe o nome atual e
+// devolve o novo; "" quer dizer que ele não existe mais. O filtro que ficar sem ação sai.
+func (s *Servico) TrocarMarcador(email, senha string, troca func(string) string) error {
+	return s.usar(email, senha, func(c *managesieve.Client) error {
+		e, err := lerEstado(c)
+		if err != nil {
+			return err
+		}
+		mudou := false
+		e.filtros = slices.DeleteFunc(e.filtros, func(f Filtro) bool {
+			return f.Acoes == Acoes{Marcador: f.Acoes.Marcador} && f.Acoes.Marcador != "" && troca(f.Acoes.Marcador) == "" && marca(&mudou)
+		})
+		for i := range e.filtros {
+			a := &e.filtros[i].Acoes
+			if a.Marcador == "" {
+				continue
+			}
+			if n := troca(a.Marcador); n != a.Marcador {
+				a.Marcador, mudou = n, true
+			}
+		}
+		if !mudou {
+			return nil
+		}
+		return gravarEstado(c, e, email)
+	})
+}
+
+func marca(b *bool) bool { *b = true; return true }
+
 // Conferir reativa os filtros se outro programa tiver trocado o script ativo. O SOGo faz
 // isso sempre que a pessoa salva as preferências nele.
 func (s *Servico) Conferir(email, senha string) {

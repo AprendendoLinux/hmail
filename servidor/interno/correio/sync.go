@@ -125,6 +125,11 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 			}
 			vigia.Reset(2 * time.Minute)
 			m, err := c.sincronizarPasta(ctx, s, t.p, progresso)
+			if sumiu(err) {
+				c.log.Info("a pasta foi apagada durante a sincronização", "pasta", t.p.caminho)
+				c.Sincronizar() // a próxima rodada já não a encontra na lista
+				continue
+			}
 			if err != nil {
 				return fmt.Errorf("pasta %q: %w", t.p.caminho, err)
 			}
@@ -156,6 +161,13 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 		}
 		return nil
 	})
+}
+
+// sumiu diz se o servidor recusou porque a pasta não existe mais.
+func sumiu(err error) bool {
+	var e *imap.Error
+	return errors.As(err, &e) && e.Type == imap.StatusResponseTypeNo &&
+		(e.Code == imap.ResponseCodeNonExistent || strings.Contains(e.Text, "Mailbox doesn't exist") || strings.Contains(e.Text, "deleted under us"))
 }
 
 func ordem(caminho string) int {
@@ -299,17 +311,26 @@ func (c *Conta) lerCopias(ctx context.Context, pastaID int64) (map[imap.UID]copi
 }
 
 func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, progresso func(int)) (bool, error) {
+	// O índice é lido antes de abrir a pasta: tudo que está nele o servidor já confirmou, então
+	// aparece na visão que vem a seguir. Na ordem inversa, o que uma ação acabou de copiar
+	// pareceria ter sumido do servidor.
+	conhecidas, err := c.lerCopias(ctx, p.id)
+	if err != nil {
+		return false, err
+	}
 	sel, err := s.selecionar(p.caminho)
 	if err != nil {
 		return false, err
 	}
 	mudou := false
 	if p.uidvalidity != sel.UIDValidity {
-		if p.uidvalidity != 0 {
-			c.log.Warn("a pasta foi recriada no servidor; refazendo", "pasta", p.caminho)
-		}
 		c.bdmu.Lock()
-		_, err := c.g.BD.ExecContext(ctx, `DELETE FROM copias WHERE pasta_id = ?`, p.id)
+		var err error
+		if p.uidvalidity != 0 { // numa pasta nova, as cópias que já existem são das ações feitas aqui
+			c.log.Warn("a pasta foi recriada no servidor; refazendo", "pasta", p.caminho)
+			_, err = c.g.BD.ExecContext(ctx, `DELETE FROM copias WHERE pasta_id = ?`, p.id)
+			clear(conhecidas)
+		}
 		if err == nil {
 			_, err = c.g.BD.ExecContext(ctx, `UPDATE pastas SET uidvalidity = ?, uidnext = 0, modseq = 0 WHERE id = ?`, sel.UIDValidity, p.id)
 		}
@@ -321,10 +342,6 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 	}
 	primeira := p.uidnext == 0
 
-	conhecidas, err := c.lerCopias(ctx, p.id)
-	if err != nil {
-		return false, err
-	}
 	var noServidor []imap.UID
 	if sel.NumMessages > 0 {
 		d, err := s.UIDSearch(&imap.SearchCriteria{}, nil).Wait()

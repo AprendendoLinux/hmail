@@ -1,0 +1,168 @@
+package correio
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+)
+
+type Assinatura struct {
+	ID   string `json:"id"`
+	Nome string `json:"nome"`
+	HTML string `json:"html"`
+}
+
+// Preferencias são as escolhas da pessoa; valem em qualquer computador.
+type Preferencias struct {
+	Agrupar            bool         `json:"agrupar"`
+	Nome               string       `json:"nome"`           // como aparece para quem recebe
+	Desfazer           int          `json:"desfazer"`       // segundos para desfazer o envio
+	ResponderTodos     bool         `json:"responderTodos"` // resposta padrão
+	Simples            bool         `json:"simples"`        // escrever sem formatação
+	Cheia              bool         `json:"cheia"`          // janela de escrever em tela cheia
+	Assinaturas        []Assinatura `json:"assinaturas"`
+	AssinaturaNova     string       `json:"assinaturaNova"`
+	AssinaturaResposta string       `json:"assinaturaResposta"`
+}
+
+func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
+	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}}
+	var j []byte
+	var agrupar bool
+	var nome string
+	if err := c.g.BD.QueryRowContext(ctx, `SELECT agrupar, nome, preferencias FROM contas WHERE id = ?`, c.ID).Scan(&agrupar, &nome, &j); err != nil {
+		return p, err
+	}
+	if len(j) > 0 {
+		if err := json.Unmarshal(j, &p); err != nil {
+			return p, err
+		}
+	}
+	p.Agrupar, p.Nome = agrupar, nome
+	return p, nil
+}
+
+func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
+	p.Nome = limpar(p.Nome, 200)
+	if !slices.Contains([]int{0, 5, 10, 20, 30}, p.Desfazer) {
+		return ErrPedido("escolha 5, 10, 20 ou 30 segundos para desfazer o envio")
+	}
+	if len(p.Assinaturas) > 20 {
+		return ErrPedido("o limite é de 20 assinaturas")
+	}
+	for i := range p.Assinaturas {
+		a := &p.Assinaturas[i]
+		a.Nome = limpar(a.Nome, 100)
+		if a.Nome == "" || a.ID == "" || len(a.ID) > 40 {
+			return ErrPedido("dê um nome à assinatura")
+		}
+	}
+	j, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	if len(j) > 4<<20 {
+		return ErrPedido("as assinaturas estão grandes demais; use imagens menores")
+	}
+	if _, err := c.g.BD.ExecContext(ctx, `UPDATE contas SET agrupar = ?, nome = ?, preferencias = ? WHERE id = ?`, p.Agrupar, p.Nome, string(j), c.ID); err != nil {
+		return err
+	}
+	c.avisar(Evento{Tipo: "preferencias"})
+	return nil
+}
+
+func (c *Conta) Nome(ctx context.Context) (nome string) {
+	c.g.BD.QueryRowContext(ctx, `SELECT nome FROM contas WHERE id = ?`, c.ID).Scan(&nome)
+	return
+}
+
+// NomeInicial usa o nome cadastrado no mailcow enquanto a pessoa não escolhe outro.
+func (c *Conta) NomeInicial(ctx context.Context, buscar func(context.Context) (string, error)) {
+	if c.Nome(ctx) != "" {
+		return
+	}
+	n, err := buscar(ctx)
+	if err != nil {
+		c.log.Warn("lendo o nome da pessoa", "erro", err)
+		return
+	}
+	if n = limpar(n, 200); n != "" && n != c.Email {
+		if _, err := c.g.BD.ExecContext(ctx, `UPDATE contas SET nome = ? WHERE id = ? AND nome = ''`, n, c.ID); err == nil {
+			c.avisar(Evento{Tipo: "preferencias"})
+		}
+	}
+}
+
+// Pessoas são as sugestões para os destinatários: primeiro com quem a pessoa mais fala.
+func (c *Conta) Pessoas(ctx context.Context, contatos []Pessoa) ([]Pessoa, error) {
+	type ponto struct {
+		p Pessoa
+		n int
+	}
+	por := map[string]*ponto{}
+	somar := func(p Pessoa, n int, nomeCerto bool) {
+		e := strings.ToLower(p.Email)
+		if !enderecoValido(e) || e == c.Email {
+			return
+		}
+		x := por[e]
+		if x == nil {
+			x = &ponto{p: Pessoa{p.Nome, e}}
+			por[e] = x
+		}
+		if p.Nome != "" && (nomeCerto || x.p.Nome == "") {
+			x.p.Nome = p.Nome
+		}
+		x.n += n
+	}
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT de_nome, de_email, LEAST(COUNT(*), 5) FROM (SELECT de_nome, de_email FROM mensagens WHERE conta_id = ? AND lista = '' ORDER BY recebida DESC LIMIT 5000) m
+		WHERE de_email NOT REGEXP 'no-?reply|nao-?responda|mailer-daemon' GROUP BY de_nome, de_email`, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	for rs.Next() {
+		var p Pessoa
+		var n int
+		if err := rs.Scan(&p.Nome, &p.Email, &n); err != nil {
+			rs.Close()
+			return nil, err
+		}
+		somar(p, n, false)
+	}
+	rs.Close()
+	if rs, err = c.g.BD.QueryContext(ctx, `SELECT para, cc, cco FROM mensagens WHERE conta_id = ? AND de_email = ? ORDER BY recebida DESC LIMIT 3000`, c.ID, c.Email); err != nil {
+		return nil, err
+	}
+	for rs.Next() {
+		var g [3][]byte
+		if err := rs.Scan(&g[0], &g[1], &g[2]); err != nil {
+			rs.Close()
+			return nil, err
+		}
+		for _, j := range g {
+			var ps []Pessoa
+			json.Unmarshal(j, &ps)
+			for _, p := range ps {
+				somar(p, 10, false)
+			}
+		}
+	}
+	rs.Close()
+	for _, p := range contatos {
+		somar(p, 20, true)
+	}
+	ps := make([]*ponto, 0, len(por))
+	for _, x := range por {
+		ps = append(ps, x)
+	}
+	slices.SortFunc(ps, func(a, b *ponto) int {
+		return cmp.Or(cmp.Compare(b.n, a.n), strings.Compare(a.p.Email, b.p.Email))
+	})
+	r := []Pessoa{}
+	for _, x := range ps[:min(len(ps), 2000)] {
+		r = append(r, x.p)
+	}
+	return r, nil
+}

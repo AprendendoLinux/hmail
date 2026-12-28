@@ -1,26 +1,39 @@
 # Hmail
 
-Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, ManageSieve e CardDAV), sem mudar nada nele.
+Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.2.0 (em desenvolvimento).** Ainda não escreve nem envia mensagens.
+**Versão 0.3.0 (em desenvolvimento).**
 
 ![Caixa de entrada](imagens/entrada.png)
+
+![Escrever](imagens/escrever.png)
+
+![Responder na conversa](imagens/responder.png)
 
 ## Como funciona
 
 | Parte | Onde | O que faz |
 |---|---|---|
-| Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, contatos e proxy de imagens |
+| Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, envio, contatos e proxy de imagens |
 | Filtros | mailcow (Sieve) | Regras de cada pessoa, guardadas e executadas pelo próprio mailcow |
 | Interface | `interface/` (React + TypeScript) | Tudo o que a pessoa vê; vai embutida no servidor |
-| Índice | MySQL | Cabeçalhos, conversas e cores dos marcadores. Se for apagado, é refeito a partir do mailcow (só as cores se perdem) |
+| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e preferências (nome, assinaturas). Se for apagado, é refeito a partir do mailcow; só cores e preferências se perdem |
 
 - **Marcador = pasta IMAP.** Uma mensagem com dois marcadores tem cópia em duas pastas; o Hmail mostra uma só e mantém lida, estrela e exclusão iguais em todas. Aparece também no Outlook e no celular.
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
-- **Tempo real:** o Dovecot avisa as mudanças de todas as pastas (NOTIFY); uma ronda (a cada 20 s com alguém usando) cobre avisos perdidos e religa conexões que congelaram.
+- **Tempo real:** o Dovecot avisa as mudanças de todas as pastas (NOTIFY), e o Hmail refaz a assinatura a cada atividade, porque o Dovecot para de avisar quando troca o diário do índice; uma ronda (a cada 20 s com alguém usando) cobre avisos perdidos e religa conexões que congelaram.
 - **Conversas ou mensagens individuais:** cada pessoa escolhe em *Configurações > Geral*.
 - **Senha:** fica cifrada na sessão com uma chave que depende do cookie do navegador e do `HMAIL_SEGREDO`.
 - **E-mail em HTML é tratado como hostil:** limpeza (DOMPurify), quadro sem scripts e CSP. Imagens de fora só com permissão e sempre pelo proxy do Hmail.
+
+## Escrever
+
+- Janela no canto (até três lado a lado, minimizar, tela cheia), resposta dentro da conversa, encaminhar com anexos, formatação, links, emojis, imagens no texto, assinaturas e sugestões de destinatários.
+- **Rascunhos** são gravados sozinhos na pasta de rascunhos do mailcow e podem ser continuados no Outlook ou no celular, e vice-versa.
+- **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
+- **Se o servidor recusar**, a mensagem volta para os rascunhos e a pessoa vê o motivo em português.
+- Anexos: até 25 MB por mensagem.
+- O envio usa a conta da própria pessoa (`HMAIL_SMTP`, porta 465 ou 587). O padrão é o servidor de `HMAIL_IMAP` na porta 465.
 
 ## Busca e filtros
 
@@ -58,6 +71,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/povoar.py ana` | Enche a caixa da Ana (só se estiver vazia) |
 | `python3 teste/integracao.py` | Servidor contra o mailcow de teste. **Apaga tudo da caixa bruno@empresa-a.test** |
 | `python3 teste/filtros.py` | Busca, filtros (com entregas reais) e modo individual. **Apaga tudo da caixa dora@empresa-a.test** |
+| `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
+| `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
 | `python3 teste/desempenho.py` | Primeira carga e tempo das consultas (caixa `carga`) |
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
@@ -68,7 +83,7 @@ A senha das contas de teste está em `dados/senha-contas-teste`.
 - **fail2ban do mailcow:** todos os logins chegam do IP do Hmail. Libere esse IP em *Configuração > Fail2ban > Lista de permissões*, senão poucos erros de senha bloqueiam todo mundo. O Hmail tem o próprio limite: 8 erros por conta e 20 por IP a cada 15 minutos.
 - **Proxy reverso:** informe a rede dele em `HMAIL_PROXIES_CONFIAVEIS` (ex.: `172.18.0.0/16`), para o limite valer por pessoa, e não por proxy.
 - Retire as opções `*_CERTIFICADO_INSEGURO` e `HMAIL_COOKIE_SEGURO: "nao"`.
-- O Hmail precisa alcançar a porta 4190 (filtros) do Dovecot. O endereço sai de `HMAIL_IMAP`; para outro, use `HMAIL_SIEVE`.
+- O Hmail precisa alcançar as portas 465 (envio) do Postfix e 4190 (filtros) do Dovecot. O endereço sai de `HMAIL_IMAP`; para outro, use `HMAIL_SIEVE`.
 - DNS e certificado HTTPS para cada `webmail.dominio`.
 - Cota: cada marcador a mais conta o tamanho da mensagem de novo.
 
@@ -77,5 +92,5 @@ A senha das contas de teste está em `dados/senha-contas-teste`.
 - A `go-imap` v2 ainda é beta; a versão está travada no `go.mod`.
 - A busca não lê o conteúdo dos anexos, só os nomes.
 - Se uma pasta for apagada e recriada com o mesmo nome, o índice de texto do mailcow pode ignorar parte das mensagens dela. `doveadm fts rescan -u CAIXA` resolve.
-- Ainda não dá para renomear ou apagar marcadores pelo Hmail.
+- Ainda não há envio programado, modo confidencial, impressão nem escolha do remetente (aliases).
 - O Desfazer de uma exclusão recoloca a conversa na entrada com os marcadores em todas as mensagens dela.

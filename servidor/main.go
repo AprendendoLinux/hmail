@@ -24,7 +24,7 @@ import (
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.2.0"
+const Versao = "0.3.0"
 
 //go:embed all:web
 var web embed.FS
@@ -54,8 +54,11 @@ func rodar() error {
 	}
 	defer bd.Close()
 	ss := &sessao.Sessoes{BD: bd, Segredo: cfg.Segredo}
-	g := &correio.Gerente{BD: bd, Servidor: correio.Servidor{Endereco: cfg.ImapEndereco, Inseguro: cfg.ImapInseguro},
+	g := &correio.Gerente{BD: bd, Servidor: correio.Servidor{Endereco: cfg.ImapEndereco, Inseguro: cfg.ImapInseguro}, SMTP: correio.SMTP{Endereco: cfg.SMTPEndereco, Inseguro: cfg.ImapInseguro},
 		SenhaCaiu: func(id int64) { ss.EncerrarDaConta(context.Background(), id) }}
+	if err := g.Interrompidos(context.Background()); err != nil {
+		return err
+	}
 	raiz, err := fs.Sub(web, "web")
 	if err != nil {
 		return err
@@ -65,7 +68,6 @@ func rodar() error {
 	ctx, parar := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer parar()
 	srv := &http.Server{Addr: cfg.Escuta, Handler: a.Rotas(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 3 * time.Minute, IdleTimeout: 2 * time.Minute}
-	srv.RegisterOnShutdown(g.Desligar)
 	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
@@ -87,6 +89,14 @@ func rodar() error {
 	slog.Info("Hmail no ar", "versao", Versao, "escuta", cfg.Escuta, "dominios", len(cfg.Dominios))
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	// Antes de sair, manda o que ainda esperava o prazo de desfazer.
+	fim := make(chan struct{})
+	go func() { g.Desligar(); close(fim) }()
+	select {
+	case <-fim:
+	case <-time.After(40 * time.Second):
+		slog.Warn("saindo com envios pendentes; eles continuam nos rascunhos")
 	}
 	return nil
 }

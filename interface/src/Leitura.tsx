@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import DOMPurify from "dompurify";
-import { ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta } from "./api";
+import { api, ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta } from "./api";
+import { escapar } from "./citacao";
+import { RespostaNaConversa, useEscrever } from "./Compositor";
 import type { Agir } from "./Caixa";
 import { AcoesConversa } from "./ListaConversas";
-import { Avatar, Botao, Chip, Icone, Menu } from "./pecas";
+import { Avatar, Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
+import { lerEnderecos } from "./Destinatarios";
 import { dataCompleta, dataLista, dataMensagem, nomeDe, tamanho } from "./util";
 
 interface Props {
@@ -14,27 +17,28 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
   const [ms, setMs] = useState<Mensagem[]>();
   const [abertas, setAbertas] = useState<Set<number>>();
   const [erro, setErro] = useState("");
-  const jaLeu = useRef(false);
+  const jaLeu = useRef(false), abriu = useRef(false);
+  const c = useEscrever();
 
   useEffect(() => {
-    const c = new AbortController();
-    ler<Mensagem[]>(`/conversas/${id}?visao=${encodeURIComponent(visao)}&individual=${individual ? 1 : 0}`, c.signal).then((x) => {
+    const ab = new AbortController();
+    ler<Mensagem[]>(`/conversas/${id}?visao=${encodeURIComponent(visao)}&individual=${individual ? 1 : 0}`, ab.signal).then((x) => {
       setMs(x);
       setErro("");
-      setAbertas((a) => a ?? new Set(x.filter((m, i) => !m.lida || i === x.length - 1).map((m) => m.id)));
+      setAbertas((a) => a ?? new Set(x.filter((m, i) => !m.lida || i === x.findLastIndex((y) => !y.rascunho)).map((m) => m.id)));
     }, (e) => {
-      if (c.signal.aborted) return;
+      if (ab.signal.aborted) return;
       if (e instanceof ErroApi && e.status === 404 && ms) location.hash = voltar; // saiu desta lista por outro programa
       else setErro(e.message);
     });
-    return () => c.abort();
+    return () => ab.abort();
   }, [id, visao, versao]); // eslint-disable-line
 
   const conversa = useMemo<Conversa | undefined>(() => {
     if (!ms?.length) return resumo;
     const etiquetas = ms.flatMap((m) => m.etiquetas).filter((e, i, t) => t.findIndex((x) => x.id === e.id) === i);
     const u = ms[ms.length - 1];
-    return { id, assunto: ms[0].assunto, previa: u.previa, data: u.data, naoLida: ms.some((m) => !m.lida), estrela: ms.some((m) => m.estrela), anexos: ms.some((m) => m.anexos > 0),
+    return { id, assunto: ms[0].assunto, previa: u.previa, data: u.data, naoLida: ms.some((m) => !m.lida), estrela: ms.some((m) => m.estrela), anexos: ms.some((m) => m.anexos > 0), arquivos: [], rascunhos: ms.filter((m) => m.rascunho).length,
       quantas: ms.length, participantes: ms.map((m) => ({ ...m.de, naoLida: !m.lida })), para: u.para, etiquetas };
   }, [ms, resumo, id]);
 
@@ -45,6 +49,22 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
       if (conversa.naoLida) agir([conversa], "lida");
     }
   }, [conversa, ms]); // eslint-disable-line
+
+  const abertasAqui = c.escritas.filter((e) => e.dentro === id);
+  const emEdicao = (m: Mensagem) => c.escritas.some((e) => e.refs.has(m.rascunho!));
+  // Como no Gmail: um rascunho no fim da conversa já abre pronto para continuar.
+  useEffect(() => {
+    if (!ms || abriu.current) return;
+    abriu.current = true;
+    const u = ms[ms.length - 1];
+    if (u?.rascunho && !emEdicao(u) && visao !== "lixeira") c.rascunho(u.id, id, ms.findLast((m) => !m.rascunho)?.id ?? 0);
+  }, [ms]); // eslint-disable-line
+  const reais = ms?.filter((m) => !m.rascunho) ?? [], ultima = reais[reais.length - 1];
+  const temOutros = (m: Mensagem) => new Set([m.de, ...m.para, ...m.cc].map((p) => p.email).filter((x) => x && x !== eu)).size > 1;
+  const resposta = (depois: number) => abertasAqui.filter((e) => (reais.some((m) => m.id === e.depoisDe) ? e.depoisDe : ultima?.id ?? 0) === depois).map((e) => {
+    const m = ms?.find((x) => x.id === (e.origem || e.depoisDe));
+    return <RespostaNaConversa key={e.chave} e={e} mensagem={m} todos={!!m && temOutros(m)} />;
+  });
 
   const i = vizinhas.findIndex((c) => c.id === id);
   const fazer = (acao: string, marcador?: number) => {
@@ -70,8 +90,22 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
             <Chip key={e.id} e={e} tirar={visao === "lixeira" || visao === "spam" ? undefined : () => (e.papel === "entrada" ? fazer("arquivar") : fazer("desmarcar", e.id))} />))}</span></h1>
         {visao === "spam" && <p className="alerta">Isto está no spam. Não clique em links nem baixe anexos se não conhecer o remetente.</p>}
         {!ms && <div className="carregando" aria-label="Carregando" />}
-        {ms?.map((m) => <UmaMensagem key={m.id} m={m} eu={eu} spam={visao === "spam"} aberta={abertas?.has(m.id) ?? false}
-          alternar={() => setAbertas((a) => { const n = new Set(a); if (!n.delete(m.id)) n.add(m.id); return n; })} unica={ms.length === 1} />)}
+        {ms?.map((m) => m.rascunho ? !emEdicao(m) && (
+          <button key={m.id} type="button" className="mensagem fechada" onClick={() => c.rascunho(m.id, id, ultima?.id ?? 0)}>
+            <Avatar nome={m.de.nome} email={m.de.email} /><span className="fechada-texto"><strong className="rascunho">Rascunho</strong><span className="previa">{m.previa || "(sem texto)"}</span></span><time dateTime={m.data}>{dataLista(m.data)}</time>
+          </button>
+        ) : <Fragment key={m.id}><UmaMensagem m={m} eu={eu} spam={visao === "spam"} aberta={abertas?.has(m.id) ?? false} todos={temOutros(m)} responder={(modo) => c.responder(modo, m, id)}
+          estrela={() => api("POST", "/acoes", { conversas: [m.id], individual: true, acao: m.estrela ? "sem-estrela" : "estrela", visao, marcador: 0 }).catch(() => {})}
+          acao={(a) => { api("POST", "/acoes", { conversas: [m.id], individual: true, acao: a, visao, marcador: 0 }).then(() => { if (a === "nao-lida") location.hash = voltar; }, (e) => setErro(e.message)); }} filtrar={() => conversa && filtrar([{ ...conversa, participantes: [{ ...m.de, naoLida: false }], para: m.para }])}
+          alternar={() => setAbertas((a) => { const n = new Set(a); if (!n.delete(m.id)) n.add(m.id); return n; })} unica={ms.length === 1} />{resposta(m.id)}</Fragment>)}
+        {ms && !ultima && resposta(0)}
+        {ultima && !abertasAqui.length && !ms![ms!.length - 1].rascunho && visao !== "lixeira" && (
+          <div className="pilulas">
+            <button type="button" className="contorno" onClick={() => c.responder("responder", ultima, id)}><Icone n="reply" />Responder</button>
+            {temOutros(ultima) && <button type="button" className="contorno" onClick={() => c.responder("responder-todos", ultima, id)}><Icone n="reply_all" />Responder a todos</button>}
+            <button type="button" className="contorno" onClick={() => c.responder("encaminhar", ultima, id)}><Icone n="forward" />Encaminhar</button>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -79,10 +113,12 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
 
 const lista = (ps: { nome: string; email: string }[], eu: string) => ps.map((p) => (p.email === eu ? "mim" : p.nome || p.email)).join(", ");
 
-function UmaMensagem({ m, eu, aberta, alternar, unica, spam }: { m: Mensagem; eu: string; aberta: boolean; alternar: () => void; unica: boolean; spam: boolean }) {
+interface PropsMensagem { todos: boolean; responder: (modo: "responder" | "responder-todos" | "encaminhar") => void; estrela: () => void; acao: (a: string) => void; filtrar: () => void }
+function UmaMensagem({ m, eu, aberta, alternar, unica, spam, todos, responder, estrela, acao, filtrar }: PropsMensagem & { m: Mensagem; eu: string; aberta: boolean; alternar: () => void; unica: boolean; spam: boolean }) {
   const [corpo, setCorpo] = useState<Corpo>();
   const [erro, setErro] = useState("");
   const [vez, setVez] = useState(0);
+  const { pref } = useEscrever(), padrao = todos && pref.responderTodos ? "responder-todos" : "responder";
   useEffect(() => {
     if (!aberta || corpo) return;
     const c = new AbortController();
@@ -102,9 +138,22 @@ function UmaMensagem({ m, eu, aberta, alternar, unica, spam }: { m: Mensagem; eu
   return (
     <section className="mensagem" aria-label={`Mensagem de ${nome}`}>
       <Avatar nome={m.de.nome} email={m.de.email} />
-      <div className="mensagem-topo" onClick={(e) => { if (!unica && !(e.target as HTMLElement).closest(".menu, button")) alternar(); }}>
+      <div className="mensagem-topo" onClick={(e) => { if (!unica && !(e.target as HTMLElement).closest(".menu, button, a")) alternar(); }}>
         <div className="de"><strong>{m.de.nome || m.de.email}</strong>{m.de.nome && <span className="endereco">&lt;{m.de.email}&gt;</span>}</div>
         <time dateTime={m.data} title={dataCompleta(m.data)}><span className="so-mesa">{dataMensagem(m.data)}</span><span className="so-movel">{dataLista(m.data)}</span></time>
+        <span className="mensagem-acoes">
+          <button type="button" className={"redondo so-mesa estrela" + (m.estrela ? " ligada" : "")} aria-pressed={m.estrela} aria-label={m.estrela ? "Com estrela" : "Sem estrela"} onClick={estrela}><Icone n={m.estrela ? "star-fill" : "star"} /></button>
+          <Botao n={padrao === "responder" ? "reply" : "reply_all"} dica={padrao === "responder" ? "Responder" : "Responder a todos"} onClick={() => responder(padrao)} />
+          <Menu alinhar="direita" botao={(abrir) => <Botao n="more_vert" dica="Mais" onClick={abrir} />}>
+            {(fechar) => {
+              const it = (n: string, t: string, f: () => void) => <button key={t} type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); f(); }}><Icone n={n} />{t}</button>;
+              return <>{it("reply", "Responder", () => responder("responder"))}{todos && it("reply_all", "Responder a todos", () => responder("responder-todos"))}{it("forward", "Encaminhar", () => responder("encaminhar"))}<hr />
+                {it("filter_alt", "Filtrar mensagens assim", filtrar)}{it("delete", "Excluir esta mensagem", () => acao("lixeira"))}{it("mark_email_unread", "Marcar como não lida", () => acao("nao-lida"))}<hr />
+                <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original`} target="_blank" rel="noreferrer" onClick={fechar}><Icone n="code" />Mostrar original</a>
+                <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original?baixar=1`} download onClick={fechar}><Icone n="download" />Baixar mensagem</a></>;
+            }}
+          </Menu>
+        </span>
         <Menu botao={(abrir) => <button type="button" className="para" onClick={abrir}>para {lista(m.para.length ? m.para : [{ nome: "destinatários ocultos", email: "" }], eu)}{m.cc.length > 0 && ", " + lista(m.cc, eu)}<Icone n="arrow_drop_down" t={16} /></button>}>
           {() => <dl className="detalhes">
             <dt>de:</dt><dd><strong>{m.de.nome}</strong> &lt;{m.de.email}&gt;</dd>
@@ -131,7 +180,7 @@ function Anexos({ id, partes }: { id: number; partes: Parte[] }) {
         const url = `/api/mensagens/${id}/partes/${p.n}`, img = /^image\/(png|jpe?g|gif|webp)$/.test(p.tipo);
         return (
           <li key={p.n}><a href={url + "?baixar=1"} download={p.nome} title={`Baixar ${p.nome}`}>
-            <span className="amostra">{img ? <img src={url} alt="" loading="lazy" /> : <Icone n={p.tipo === "application/pdf" ? "picture_as_pdf" : "description"} t={44} />}</span>
+            <span className="amostra">{img ? <img src={url} alt="" loading="lazy" /> : <span style={{ color: tipoDeArquivo(p.nome)[1] }}><Icone n={tipoDeArquivo(p.nome)[0]} t={44} /></span>}</span>
             <span className="anexo-nome"><span>{p.nome}</span><small>{tamanho(p.tamanho)}</small></span><span className="baixar"><Icone n="download" /></span>
           </a></li>
         );
@@ -179,10 +228,21 @@ function preparar(html: string, id: number, partes: Parte[], imagens: boolean) {
   });
   const limpo = p.sanitize(html, { WHOLE_DOCUMENT: true, FORCE_BODY: false, ADD_TAGS: ["style", "center", "font"], ADD_ATTR: ["target", "background", "bgcolor"],
     FORBID_TAGS: ["form", "input", "button", "select", "textarea", "meta", "link", "base", "iframe", "object", "embed", "svg", "math", "video", "audio", "source", "title"], ALLOW_UNKNOWN_PROTOCOLS: true });
-  return { limpo, bloqueadas };
+  return { limpo: recolherCitacao(limpo), bloqueadas };
 }
 
-const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Como no Gmail, o trecho citado no fim vira "•••". O encaminhado fica à mostra. */
+function recolherCitacao(html: string) {
+  const d = new DOMParser().parseFromString(html, "text/html");
+  const q = [...d.querySelectorAll("div.gmail_quote, div.hmail_quote, blockquote[type=cite]")].find((x) => !x.parentElement?.closest("blockquote, .gmail_quote, .hmail_quote"));
+  if (!q || /^\s*-{5,}/.test(q.textContent ?? "")) return html;
+  const antes = d.createRange(); antes.setStart(d.body, 0); antes.setEndBefore(q);
+  if (!antes.toString().trim() && !antes.cloneContents().querySelector("img")) return html;
+  const x = d.createElement("details"), s = d.createElement("summary"); s.title = "Mostrar conteúdo cortado"; s.textContent = "•••";
+  q.replaceWith(x); x.append(s, q);
+  return d.documentElement.outerHTML;
+}
+
 /** Texto puro: links clicáveis e o trecho citado no fim recolhido. */
 function textoEmHTML(t: string) {
   const link = (s: string) => escapar(s).replace(/\bhttps?:\/\/[^\s<>]+[^\s<>.,;:!?)\]'"]/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
@@ -198,6 +258,7 @@ function textoEmHTML(t: string) {
 function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; remetente: string; spam: boolean }) {
   const [imagens, setImagens] = useState(() => !spam && permitidos().has(remetente));
   const ref = useRef<HTMLIFrameElement>(null);
+  const { nova } = useEscrever();
   const { doc, bloqueadas } = useMemo(() => {
     const ehHTML = !!corpo.html.trim();
     const r = ehHTML ? preparar(corpo.html, id, corpo.partes, imagens) : { limpo: textoEmHTML(corpo.texto || "(mensagem sem texto)"), bloqueadas: 0 };
@@ -217,6 +278,13 @@ function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; re
     const medir = () => { if (ref.current) ref.current.style.height = Math.ceil(d.body.getBoundingClientRect().height + (d.documentElement.scrollWidth > d.documentElement.clientWidth ? 18 : 2)) + "px"; };
     medir();
     new ResizeObserver(medir).observe(d.body);
+    d.addEventListener("click", (e) => {
+      const a = (e.target as Element).closest?.('a[href^="mailto:" i]');
+      if (!a) return;
+      e.preventDefault();
+      const u = new URL(a.getAttribute("href")!), l = (t: string) => lerEnderecos(t);
+      nova({ para: l(decodeURIComponent(u.pathname)), cc: l(u.searchParams.get("cc") ?? ""), assunto: u.searchParams.get("subject") ?? "" });
+    });
   };
   return (
     <>

@@ -56,6 +56,7 @@ DELETE FROM referencias;
 UPDATE pastas SET uidvalidity = 0, uidnext = 0, modseq = 0;
 ALTER TABLE mensagens ADD cco JSON NOT NULL, ADD destinatarios TEXT NOT NULL, ADD trecho VARCHAR(1200) NOT NULL DEFAULT '',
   ADD nomes_anexos TEXT NOT NULL, ADD lista VARCHAR(300) NOT NULL DEFAULT ''`,
+	2: `ALTER TABLE contas ADD nome VARCHAR(255) NOT NULL DEFAULT '', ADD preferencias MEDIUMTEXT NULL`,
 }
 
 func executar(ctx context.Context, db *sql.DB, comandos string) error {

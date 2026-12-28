@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -67,11 +68,18 @@ func (a *API) Rotas() http.Handler {
 		}
 		// Se o SOGo tiver tomado o lugar do script do Hmail, os filtros voltam a valer aqui.
 		go a.Filtros.Conferir(p.s.Email, p.s.Senha)
+		if pref.Nome == "" {
+			go a.nomeInicial(p)
+		}
 		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref})
 	}))
 	m.HandleFunc("PUT /api/preferencias", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		var e correio.Preferencias
-		if err := ler(w, r, &e); err != nil {
+		// Só muda o que veio no pedido.
+		e, err := p.c.Preferencias(r.Context())
+		if err != nil {
+			return err
+		}
+		if err := lerAte(w, r, &e, 6<<20); err != nil {
 			return err
 		}
 		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
@@ -106,12 +114,47 @@ func (a *API) Rotas() http.Handler {
 	}))
 	m.HandleFunc("PATCH /api/marcadores/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		var e struct {
-			Cor string `json:"cor"`
+			Cor  *string `json:"cor"`
+			Nome *string `json:"nome"`
 		}
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
-		return ou(w, map[string]bool{"ok": true}, p.c.ColorirMarcador(r.Context(), numero(r.PathValue("id")), e.Cor))
+		id := numero(r.PathValue("id"))
+		if e.Nome != nil {
+			antes, depois, err := p.c.RenomearMarcador(r.Context(), id, *e.Nome)
+			if err != nil {
+				return err
+			}
+			if err := a.Filtros.TrocarMarcador(p.s.Email, p.s.Senha, func(n string) string {
+				if n == antes || strings.HasPrefix(n, antes+"/") {
+					return depois + strings.TrimPrefix(n, antes)
+				}
+				return n
+			}); err != nil {
+				return err
+			}
+		}
+		if e.Cor != nil {
+			if err := p.c.ColorirMarcador(r.Context(), id, *e.Cor); err != nil {
+				return err
+			}
+		}
+		return responder(w, map[string]bool{"ok": true})
+	}))
+	m.HandleFunc("DELETE /api/marcadores/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 3*time.Minute)
+		defer cancela()
+		nomes, err := p.c.ApagarMarcador(ctx, numero(r.PathValue("id")))
+		if err != nil {
+			return err
+		}
+		return ou(w, map[string]bool{"ok": true}, a.Filtros.TrocarMarcador(p.s.Email, p.s.Senha, func(n string) string {
+			if slices.Contains(nomes, n) {
+				return ""
+			}
+			return n
+		}))
 	}))
 	m.HandleFunc("GET /api/conversas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		q := r.URL.Query()
@@ -152,6 +195,7 @@ func (a *API) Rotas() http.Handler {
 		return ou(w, x, err)
 	}))
 	m.HandleFunc("GET /api/mensagens/{id}/partes/{n}", a.logado(a.parte))
+	a.rotasEscrever(m)
 	m.HandleFunc("GET /api/imagem", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		b, tipo, err := baixarImagem(r.Context(), r.URL.Query().Get("u"))
 		if err != nil {
@@ -392,13 +436,21 @@ func (a *API) parte(w http.ResponseWriter, r *http.Request, p pedido) error {
 		return err
 	}
 	n, err := strconv.Atoi(r.PathValue("n"))
+	if q := r.URL.Query().Get("nome"); q != "" {
+		n = slices.IndexFunc(k.Partes, func(x correio.Parte) bool { return x.Nome == q })
+	}
 	if err != nil || n < 0 || n >= len(k.Partes) {
 		return erroStatus{http.StatusNotFound, "anexo não encontrado"}
 	}
 	x := &k.Partes[n]
+	servirArquivo(w, r, x.Nome, x.Dados())
+	return nil
+}
+
+func servirArquivo(w http.ResponseWriter, r *http.Request, nome string, dados []byte) {
 	// Só imagens comuns abrem na página; o resto (HTML, SVG, PDF...) sempre é baixado.
 	disp, tipo := "attachment", "application/octet-stream"
-	det, _, _ := strings.Cut(http.DetectContentType(x.Dados()), ";")
+	det, _, _ := strings.Cut(http.DetectContentType(dados), ";")
 	if tiposImagem[det] {
 		tipo = det
 		if r.URL.Query().Get("baixar") == "" {
@@ -407,12 +459,11 @@ func (a *API) parte(w http.ResponseWriter, r *http.Request, p pedido) error {
 	}
 	h := w.Header()
 	h.Set("Content-Type", tipo)
-	h.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": x.Nome}))
+	h.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": nome}))
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	h.Set("Cache-Control", "private, max-age=3600")
-	h.Set("Content-Length", strconv.Itoa(len(x.Dados())))
-	w.Write(x.Dados())
-	return nil
+	h.Set("Content-Length", strconv.Itoa(len(dados)))
+	w.Write(dados)
 }
 
 // eventos mantém o canal que avisa o navegador das mudanças (SSE).
@@ -539,8 +590,10 @@ type erroStatus struct {
 
 func (e erroStatus) Error() string { return e.texto }
 
-func ler(w http.ResponseWriter, r *http.Request, v any) error {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+func ler(w http.ResponseWriter, r *http.Request, v any) error { return lerAte(w, r, v, 1<<20) }
+
+func lerAte(w http.ResponseWriter, r *http.Request, v any, limite int64) error {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limite))
 	if err := d.Decode(v); err != nil {
 		return erroStatus{http.StatusBadRequest, "pedido inválido"}
 	}

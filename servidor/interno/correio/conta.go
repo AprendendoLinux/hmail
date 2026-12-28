@@ -15,10 +15,11 @@ import (
 
 // Evento avisa o navegador de que algo mudou.
 type Evento struct {
-	Tipo  string `json:"tipo"` // mudou | sincronizando | pronto | aplicando | aplicado | preferencias | sair
+	Tipo  string `json:"tipo"` // mudou | sincronizando | pronto | aplicando | aplicado | preferencias | enviada | falha-envio | sair
 	Feito int    `json:"feito,omitempty"`
 	Total int    `json:"total,omitempty"`
 	Erro  string `json:"erro,omitempty"`
+	Envio string `json:"envio,omitempty"`
 }
 
 const (
@@ -31,6 +32,7 @@ const (
 type Gerente struct {
 	BD        *sql.DB
 	Servidor  Servidor
+	SMTP      SMTP
 	SenhaCaiu func(contaID int64) // chamado quando o mailcow passa a recusar a senha
 	mu        sync.Mutex
 	contas    map[int64]*Conta
@@ -61,11 +63,13 @@ type Conta struct {
 	g     *Gerente
 	log   *slog.Logger
 
-	sinc, uso, procura conexao
-	bdmu               sync.Mutex // escritas no índice, uma por vez
-	gatilho            chan struct{}
-	parar              context.CancelFunc
-	fim                chan struct{}
+	sinc, uso, procura, escrita conexao
+	rascunhomu                  sync.Mutex        // um salvamento de rascunho por vez
+	envios                      map[string]*envio // esperando o prazo de desfazer; protegido por mu
+	bdmu                        sync.Mutex        // escritas no índice, uma por vez
+	gatilho                     chan struct{}
+	parar                       context.CancelFunc
+	fim                         chan struct{}
 
 	mu       sync.Mutex
 	ouvintes map[chan Evento]bool
@@ -77,6 +81,7 @@ type Conta struct {
 	textos  cacheTextos
 	avisos  atomic.Int64 // quantos avisos a escuta já recebeu
 	escuta  atomic.Pointer[imapclient.Client]
+	limpeza int         // hora da última limpeza de anexos temporários
 	lote    atomic.Bool // há um filtro sendo aplicado às mensagens antigas
 }
 
@@ -98,7 +103,7 @@ func (g *Gerente) Conta(id int64, email, senha string) *Conta {
 		gatilho: make(chan struct{}, 1), parar: parar, fim: make(chan struct{}),
 		ouvintes: map[chan Evento]bool{}, ultimo: time.Now(), ctx: ctx}
 	abrir := func() (*imapclient.Client, error) { return g.Servidor.conectar(email, senha, nil) }
-	c.sinc.abrir, c.uso.abrir, c.procura.abrir = abrir, abrir, abrir
+	c.sinc.abrir, c.uso.abrir, c.procura.abrir, c.escrita.abrir = abrir, abrir, abrir, abrir
 	g.contas[id] = c
 	go c.rodar(ctx)
 	return c
@@ -136,6 +141,7 @@ func (c *Conta) tocar() {
 }
 
 func (c *Conta) encerrar() {
+	c.enviarPendentes()
 	c.parar()
 	<-c.fim
 }
@@ -149,7 +155,7 @@ func (c *Conta) emUso() bool {
 func (c *Conta) ociosa() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return len(c.ouvintes) == 0 && !c.lote.Load() && time.Since(c.ultimo) > folgaOciosa
+	return len(c.ouvintes) == 0 && len(c.envios) == 0 && !c.lote.Load() && time.Since(c.ultimo) > folgaOciosa
 }
 
 // Ouvir devolve um canal de eventos e a função que o cancela.
@@ -198,6 +204,7 @@ func (c *Conta) rodar(ctx context.Context) {
 	defer c.sinc.fechar()
 	defer c.uso.fechar()
 	defer c.procura.fechar()
+	defer c.escrita.fechar()
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer c.parar()
@@ -256,6 +263,10 @@ func (c *Conta) rodar(ctx context.Context) {
 				}
 			}
 		}
+		if horas := time.Now().Hour(); horas != c.limpeza {
+			c.limpeza = horas
+			limparAnexos()
+		}
 		if c.ociosa() {
 			c.log.Info("conta ociosa; desconectando")
 			return
@@ -265,7 +276,18 @@ func (c *Conta) rodar(ctx context.Context) {
 
 // escutar mantém a conexão que recebe os avisos de todas as pastas.
 func (c *Conta) escutar(ctx context.Context) {
-	acorda := func() { c.avisos.Add(1); c.Sincronizar() }
+	// O Dovecot vigia o diário do índice de pastas e, quando o troca por um novo (a cada
+	// ~8 KB de mudanças), continua olhando o antigo: a escuta fica aberta, mas muda. Como a
+	// troca só acontece quando há atividade, cancelar e refazer a assinatura depois de cada aviso resolve.
+	renovar := make(chan struct{}, 1)
+	acorda := func() {
+		c.avisos.Add(1)
+		c.Sincronizar()
+		select {
+		case renovar <- struct{}{}:
+		default:
+		}
+	}
 	h := &imapclient.UnilateralDataHandler{
 		Mailbox:              func(*imapclient.UnilateralDataMailbox) { acorda() },
 		Expunge:              func(uint32) { acorda() },
@@ -302,15 +324,26 @@ func (c *Conta) escutar(ctx context.Context) {
 					return err
 				}
 			}
-			cmd, err := cli.Notify(&imap.NotifyOptions{Items: []imap.NotifyItem{{
-				MailboxSpec: imap.NotifyMailboxSpecPersonal,
-				Events: []imap.NotifyEvent{imap.NotifyEventMessageNew, imap.NotifyEventMessageExpunge,
-					imap.NotifyEventFlagChange, imap.NotifyEventMailboxName},
-			}}})
-			if err != nil {
-				return err
+			assinar := func() error {
+				// Assinar por cima da assinatura anterior deixa o Dovecot mudo: é preciso cancelar antes.
+				nada, err := cli.Notify(nil)
+				if err != nil {
+					return err
+				}
+				if err := nada.Wait(); err != nil {
+					return err
+				}
+				cmd, err := cli.Notify(&imap.NotifyOptions{Items: []imap.NotifyItem{{
+					MailboxSpec: imap.NotifyMailboxSpecPersonal,
+					Events: []imap.NotifyEvent{imap.NotifyEventMessageNew, imap.NotifyEventMessageExpunge,
+						imap.NotifyEventFlagChange, imap.NotifyEventMailboxName},
+				}}})
+				if err != nil {
+					return err
+				}
+				return cmd.Wait()
 			}
-			if err := cmd.Wait(); err != nil {
+			if err := assinar(); err != nil {
 				return err
 			}
 			acorda() // cobre o intervalo entre a última rodada e o NOTIFY
@@ -320,6 +353,20 @@ func (c *Conta) escutar(ctx context.Context) {
 				select {
 				case <-cli.Closed():
 					return errors.New("conexão de avisos caiu")
+				case <-renovar:
+					select { // junta os avisos que chegam em sequência
+					case <-cli.Closed():
+						return errors.New("conexão de avisos caiu")
+					case <-time.After(time.Second):
+					}
+					select {
+					case <-renovar:
+					default:
+					}
+					if err := assinar(); err != nil {
+						return err
+					}
+					c.Sincronizar() // o que mudou entre a troca do diário e a renovação
 				case <-t.C:
 					if err := cli.Noop().Wait(); err != nil {
 						return err

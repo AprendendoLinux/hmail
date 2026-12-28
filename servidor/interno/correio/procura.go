@@ -446,25 +446,6 @@ func (c *Conta) aplicar(n *busca.No, acoes []AcaoLote) (feito, total int, err er
 	return feito, total, nil
 }
 
-// --- Preferências -------------------------------------------------------------
-
-type Preferencias struct {
-	Agrupar bool `json:"agrupar"`
-}
-
-func (c *Conta) Preferencias(ctx context.Context) (p Preferencias, err error) {
-	err = c.g.BD.QueryRowContext(ctx, `SELECT agrupar FROM contas WHERE id = ?`, c.ID).Scan(&p.Agrupar)
-	return
-}
-
-func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
-	if _, err := c.g.BD.ExecContext(ctx, `UPDATE contas SET agrupar = ? WHERE id = ?`, p.Agrupar, c.ID); err != nil {
-		return err
-	}
-	c.avisar(Evento{Tipo: "preferencias"})
-	return nil
-}
-
 // MarcadorPorNome acha o marcador pelo caminho completo ("Clientes/Padaria").
 func (c *Conta) MarcadorPorNome(ctx context.Context, nome string) (id int64, err error) {
 	ps, err := c.lerPastas(ctx)

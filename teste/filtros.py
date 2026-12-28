@@ -144,7 +144,7 @@ agir("lixeira", [ind[1]["id"]]); ok("excluir uma não leva as outras", [c["id"] 
 agir("nao-lida", [ind[0]["id"]]); agir("lida", [ind[2]["id"]]); ok("lida vale só para ela", [c["naoLida"] for c in lista(f"papo {x}", ind=1)["conversas"]] == [True, False])
 def cont(i): return next(q["naoLidas"] for q in a("GET", f"/pastas?individual={i}")[1] if q["papel"] == "entrada")
 ok("os contadores seguem o modo", cont(1) >= cont(0) > 0 and lista(ind=1)["total"] > lista()["total"], (cont(0), cont(1)))
-a("PUT", "/preferencias", {"agrupar": False}); ok("a escolha fica guardada na conta", a("GET", "/eu")[1]["preferencias"] == {"agrupar": False}); a("PUT", "/preferencias", {"agrupar": True})
+a("PUT", "/preferencias", {"agrupar": False}); ok("a escolha fica guardada na conta", a("GET", "/eu")[1]["preferencias"]["agrupar"] is False); a("PUT", "/preferencias", {"agrupar": True})
 
 ruins = [n for n, v in rel if not v]
 print(f"\n{len(rel) - len(ruins)} de {len(rel)} passaram", *ruins, sep="\n - " if ruins else "")

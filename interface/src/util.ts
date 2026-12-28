@@ -40,7 +40,7 @@ export function corPessoa(s: string) {
 }
 
 export const nomesPapel: Record<string, string> = {
-  entrada: "Entrada", enviados: "Enviados", rascunhos: "Rascunhos", spam: "Spam", lixeira: "Lixeira", arquivo: "Arquivo",
+  entrada: "Caixa de entrada", enviados: "Enviados", rascunhos: "Rascunhos", spam: "Spam", lixeira: "Lixeira", arquivo: "Arquivo",
 };
 export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];
@@ -71,6 +71,12 @@ export function useRota() {
     return () => removeEventListener("hashchange", f);
   }, []);
   return r;
+}
+
+export function useCelular() {
+  const [c, setC] = useState(() => matchMedia("(max-width: 860px)").matches);
+  useEffect(() => { const m = matchMedia("(max-width: 860px)"), f = () => setC(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  return c;
 }
 
 /** Fecha menus ao clicar fora ou apertar Esc. */

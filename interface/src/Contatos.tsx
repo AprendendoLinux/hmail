@@ -1,3 +1,4 @@
+import { useEscrever } from "./Compositor";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ler, type Contato } from "./api";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
@@ -5,6 +6,7 @@ import { Avatar, Botao, Dialogo, Icone } from "./pecas";
 const novo: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "" };
 
 export function Contatos({ avisar }: { avisar: (t: string) => void }) {
+  const { nova } = useEscrever();
   const [cs, setCs] = useState<Contato[]>();
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState("");
@@ -27,6 +29,7 @@ export function Contatos({ avisar }: { avisar: (t: string) => void }) {
         : <ul>{vistos.map((c) => (
           <li key={c.id}>
             <button type="button" className="contato" onClick={() => setEdita(c)}><Avatar nome={c.nome} email={c.emails[0] ?? c.nome} t={36} /><strong>{c.nome}</strong><span>{c.emails[0]}</span><span className="so-mesa">{c.telefones[0]}</span><span className="so-mesa">{[c.cargo, c.empresa].filter(Boolean).join(", ")}</span></button>
+            {c.emails[0] && <Botao n="mail" dica="Enviar e-mail" onClick={() => nova({ para: [{ nome: c.nome, email: c.emails[0] }] })} />}
             <Botao n="delete" dica="Excluir contato" onClick={() => setApaga(c)} />
           </li>))}</ul>}
       {edita && <Editar c={edita} fechar={() => setEdita(undefined)} salvo={(t) => { setEdita(undefined); avisar(t); carregar(); }} />}

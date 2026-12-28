@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ler, type AcoesFiltro, type Filtro, type Pasta, type Preferencias } from "./api";
-import { Dialogo, Icone } from "./pecas";
+import { api, ler, type AcoesFiltro, type Assinatura, type Filtro, type Pasta, type Preferencias } from "./api";
+import { EditorAssinatura } from "./Compositor";
+import { Botao, Dialogo, Icone } from "./pecas";
 import type { EstadoPainel } from "./Pesquisa";
 
-interface Props { aba: "geral" | "filtros"; pref: Preferencias; mudarPref: (p: Preferencias) => Promise<void>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number }
+interface Props { aba: "geral" | "filtros"; eu: string; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<void>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number }
 
-export function Configuracoes({ aba, pref, mudarPref, pastas, avisar, abrirPainel, versao }: Props) {
+export function Configuracoes({ aba, eu, pref, mudarPref, pastas, avisar, abrirPainel, versao }: Props) {
   return (
     <div className="config">
       <h1>Configurações</h1>
@@ -13,21 +14,89 @@ export function Configuracoes({ aba, pref, mudarPref, pastas, avisar, abrirPaine
         <a href="#configuracoes/geral" aria-current={aba === "geral" ? "page" : undefined}>Geral</a>
         <a href="#configuracoes/filtros" aria-current={aba === "filtros" ? "page" : undefined}>Filtros</a>
       </nav>
-      {aba === "geral" ? (
-        <fieldset className="opcoes">
-          <legend>Lista de mensagens</legend>
-          {([[true, "Agrupar por conversa", "As respostas ficam juntas, em uma linha só, como no Gmail."], [false, "Mensagens individuais", "Cada mensagem aparece em sua própria linha. Arquivar, excluir ou marcar vale só para ela."]] as [boolean, string, string][]).map(([v, t, d]) => (
-            <label key={t} className="opcao"><input type="radio" name="agrupar" checked={pref.agrupar === v} onChange={() => mudarPref({ ...pref, agrupar: v })} /><span><strong>{t}</strong><small>{d}</small></span></label>
-          ))}
-        </fieldset>
-      ) : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+      {aba === "geral" ? <Geral {...{ eu, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
     </div>
+  );
+}
+
+function Geral({ eu, pref, mudarPref, avisar }: Pick<Props, "eu" | "pref" | "mudarPref" | "avisar">) {
+  const [nome, setNome] = useState(pref.nome);
+  useEffect(() => setNome(pref.nome), [pref.nome]);
+  const opcoes = (grupo: string, titulo: string, lista: [boolean, string, string][], atual: boolean, mudar: (v: boolean) => void) => (
+    <fieldset className="opcoes">
+      <legend>{titulo}</legend>
+      {lista.map(([v, t, d]) => <label key={t} className="opcao"><input type="radio" name={grupo} checked={atual === v} onChange={() => mudar(v)} /><span><strong>{t}</strong><small>{d}</small></span></label>)}
+    </fieldset>
+  );
+  return (
+    <>
+      <section className="opcoes">
+        <h2>Seu nome</h2>
+        <form className="nome-linha" onSubmit={async (e) => { e.preventDefault(); await mudarPref({ nome: nome.trim() }); avisar("Nome salvo."); }}>
+          <span className="campo"><input aria-label="Seu nome" maxLength={200} value={nome} onChange={(e) => setNome(e.target.value)} /></span><button className="contorno" disabled={nome.trim() === pref.nome}>Salvar</button>
+        </form>
+        <p className="explica">Quem recebe vê: {nome.trim() ? `${nome.trim()} <${eu}>` : eu}</p>
+      </section>
+      <section className="opcoes">
+        <h2>Cancelar envio</h2>
+        <label className="em-frase">Tempo para desfazer o envio: <select value={pref.desfazer} onChange={(e) => mudarPref({ desfazer: Number(e.target.value) })}>{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}{pref.desfazer === 0 && <option>0</option>}</select> segundos</label>
+      </section>
+      {opcoes("resposta", "Resposta padrão", [[false, "Responder", "O botão de resposta responde só para quem enviou."], [true, "Responder a todos", "O botão de resposta inclui todos os destinatários."]], pref.responderTodos, (v) => mudarPref({ responderTodos: v }))}
+      {opcoes("agrupar", "Lista de mensagens", [[true, "Agrupar por conversa", "As respostas ficam juntas, em uma linha só, como no Gmail."], [false, "Mensagens individuais", "Cada mensagem aparece em sua própria linha. Arquivar, excluir ou marcar vale só para ela."]], pref.agrupar, (v) => mudarPref({ agrupar: v }))}
+      <Assinaturas {...{ pref, mudarPref, avisar }} />
+    </>
+  );
+}
+
+function Assinaturas({ pref, mudarPref, avisar }: Pick<Props, "pref" | "mudarPref" | "avisar">) {
+  const [as, setAs] = useState<Assinatura[]>(pref.assinaturas), [sel, setSel] = useState(pref.assinaturas[0]?.id ?? "");
+  const [nova, setNova] = useState(pref.assinaturaNova), [resp, setResp] = useState(pref.assinaturaResposta);
+  const [nome, setNome] = useState<{ id: string; nome: string }>(), [apaga, setApaga] = useState<Assinatura>(), [salvando, setSalvando] = useState(false);
+  const mudou = JSON.stringify([as, nova, resp]) !== JSON.stringify([pref.assinaturas, pref.assinaturaNova, pref.assinaturaResposta]), a = as.find((x) => x.id === sel);
+  const padrao = (rotulo: string, v: string, f: (v: string) => void) => (
+    <label>{rotulo}<span className="campo"><select value={as.some((x) => x.id === v) ? v : ""} onChange={(e) => f(e.target.value)}><option value="">Sem assinatura</option>{as.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></span></label>
+  );
+  return (
+    <section className="opcoes assinaturas">
+      <h2>Assinatura</h2>
+      {as.length > 0 && (
+        <div className="assinaturas-caixa">
+          <ul>{as.map((x) => (
+            <li key={x.id} className={x.id === sel ? "ativa" : ""}><button type="button" onClick={() => setSel(x.id)}>{x.nome}</button>
+              <Botao n="edit" dica="Mudar o nome" t={16} onClick={() => setNome({ id: x.id, nome: x.nome })} /><Botao n="delete" dica="Excluir assinatura" t={16} onClick={() => setApaga(x)} /></li>
+          ))}</ul>
+          {a && <EditorAssinatura key={a.id} inicial={a.html} avisar={avisar} aoMudar={(html) => setAs((l) => l.map((x) => (x.id === a.id ? { ...x, html } : x)))} />}
+        </div>
+      )}
+      <button type="button" className="contorno" onClick={() => setNome({ id: "", nome: "" })}><Icone n="add" />Criar nova</button>
+      {as.length > 0 && <div className="assinaturas-padrao">{padrao("Para novos e-mails", nova, setNova)}{padrao("Para responder ou encaminhar", resp, setResp)}</div>}
+      {mudou && <div className="salvar-assinaturas"><button type="button" className="cheio" disabled={salvando} onClick={async () => { setSalvando(true); await mudarPref({ assinaturas: as, assinaturaNova: nova, assinaturaResposta: resp }); setSalvando(false); avisar("Assinaturas salvas."); }}>Salvar alterações</button>
+        <button type="button" className="texto" onClick={() => { setAs(pref.assinaturas); setNova(pref.assinaturaNova); setResp(pref.assinaturaResposta); setSel(""); }}>Cancelar</button></div>}
+      {nome && (
+        <Dialogo titulo={nome.id ? "Mudar o nome da assinatura" : "Dar nome à nova assinatura"} fechar={() => setNome(undefined)}>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const n = nome.nome.trim(), id = nome.id || Date.now().toString(36);
+            setAs((l) => (nome.id ? l.map((x) => (x.id === id ? { ...x, nome: n } : x)) : [...l, { id, nome: n, html: "" }]));
+            if (!nome.id) { setSel(id); if (!as.length) { setNova(id); setResp(id); } }
+            setNome(undefined);
+          }}>
+            <label htmlFor="na">Nome da assinatura</label><div className="campo"><input id="na" autoFocus required maxLength={100} value={nome.nome} onChange={(e) => setNome({ ...nome, nome: e.target.value })} /></div>
+            <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setNome(undefined)}>Cancelar</button><button className="cheio">{nome.id ? "Salvar" : "Criar"}</button></div>
+          </form>
+        </Dialogo>
+      )}
+      {apaga && (
+        <Dialogo titulo="Excluir assinatura?" fechar={() => setApaga(undefined)}><p>Tem certeza de que quer excluir “{apaga.nome}”?</p>
+          <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setApaga(undefined)}>Cancelar</button><button type="button" className="cheio" onClick={() => { setAs((l) => l.filter((x) => x.id !== apaga.id)); if (nova === apaga.id) setNova(""); if (resp === apaga.id) setResp(""); setApaga(undefined); }}>Excluir</button></div></Dialogo>
+      )}
+    </section>
   );
 }
 
 export function descrever(a: AcoesFiltro, pastas: Pasta[]): string[] {
   const r: string[] = [];
-  if (a.arquivar) r.push("Pular a entrada");
+  if (a.arquivar) r.push("Pular a Caixa de entrada");
   if (a.lida) r.push("Marcar como lida");
   if (a.estrela) r.push("Marcar com estrela");
   if (a.marcador) r.push(`Aplicar o marcador “${a.marcador}”` + (pastas.length && !pastas.some((p) => p.papel === "marcador" && p.nome === a.marcador) ? " (não existe mais)" : ""));

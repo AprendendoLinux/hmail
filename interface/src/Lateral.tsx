@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { api, type Pasta } from "./api";
 import { Botao, Dialogo, Icone, Menu } from "./pecas";
+import { useEscrever } from "./Compositor";
 import { CORES } from "./util";
 
 const itens: [string, string, string][] = [
-  ["entrada", "Entrada", "inbox"], ["estrela", "Com estrela", "star"], ["enviados", "Enviados", "send"], ["rascunhos", "Rascunhos", "draft"],
+  ["entrada", "Caixa de entrada", "inbox"], ["estrela", "Com estrela", "star"], ["enviados", "Enviados", "send"], ["rascunhos", "Rascunhos", "draft"],
   ["todos", "Todos os e-mails", "all_inbox"], ["spam", "Spam", "report"], ["lixeira", "Lixeira", "delete"],
 ];
 
 export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas: Pasta[]; visao: string; contatos: boolean; avisar: (t: string) => void; estreita: boolean }) {
-  const [novo, setNovo] = useState<{ pai: number }>();
+  const [novo, setNovo] = useState<{ pai: number; edita?: Pasta }>(), [apaga, setApaga] = useState<Pasta>();
+  const { nova } = useEscrever();
   const [fechados, setFechados] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem("hmail.fechados") ?? "[]")));
   const marcadores = pastas.filter((p) => p.papel === "marcador");
   const nomes = new Set(marcadores.map((p) => p.nome));
@@ -43,7 +45,7 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas:
 
   return (
     <nav className="lateral" aria-label="Pastas e marcadores">
-      <button type="button" className="escrever" disabled data-dica="Escrever chega na próxima fase"><Icone n="edit" t={24} /><span>Escrever</span></button>
+      <button type="button" className="escrever" aria-label="Escrever" onClick={() => nova()}><Icone n="edit" t={24} /><span>Escrever</span></button>
       {itens.map(([v, nome, ic]) => {
         const p = conta(v);
         const n = v === "rascunhos" ? p?.total ?? 0 : v === "entrada" || v === "spam" ? p?.naoLidas ?? 0 : 0;
@@ -68,30 +70,54 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas:
                     onClick={() => { fechar(); api("PATCH", "/marcadores/" + p.id, { cor: c }).catch((e) => avisar(e.message)); }}>{p.cor === c && <Icone n="check" t={16} />}</button>
                 ))}</div>
                 <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); setNovo({ pai: p.id }); }}><Icone n="add" />Adicionar submarcador</button>
+                <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); setNovo({ pai: 0, edita: p }); }}><Icone n="edit" />Editar</button>
+                <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); setApaga(p); }}><Icone n="delete" />Remover marcador</button>
               </>
             )}
           </Menu>
         </div>
       ))}
       {!marcadores.length && <p className="vazio-marcadores">Crie marcadores para organizar as conversas.</p>}
-      {novo && <NovoMarcador pai={novo.pai} marcadores={marcadores} fechar={() => setNovo(undefined)} avisar={avisar} />}
+      {apaga && <RemoverMarcador p={apaga} filhos={marcadores.filter((x) => x.nome.startsWith(apaga.nome + "/")).length} atual={visao === "marcador:" + apaga.id} fechar={() => setApaga(undefined)} avisar={avisar} />}
+      {novo && <NovoMarcador pai={novo.pai} edita={novo.edita} marcadores={marcadores} fechar={() => setNovo(undefined)} avisar={avisar} />}
     </nav>
   );
 }
 
-function NovoMarcador({ pai, marcadores, fechar, avisar }: { pai: number; marcadores: Pasta[]; fechar: () => void; avisar: (t: string) => void }) {
-  const [nome, setNome] = useState("");
-  const [sob, setSob] = useState(pai);
+function RemoverMarcador({ p, filhos, atual, fechar, avisar }: { p: Pasta; filhos: number; atual: boolean; fechar: () => void; avisar: (t: string) => void }) {
+  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
+  return (
+    <Dialogo titulo="Remover marcador" fechar={fechar}>
+      <p>Excluir o marcador “{p.nome}”{filhos > 0 && (filhos === 1 ? " e o submarcador dele" : ` e os ${filhos} submarcadores dele`)}? As mensagens não são apagadas: continuam em “Todos os e-mails”.</p>
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>Cancelar</button>
+        <button type="button" className="cheio" disabled={indo} onClick={async () => {
+          setIndo(true);
+          try { await api("DELETE", "/marcadores/" + p.id); if (atual) location.hash = "#entrada"; avisar(`Marcador “${p.nome}” removido.`); fechar(); } catch (e) { setErro((e as Error).message); setIndo(false); }
+        }}>Excluir</button></div>
+    </Dialogo>
+  );
+}
+
+function NovoMarcador({ pai, edita, marcadores: todos, fechar, avisar }: { edita?: Pasta; pai: number; marcadores: Pasta[]; fechar: () => void; avisar: (t: string) => void }) {
+  // Ao editar, o "pai" é o marcador mais próximo que contém este.
+  const marcadores = edita ? todos.filter((m) => m.id !== edita.id && !m.nome.startsWith(edita.nome + "/")) : todos;
+  const acima = edita && marcadores.filter((m) => edita.nome.startsWith(m.nome + "/")).sort((a, b) => b.nome.length - a.nome.length)[0];
+  const [nome, setNome] = useState(edita ? edita.nome.slice(acima ? acima.nome.length + 1 : 0) : "");
+  const [sob, setSob] = useState(acima?.id ?? pai);
   const [erro, setErro] = useState("");
   const [indo, setIndo] = useState(false);
   return (
-    <Dialogo titulo="Novo marcador" fechar={fechar}>
+    <Dialogo titulo={edita ? "Editar marcador" : "Novo marcador"} fechar={fechar}>
       <form onSubmit={async (e) => {
         e.preventDefault();
         setIndo(true);
         try {
-          await api("POST", "/marcadores", { nome, pai: sob, cor: "" });
-          avisar(`Marcador “${nome}” criado.`);
+          if (edita) {
+            const p = marcadores.find((m) => m.id === sob);
+            await api("PATCH", "/marcadores/" + edita.id, { nome: (p ? p.nome + "/" : "") + nome });
+          } else await api("POST", "/marcadores", { nome, pai: sob, cor: "" });
+          avisar(edita ? "Marcador alterado." : `Marcador “${nome}” criado.`);
           fechar();
         } catch (x) { setErro((x as Error).message); setIndo(false); }
       }}>
@@ -102,7 +128,7 @@ function NovoMarcador({ pai, marcadores, fechar, avisar }: { pai: number; marcad
           <div className="campo"><select id="pai" value={sob} onChange={(e) => setSob(Number(e.target.value))}>
             <option value={0}>Nenhum</option>{marcadores.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></div></>}
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>Cancelar</button><button className="cheio" disabled={indo}>Criar</button></div>
+        <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>Cancelar</button><button className="cheio" disabled={indo}>{edita ? "Salvar" : "Criar"}</button></div>
       </form>
     </Dialogo>
   );

@@ -23,6 +23,7 @@ type Config struct {
 	ImapEndereco      string
 	ImapInseguro      bool   // aceita certificado autoassinado (só em teste)
 	SieveEndereco     string // filtros; o certificado segue a regra do IMAP
+	SMTPEndereco      string // envio; o certificado segue a regra do IMAP
 	DavURL            string
 	DavInseguro       bool
 	CookieSeguro      bool
@@ -57,6 +58,11 @@ func Ler() (*Config, error) {
 	if c.SieveEndereco = os.Getenv("HMAIL_SIEVE"); c.SieveEndereco == "" {
 		if h, _, err := net.SplitHostPort(c.ImapEndereco); err == nil {
 			c.SieveEndereco = net.JoinHostPort(h, "4190")
+		}
+	}
+	if c.SMTPEndereco = os.Getenv("HMAIL_SMTP"); c.SMTPEndereco == "" {
+		if h, _, err := net.SplitHostPort(c.ImapEndereco); err == nil {
+			c.SMTPEndereco = net.JoinHostPort(h, "465")
 		}
 	}
 	lista := obrigatoria("HMAIL_DOMINIOS", &faltam)

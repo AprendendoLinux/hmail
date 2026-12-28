@@ -80,6 +80,14 @@ por(out, "INBOX", msg("Cli <cli@x.test>", EU, "Une", "c", 3, f"{x}c", [x + "a", 
 esperar(lambda: len(lista()) == 2)
 ok("mensagem que cita duas conversas as une", achar("Solta A")["quantas"] == 3)
 
+# O Dovecot troca o diário do índice de pastas a cada ~8 KB de mudanças e emudece a escuta de quem não renova.
+demoras = []
+for i in range(4):
+    for k in range(50): out.create(f"Rodizio{k % 5}"); out.delete(f"Rodizio{k % 5}")
+    time.sleep(1.6); por(out, "INBOX", msg("Cli <cli@x.test>", EU, f"Rodizio {i}", "r", 9, f"{x}r{i}")); demoras.append(esperar(lambda: achar(f"Rodizio {i}")))
+    out.select("INBOX"); out.uid("STORE", uids(out, "INBOX", f"{x}r{i}")[0], "+FLAGS", r"(\Deleted)"); out.expunge(); esperar(lambda: not achar(f"Rodizio {i}"))
+ok("os avisos continuam depois de muita mudança nas pastas", max(demoras) < 3, " ".join(f"{d:.2f}s" for d in demoras))
+
 print("Marcadores")
 s, r = a("POST", "/marcadores", {"nome": "Clientes", "cor": "verde"}); m1 = r["id"]
 s, r = a("POST", "/marcadores", {"nome": "Ação é útil", "pai": m1, "cor": ""}); m2 = r["id"]
@@ -92,7 +100,7 @@ ok("dois marcadores = cópia em duas pastas", len(uids(out, "Clientes", x + "1")
 acao("marcar", [cid], marcador=m1)
 ok("marcar de novo não duplica", len(uids(out, "Clientes", x + "1")) == 1)
 v = achar("Pedido")
-ok("a lista mostra uma conversa só, com os marcadores", v["quantas"] == 2 and {e["nome"] for e in v["etiquetas"]} >= {"Clientes", "Clientes/Ação é útil", "INBOX"})
+ok("a lista mostra uma conversa só, com os marcadores", v["quantas"] == 2 and {e["nome"] for e in v["etiquetas"]} >= {"Clientes", "Clientes/Ação é útil", "INBOX"}, (v["quantas"], v["etiquetas"]))
 out.select("Clientes"); out.uid("STORE", uids(out, "Clientes", x + "1")[0], "+FLAGS", r"(\Flagged)")
 esperar(lambda: achar("Pedido")["estrela"])
 ok("estrela dada numa cópia chega às outras", True, f"{esperar(lambda: 'Flagged' in sinais(out, 'INBOX', x + '1')):.2f}s")

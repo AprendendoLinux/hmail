@@ -34,6 +34,7 @@ type Corpo struct {
 	Texto     string  `json:"texto"`
 	Partes    []Parte `json:"partes"`
 	MessageID string  `json:"messageId"`
+	cab       message.Header
 	tamanho   int
 }
 
@@ -81,6 +82,20 @@ func (c *Conta) Corpo(ctx context.Context, mensagemID int64) (*Corpo, error) {
 	if k := c.corpos.ler(mensagemID); k != nil {
 		return k, nil
 	}
+	bruta, err := c.Original(ctx, mensagemID)
+	if err != nil {
+		return nil, err
+	}
+	k, err := separar(bruta)
+	if err != nil {
+		return nil, err
+	}
+	c.corpos.guardar(mensagemID, k)
+	return k, nil
+}
+
+// Original baixa a mensagem como está no servidor.
+func (c *Conta) Original(ctx context.Context, mensagemID int64) ([]byte, error) {
 	rs, err := c.g.BD.QueryContext(ctx, `SELECT p.caminho, c.uid FROM copias c JOIN pastas p ON p.id = c.pasta_id WHERE p.conta_id = ? AND c.mensagem_id = ?`, c.ID, mensagemID)
 	if err != nil {
 		return nil, err
@@ -116,15 +131,7 @@ func (c *Conta) Corpo(ctx context.Context, mensagemID int64) (*Corpo, error) {
 		}
 		return ErrPedido("esta mensagem não existe mais")
 	})
-	if err != nil {
-		return nil, err
-	}
-	k, err := separar(bruta)
-	if err != nil {
-		return nil, err
-	}
-	c.corpos.guardar(mensagemID, k)
-	return k, nil
+	return bruta, err
 }
 
 func separar(bruta []byte) (*Corpo, error) {
@@ -134,6 +141,7 @@ func separar(bruta []byte) (*Corpo, error) {
 	}
 	k := &Corpo{Partes: []Parte{}}
 	k.MessageID = strings.Trim(e.Header.Get("Message-Id"), "<> ")
+	k.cab = e.Header.Copy()
 	k.percorrer(e, 0)
 	k.tamanho = len(k.HTML) + len(k.Texto)
 	for i := range k.Partes {

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
+
 	"hmail/interno/banco"
 	"hmail/interno/busca"
 )
@@ -91,10 +93,17 @@ type Conversa struct {
 	NaoLida       bool           `json:"naoLida"`
 	Estrela       bool           `json:"estrela"`
 	Anexos        bool           `json:"anexos"`
+	Arquivos      []Anexado      `json:"arquivos"` // os primeiros, para mostrar na lista
+	Rascunhos     int            `json:"rascunhos"`
 	Quantas       int            `json:"quantas"`
 	Participantes []Participante `json:"participantes"`
 	Para          []Pessoa       `json:"para"`
 	Etiquetas     []Etiqueta     `json:"etiquetas"`
+}
+
+type Anexado struct {
+	Mensagem int64  `json:"mensagem"`
+	Nome     string `json:"nome"`
 }
 
 type Lista struct {
@@ -124,6 +133,8 @@ type Mensagem struct {
 	Lida      bool       `json:"lida"`
 	Estrela   bool       `json:"estrela"`
 	Anexos    int        `json:"anexos"`
+	Nomes     []string   `json:"nomes"`              // dos anexos
+	Rascunho  string     `json:"rascunho,omitempty"` // referência, se for um rascunho
 	Previa    string     `json:"previa"`
 	Etiquetas []Etiqueta `json:"etiquetas"`
 }
@@ -216,11 +227,23 @@ func (c *Conta) Conversas(ctx context.Context, p Pedido) (*Lista, error) {
 func resumir(id int64, ms []Mensagem) Conversa {
 	ult := ms[len(ms)-1]
 	x := Conversa{ID: id, Assunto: ms[0].Assunto, Previa: ult.Previa, Data: ult.Data, Quantas: len(ms),
-		Participantes: []Participante{}, Para: ult.Para, Etiquetas: []Etiqueta{}}
+		Arquivos: []Anexado{}, Participantes: []Participante{}, Para: ult.Para, Etiquetas: []Etiqueta{}}
 	for _, m := range ms {
 		x.NaoLida = x.NaoLida || !m.Lida
 		x.Estrela = x.Estrela || m.Estrela
 		x.Anexos = x.Anexos || m.Anexos > 0
+		for _, n := range m.Nomes {
+			// O mesmo arquivo encaminhado ou respondido aparece uma vez só.
+			if len(x.Arquivos) < 20 && !slices.ContainsFunc(x.Arquivos, func(a Anexado) bool { return a.Nome == n }) {
+				x.Arquivos = append(x.Arquivos, Anexado{m.ID, n})
+			}
+		}
+		if m.Rascunho != "" {
+			x.Rascunhos++
+			if len(ms) > 1 {
+				continue // o rascunho não é participante; a lista mostra "Rascunho"
+			}
+		}
 		i := slices.IndexFunc(x.Participantes, func(p Participante) bool { return p.Email == m.De.Email })
 		if i < 0 {
 			x.Participantes = append(x.Participantes, Participante{m.De.Nome, m.De.Email, !m.Lida})
@@ -242,8 +265,8 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 	if individual {
 		col = "m.id"
 	}
-	rs, err := c.g.BD.QueryContext(ctx, `SELECT m.id, `+col+`, m.assunto, m.de_nome, m.de_email, m.para, m.cc, m.recebida, m.lida, m.estrela, m.anexos, m.previa,
-		p.id, p.caminho, p.papel, p.cor
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT m.id, `+col+`, m.assunto, m.de_nome, m.de_email, m.para, m.cc, m.recebida, m.lida, m.estrela, m.anexos, m.previa, m.nomes_anexos,
+		p.id, p.caminho, p.papel, p.cor, p.uidvalidity, c.uid
 		FROM mensagens m JOIN copias c ON c.mensagem_id = m.id JOIN pastas p ON p.id = c.pasta_id
 		WHERE m.conta_id = ? AND `+col+` IN (`+banco.Marcas(len(ids), 0)+`)
 		ORDER BY m.recebida, m.id, p.papel, p.caminho`, append([]any{c.ID}, banco.Args(ids)...)...)
@@ -256,8 +279,10 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 		var m Mensagem
 		var e Etiqueta
 		var para, cc []byte
-		if err := rs.Scan(&m.ID, &m.Conversa, &m.Assunto, &m.De.Nome, &m.De.Email, &para, &cc, &m.Data, &m.Lida, &m.Estrela, &m.Anexos, &m.Previa,
-			&e.ID, &e.Nome, &e.Papel, &e.Cor); err != nil {
+		var nomes string
+		var val, uid uint32
+		if err := rs.Scan(&m.ID, &m.Conversa, &m.Assunto, &m.De.Nome, &m.De.Email, &para, &cc, &m.Data, &m.Lida, &m.Estrela, &m.Anexos, &m.Previa, &nomes,
+			&e.ID, &e.Nome, &e.Papel, &e.Cor, &val, &uid); err != nil {
 			return nil, err
 		}
 		if n := len(r); n > 0 && r[n-1].ID == m.ID {
@@ -268,6 +293,15 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 		}
 		json.Unmarshal(para, &m.Para)
 		json.Unmarshal(cc, &m.Cc)
+		m.Nomes = []string{}
+		for n := range strings.SplitSeq(nomes, "\n") {
+			if n != "" {
+				m.Nomes = append(m.Nomes, n)
+			}
+		}
+		if e.Papel == Rascunhos {
+			m.Rascunho = refRascunho{e.ID, val, imap.UID(uid)}.String()
+		}
 		m.Etiquetas = []Etiqueta{e}
 		r = append(r, m)
 	}

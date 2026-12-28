@@ -6,6 +6,7 @@ services:
     image: hmail:dev
     container_name: hmail-dev
     restart: unless-stopped
+    stop_grace_period: 50s # termina os envios em andamento antes de parar
     ports:
       - "20000:8080" # Empresa A
       - "20001:8080" # Empresa B
@@ -14,6 +15,7 @@ services:
       # Protege as senhas das sessões. Gere com: openssl rand -hex 32
       HMAIL_SEGREDO: "TROQUE_SEGREDO"
       HMAIL_IMAP: "dovecot:993"
+      HMAIL_SMTP: "postfix:465"
       HMAIL_DAV_URL: "https://nginx:8443/SOGo/dav"
       # endereço do webmail = domínio de e-mail | nome mostrado no login
       HMAIL_DOMINIOS: >-

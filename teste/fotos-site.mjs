@@ -1,5 +1,5 @@
 // Telas do site, em site/publico/img. Antes: teste/demonstracao.py e a instalação de teste/instalacao.py.
-// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente). Etapas: painel, caixa.
+// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente). Etapas: painel, portainer, caixa.
 import { chromium } from "playwright";
 const [saida, etapa] = process.argv.slice(2), { URL: U, SENHA, CODIGO, CHAVE } = process.env, PAINEL = "demonstracao-2026";
 const b = await chromium.launch({ args: ["--host-resolver-rules=MAP webmail.atelie.test 127.0.0.1"] });
@@ -19,8 +19,19 @@ if (etapa === "painel") {
   await p.goto(U + "/admin#servidor"); await p.reload(); await p.getByRole("button", { name: "Testar Mensagens (IMAP)" }).waitFor();
   for (const n of ["Mensagens (IMAP)", "Envio (SMTP)", "Filtros (Sieve)", "Contatos (CardDAV)"]) { const x = p.getByRole("button", { name: "Testar " + n }); if (await x.count()) { await x.click(); await p.waitForTimeout(900); } }
   await p.setViewportSize({ width: M[0], height: 900 }); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector("#a-imap, .linha-teste")?.scrollIntoView({ block: "center" })); await limpa(); await p.setViewportSize({ width: M[0], height: M[1] }); await p.foto("painel-servidor");
-  await p.goto(U + "/admin#mailcow"); await p.reload(); await p.getByLabel("Remetente", { exact: true }).fill("nao-responda@atelie.test"); await p.getByLabel(/recuperação de senha do mailcow/).check(); await p.locator(".previa-carta").contentFrame().getByText("Criar senha nova").waitFor(); await p.setViewportSize({ width: M[0], height: 1020 }); await p.getByRole("heading", { name: /^2\. Remetente/ }).evaluate((x) => x.scrollIntoView({ block: "start" })); await limpa(); await p.foto("painel-senhas"); await p.setViewportSize({ width: M[0], height: M[1] });
+  await p.goto(U + "/admin#mailcow"); await p.reload(); await p.getByLabel("Remetente", { exact: true }).fill("nao-responda@atelie.test"); await p.getByLabel(/recuperação de senha do mailcow/).check(); await p.locator(".previa-carta").contentFrame().getByText("Criar senha nova").waitFor(); await p.setViewportSize({ width: M[0], height: 1020 }); await p.getByRole("heading", { name: /^2\. Remetente/ }).evaluate((x) => x.scrollIntoView({ block: "start" })); await limpa(); await p.locator(".previa-carta").contentFrame().getByText("maria@").first().evaluate((x) => { const w = document.createTreeWalker(x, 4); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace("atelie.test", "empresa.com.br"); }); await p.foto("painel-senhas"); await p.setViewportSize({ width: M[0], height: M[1] });
+  await p.goto(U + "/admin#seguranca"); await p.reload(); await p.getByRole("button", { name: "Detectar" }).click(); await p.getByText("Encontrei").waitFor(); await p.getByLabel(/passa pela Cloudflare/).check(); await p.getByRole("button", { name: "Salvar", exact: true }).click(); await p.locator(".aviso-pe").waitFor(); await p.getByText("conferidas em").or(p.getByText("faixas em uso")).first().waitFor(); console.log("visto como", await p.locator(".situacao.ok").first().innerText(), "| redes", await p.getByLabel("Redes confiáveis do servidor").inputValue());
+  await p.getByRole("button", { name: "Fechar" }).click().catch(() => {}); await p.setViewportSize({ width: M[0], height: 990 }); await p.waitForTimeout(500);
+  // Só na foto: endereços de exemplo no lugar dos do ambiente de teste.
+  await p.evaluate(() => { document.querySelector(".situacao.ok b").textContent = "203.0.113.25"; const t = document.querySelector("#s-redes"); t.value = "172.18.0.0/16"; }); await p.foto("painel-seguranca");
   const c = await api("POST", "/remetente", { email: "nao-responda@atelie.test" }); if (c[0] !== 200) throw new Error(JSON.stringify(c));
+}
+
+// O Portainer temporário de teste/instalacao.py, com o texto do manual ainda por preencher.
+if (etapa === "portainer") {
+  const p = await pagina(1200, 1050, { deviceScaleFactor: 2000 / 1200, colorScheme: "light" }), P = "http://127.0.0.1:20090"; await p.goto(P); await p.getByPlaceholder(/username/i).fill("admin"); await p.getByPlaceholder(/password/i).fill("portainer-de-teste-123"); await p.getByRole("button", { name: /log ?in/i }).click(); await p.waitForTimeout(3500);
+  const id = await p.evaluate(async () => (await (await fetch("/api/endpoints")).json())[0].Id); await p.goto(`${P}/#!/${id}/docker/stacks/newstack`); await p.waitForTimeout(3000);
+  await p.getByPlaceholder("e.g. mystack").fill("hmail"); await p.locator(".cm-content").first().click(); await p.keyboard.insertText(process.env.TEXTO); await p.keyboard.press("Control+Home"); await p.getByText("Create stack").first().scrollIntoViewIfNeeded(); await p.mouse.move(700, 300); await p.mouse.wheel(0, -3000); await p.waitForTimeout(900); await p.foto("portainer-stack");
 }
 
 if (etapa === "caixa") {

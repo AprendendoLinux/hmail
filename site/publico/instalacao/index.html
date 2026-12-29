@@ -1,34 +1,25 @@
-<!--#set var="titulo" value="Instalar o Hmail no seu servidor mailcow" --><!--#set var="resumo" value="Do servidor vazio até a primeira pessoa entrar: Docker, banco, endereço com HTTPS, painel do administrador, atualização e cópia de segurança." --><!--#set var="caminho" value="/instalacao/" --><!--#set var="pagina" value="instalacao" -->
+<!--#set var="titulo" value="Instalar o Hmail pelo Portainer" --><!--#set var="resumo" value="Da stack no Portainer até a primeira pessoa entrar: um texto para colar, endereço com HTTPS, painel do administrador, atualização e cópia de segurança." --><!--#set var="caminho" value="/instalacao/" --><!--#set var="pagina" value="instalacao" -->
 <!--#include virtual="/partes/topo.html" -->
 <div class="manual">
 <details class="indice" open><summary>Neste manual</summary><ol>
-<li><a href="#antes">Antes de começar</a></li><li><a href="#compose">1. docker-compose.yml</a></li><li><a href="#subir">2. Subir o Hmail</a></li><li><a href="#endereco">3. Endereço com HTTPS</a></li><li><a href="#painel">4. Primeiro acesso ao painel</a></li><li><a href="#servidor">5. Servidor de e-mail e domínios</a></li><li><a href="#senhas">6. Troca e recuperação de senha</a></li><li><a href="#mailcow">7. Ajustes no mailcow</a></li><li><a href="#conferir">8. Conferir</a></li><li><a href="#atualizar">Atualizar e voltar atrás</a></li><li><a href="#copia">Cópia de segurança</a></li><li><a href="#variaveis">Variáveis</a></li><li><a href="#problemas">Problemas comuns</a></li>
+<li><a href="#antes">Antes de começar</a></li><li><a href="#stack">1. Criar a stack</a></li><li><a href="#endereco">2. Endereço com HTTPS</a></li><li><a href="#painel">3. Primeiro acesso ao painel</a></li><li><a href="#servidor">4. Ligar ao mailcow</a></li><li><a href="#senhas">5. Troca e recuperação de senha</a></li><li><a href="#mailcow">6. Ajustes no mailcow</a></li><li><a href="#conferir">7. Conferir</a></li><li><a href="#atualizar">Atualizar e voltar atrás</a></li><li><a href="#copia">Cópia de segurança</a></li><li><a href="#terminal">Sem o Portainer</a></li><li><a href="#variaveis">Variáveis</a></li><li><a href="#problemas">Problemas comuns</a></li>
 </ol></details>
 <article>
 <main id="conteudo">
-<h1>Instalar no seu servidor</h1>
-<p class="abre">O Hmail é um contêiner só, mais um banco MySQL. Ele não altera a instalação do mailcow: conversa com ele de fora, como um programa de e-mail.</p>
+<h1>Instalar pelo Portainer</h1>
+<p class="abre">Você cola um texto no Portainer, aponta um endereço para ele e faz o resto pelo navegador, no painel do Hmail. Nada muda na instalação do mailcow: o Hmail conversa com ele de fora, como um programa de e-mail.</p>
 
 <h2 id="antes">Antes de começar</h2>
 <ul>
 <li>Um <b>mailcow</b> funcionando. O Hmail foi testado com as versões 2026-12a e 2026-12b.</li>
-<li><b>Docker</b> com o Compose, no mesmo servidor do mailcow ou em outro.</li>
-<li>Um endereço para o webmail, como <code>webmail.empresa.com.br</code>, apontando para o servidor.</li>
-<li>Uns 600 MB de memória livre, quase tudo para o banco. O Hmail em si usa poucas dezenas de MB.</li>
+<li>O <b>Portainer</b>, no mesmo servidor do mailcow ou em outro. Não usa? Veja <a href="#terminal">Sem o Portainer</a>.</li>
+<li>Um endereço para o webmail, como <code>webmail.empresa.com.br</code>, com o DNS apontando para o servidor.</li>
+<li>Uns 600 MB de memória livre, quase tudo para o banco.</li>
 </ul>
 
-<h2 id="compose">1. Escrever o docker-compose.yml</h2>
-<p>Crie a pasta, como root, no servidor:</p>
-<div class="bloco"><pre><code>mkdir -p /srv/hmail/banco
-cd /srv/hmail
-nano docker-compose.yml
-</code></pre></div>
-<p>Cole o texto abaixo e troque os dois valores que começam com <code>TROQUE</code>:</p>
-<ul>
-<li><code>TROQUE_A_SENHA</code>: invente uma senha para o banco, só com letras e números. Ela aparece em <b>dois lugares</b> e precisa ser igual nos dois.</li>
-<li><code>TROQUE_O_SEGREDO</code>: um texto longo, de pelo menos 32 caracteres, que protege as senhas guardadas pelo Hmail. O comando <code>openssl rand -hex 32</code> cria um bom.</li>
-</ul>
-<div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
+<h2 id="stack">1. Criar a stack</h2>
+<p>No Portainer, abra o seu servidor, entre em <b>Stacks</b> e clique em <b>Add stack</b>. Dê o nome <code>hmail</code>, deixe em <b>Web editor</b> e cole este texto:</p>
+<div class="bloco"><span>Stack hmail</span><pre><code>services:
   hmail:
     image: ghcr.io/aprendendolinux/hmail:0.8.0
     container_name: hmail
@@ -40,8 +31,7 @@ nano docker-compose.yml
     depends_on:
       banco:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:8090:8080"
+    networks: [interna, proxy]
     environment:
       TZ: America/Sao_Paulo
       HMAIL_SEGREDO: "TROQUE_O_SEGREDO"
@@ -55,8 +45,9 @@ nano docker-compose.yml
     image: mysql:8.4
     container_name: hmail-banco
     restart: unless-stopped
+    networks: [interna]
     volumes:
-      - ./banco:/var/lib/mysql
+      - /srv/hmail/banco:/var/lib/mysql
     environment:
       MYSQL_DATABASE: hmail
       MYSQL_USER: hmail
@@ -67,34 +58,33 @@ nano docker-compose.yml
       interval: 5s
       timeout: 5s
       retries: 30
-</code></pre></div>
-<div class="nota"><p>Defina a senha do banco antes de subir pela primeira vez: depois, mudar só este arquivo não muda a senha dentro do MySQL. E guarde uma cópia do arquivo fora do servidor: sem o <code>HMAIL_SEGREDO</code>, o painel precisa ser configurado de novo.</p></div>
-
-<h2 id="subir">2. Subir o Hmail</h2>
-<p>O arquivo agora tem senhas, então o primeiro comando deixa só o root lê-lo.</p>
-<div class="bloco"><pre><code>chmod 600 docker-compose.yml
-docker compose up -d
-curl -s http://127.0.0.1:8090/api/saude
-</code></pre></div>
-<p>O último comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
-<p>O servidor não conseguiu baixar a imagem, ou você prefere compilar do código? Rode isto e repita o <code>docker compose up -d</code>:</p>
-<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.8.0 https://github.com/AprendendoLinux/hmail.git#v0.8.0
-</code></pre></div>
-<p>Usa o Portainer? Cole o mesmo texto em uma stack, trocando <code>./</code> por <code>/srv/hmail/</code>.</p>
-
-<h2 id="endereco">3. Dar um endereço com HTTPS</h2>
-<p>O Hmail não atende HTTPS sozinho: um proxy reverso faz isso na frente dele. Escolha o caminho que combina com o seu servidor.</p>
-<h3>Só tenho o mailcow neste servidor</h3>
-<p>O próprio mailcow pode servir de proxy. Ligue o Hmail à rede dele, acrescentando ao final do serviço <code>hmail</code> e do arquivo:</p>
-<div class="bloco"><span>docker-compose.yml: acrescentar</span><pre><code>services:
-  hmail:
-    networks: [default, mailcow]
 
 networks:
-  mailcow:
+  interna:
+  proxy:
     external: true
-    name: mailcowdockerized_mailcow-network
+    name: TROQUE_A_REDE
 </code></pre></div>
+<p>Antes de criar, troque os três valores que começam com <code>TROQUE</code>:</p>
+<ul>
+<li><code>TROQUE_O_SEGREDO</code>: um texto qualquer de pelo menos 32 letras e números, que protege as senhas guardadas. O gerador de um cofre de senhas serve.</li>
+<li><code>TROQUE_A_SENHA</code>: invente uma senha para o banco, só com letras e números. Ela aparece em <b>dois lugares</b> e precisa ser igual nos dois.</li>
+<li><code>TROQUE_A_REDE</code>: a rede do Docker onde está o seu proxy, o programa que atende o HTTPS. Se só há o mailcow no servidor, é <code>mailcowdockerized_mailcow-network</code>. Se você usa o Nginx Proxy Manager, abra o contêiner dele em <b>Containers</b>: o nome está no fim da página, em <b>Connected Networks</b>.</li>
+</ul>
+<figure><img src="/img/portainer-stack.webp" width="2000" height="1750" loading="lazy" alt="Tela de criar uma stack no Portainer, com o nome hmail e o texto colado no editor"></figure>
+<p>Clique em <b>Deploy the stack</b>. Na primeira vez leva um ou dois minutos, até o banco se preparar. O Hmail cria as tabelas sozinho. Em <b>Containers</b>, o <code>hmail</code> e o <code>hmail-banco</code> devem aparecer como <b>healthy</b>.</p>
+<div class="nota"><p>Guarde uma cópia deste texto, já preenchido, fora do servidor. Sem o <code>HMAIL_SEGREDO</code>, o painel precisa ser configurado de novo. E a senha do banco só pode ser escolhida antes da primeira vez: mudar só a stack não muda a senha dentro do MySQL.</p></div>
+
+<h2 id="endereco">2. Dar um endereço com HTTPS</h2>
+<p>Escolha o caminho que combina com o seu servidor.</p>
+<h3>Uso o Nginx Proxy Manager</h3>
+<ol>
+<li>Em <b>Hosts</b>, <b>Proxy Hosts</b>, crie um para <code>webmail.empresa.com.br</code>.</li>
+<li>Destino: <code>http</code>, <code>hmail</code>, porta <code>8080</code>.</li>
+<li>Na aba <b>SSL</b>, peça um certificado e ligue <b>Force SSL</b>.</li>
+</ol>
+<h3>Só tenho o mailcow neste servidor</h3>
+<p>O próprio mailcow serve de proxy. No servidor, crie este arquivo com o seu endereço:</p>
 <div class="bloco"><span>/opt/mailcow-dockerized/data/conf/nginx/hmail.conf</span><pre><code>server {
   listen 443 ssl;
   listen [::]:443 ssl;
@@ -116,36 +106,36 @@ networks:
 }
 </code></pre></div>
 <p>Depois inclua o endereço no certificado do mailcow e recarregue:</p>
-<div class="bloco"><pre><code>cd /srv/hmail &amp;&amp; docker compose up -d
-cd /opt/mailcow-dockerized
+<div class="bloco"><pre><code>cd /opt/mailcow-dockerized
 # em mailcow.conf: ADDITIONAL_SAN=webmail.empresa.com.br
 nano mailcow.conf
 docker compose up -d
 docker compose restart nginx-mailcow
 </code></pre></div>
-<h3>Já uso o Nginx Proxy Manager</h3>
-<p>Coloque os dois na mesma rede do Docker e crie um <i>Proxy Host</i>: destino <code>http</code>, <code>hmail</code>, porta <code>8080</code>. Na aba SSL, peça o certificado e ligue <i>Force SSL</i>.</p>
 <h3>Uso outro proxy</h3>
 <p>Ele precisa repassar o <code>Host</code> original e o <code>X-Forwarded-For</code>, aceitar corpos de 40 MB e não guardar as respostas em memória antes de entregar, por causa do aviso de mensagem nova.</p>
 
-<h2 id="painel">4. Entrar no painel pela primeira vez</h2>
+<h2 id="painel">3. Entrar no painel pela primeira vez</h2>
 <ol>
-<li>Abra <code>https://webmail.empresa.com.br/admin</code>.</li>
-<li>O painel pede um código que só quem administra o servidor consegue ver:
-<div class="bloco"><pre><code>docker logs hmail 2&gt;&amp;1 | grep codigo
-</code></pre></div></li>
+<li>Abra <code>https://webmail.empresa.com.br/admin</code>. O painel pede um código que só quem administra o servidor consegue ver.</li>
+<li>No Portainer, em <b>Containers</b>, abra o <code>hmail</code> e clique em <b>Logs</b>. O código está no fim de uma linha, depois de <code>codigo=</code>.</li>
 <li>Digite o código e crie o seu usuário e senha. Essa conta é só do painel, separada das caixas de e-mail.</li>
 </ol>
 <figure><img src="/img/painel-codigo.webp" width="2000" height="1440" loading="lazy" alt="Primeiro acesso ao painel, pedindo o código"></figure>
+<p>Daqui em diante, tudo é pelo painel e vale na hora, sem mexer na stack.</p>
 
-<h2 id="servidor">5. Servidor de e-mail e domínios</h2>
-<p>Em <b>Servidor de e-mail</b>, digite o endereço do mailcow, como <code>https://mail.empresa.com.br</code>, e clique em <b>Preencher tudo</b>. Teste cada linha e salve.</p>
+<h2 id="servidor">4. Ligar ao mailcow</h2>
+<h3>Servidor de e-mail</h3>
+<p>Digite o endereço do mailcow, como <code>https://mail.empresa.com.br</code>, e clique em <b>Preencher tudo</b>. Teste cada linha e salve.</p>
 <figure><img src="/img/painel-servidor.webp" width="2000" height="1180" loading="lazy" alt="Servidor de e-mail no painel, com os testes aprovados"><figcaption>Use o nome público do mailcow: é ele que está no certificado.</figcaption></figure>
-<p>Em <b>Domínios</b>, ligue cada endereço de webmail a um domínio de e-mail. Em <code>webmail.empresa.com.br</code>, a pessoa digita só <code>maria</code> e entra como <code>maria@empresa.com.br</code>. Para atender outra empresa, acrescente o endereço dela aqui e no proxy.</p>
-<p>Em <b>Segurança</b>, clique em <b>Detectar</b> e salve. O Hmail acha a rede do seu proxy e a Cloudflare, se o site passar por ela, e passa a ver o endereço real de cada pessoa. Sem isso, os erros de senha de uma podem bloquear as outras. A lista de endereços da Cloudflare é pública e não pede chave de API.</p>
+<h3>Domínios</h3>
+<p>Ligue cada endereço de webmail a um domínio de e-mail. Em <code>webmail.empresa.com.br</code>, a pessoa digita só <code>maria</code> e entra como <code>maria@empresa.com.br</code>. Para atender outra empresa, acrescente o endereço dela aqui e no proxy.</p>
+<h3>Segurança</h3>
+<p>Clique em <b>Detectar</b> e salve. O Hmail acha sozinho a rede do seu proxy e a Cloudflare, se o site passar por ela. Assim ele vê o endereço real de cada pessoa, e quem erra a senha várias vezes é bloqueado sem atingir as outras. Nesta tela você também escolhe quantos erros bloqueiam. A Cloudflare não precisa de chave de API.</p>
+<figure><img src="/img/painel-seguranca.webp" width="2000" height="1980" loading="lazy" alt="Tela Segurança do painel, com o bloqueio por erros de senha, o botão Detectar e a opção da Cloudflare"><figcaption>Confira se o endereço mostrado é o da sua internet.</figcaption></figure>
 <p>Neste ponto o webmail já funciona. Os próximos passos ligam as senhas e os contatos.</p>
 
-<h2 id="senhas">6. Troca e recuperação de senha</h2>
+<h2 id="senhas">5. Troca e recuperação de senha</h2>
 <ol>
 <li>No mailcow, abra <b>Sistema</b>, <b>Configuração</b>, <b>Acesso</b> e a parte da <b>API</b>. Crie uma chave de <b>leitura e escrita</b>.</li>
 <li>No Hmail, em <b>Senhas</b>, cole a chave, confira o endereço do mailcow e clique em <b>Testar</b>. Se o mailcow recusar, a mensagem mostra o IP que ele viu: libere esse IP na mesma tela do mailcow e salve.</li>
@@ -156,13 +146,13 @@ docker compose restart nginx-mailcow
 <p>A partir daí aparece <b>Esqueceu a senha?</b> na tela de entrada. O link vai para o e-mail de segurança que cada pessoa cadastra no perfil. Se ela já tinha um e-mail de recuperação no mailcow, ele vale também.</p>
 <div class="nota"><p>Essa chave administra o mailcow inteiro. Libere só o IP do Hmail e guarde-a como guarda a senha de administrador. No banco do Hmail ela fica cifrada.</p></div>
 
-<h2 id="mailcow">7. Ajustes no mailcow</h2>
+<h2 id="mailcow">6. Ajustes no mailcow</h2>
 <h3>Contatos</h3>
 <p>Cada caixa precisa do acesso <b>CalDAV/CardDAV</b>: em <b>E-mail</b>, <b>Configuração</b>, <b>Caixas</b>, edite a caixa e marque em <b>Protocolos permitidos</b>. Para as próximas já nascerem assim, marque no modelo (<i>template</i>) das caixas.</p>
-<h3>Bloqueio por erros de senha</h3>
-<p>Todas as entradas chegam ao mailcow com o IP do Hmail. No mesmo servidor não há problema. Em <b>servidores separados</b>, coloque o IP do Hmail na lista de permissões do Fail2ban do mailcow. Sem isso, poucos erros de senha bloqueiam todo mundo. O Hmail tem os próprios limites: 8 erros por conta e 20 por IP a cada 15 minutos. Para mudar ou desligar, abra <b>Segurança</b> no painel.</p>
+<h3>Mailcow em outro servidor</h3>
+<p>Todas as entradas chegam ao mailcow com o IP do Hmail. Coloque esse IP na lista de permissões do <b>Fail2ban</b> do mailcow. Sem isso, poucos erros de senha bloqueiam todo mundo. Com os dois no mesmo servidor, não precisa.</p>
 
-<h2 id="conferir">8. Conferir</h2>
+<h2 id="conferir">7. Conferir</h2>
 <ul>
 <li>Entre com uma caixa em <code>https://webmail.empresa.com.br</code>.</li>
 <li>Mande uma mensagem para fora e responda de lá. Ela deve aparecer sozinha, sem recarregar.</li>
@@ -170,21 +160,30 @@ docker compose restart nginx-mailcow
 </ul>
 
 <h2 id="atualizar">Atualizar e voltar atrás</h2>
-<p>Troque o número da imagem no <code>docker-compose.yml</code> e suba de novo:</p>
-<div class="bloco"><pre><code>cd /srv/hmail
-docker compose pull
-docker compose up -d
-</code></pre></div>
+<ol>
+<li>No Portainer, em <b>Stacks</b>, abra a <code>hmail</code> e vá para <b>Editor</b>.</li>
+<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.8.0</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
+<li>Clique em <b>Update the stack</b> e confirme.</li>
+</ol>
 <p>As pessoas continuam conectadas. Para voltar, ponha o número anterior e repita. Use sempre um número de versão, e não <code>latest</code>, para saber o que está rodando.</p>
 
 <h2 id="copia">Cópia de segurança</h2>
-<p>As mensagens ficam no mailcow, então a cópia dele é a que importa mais. Do Hmail, guarde o banco (perfis, fotos, assinaturas, cores, envios programados e ajustes) e o <code>docker-compose.yml</code>, que tem as senhas.</p>
+<p>As mensagens ficam no mailcow, então a cópia dele é a que importa mais. Do Hmail, guarde o texto da stack e o banco, que tem os perfis, fotos, assinaturas, cores, envios programados e ajustes do painel. No servidor, como root:</p>
 <div class="bloco"><pre><code>cd /srv/hmail
 docker exec hmail-banco sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespaces --single-transaction -u hmail hmail' | gzip &gt; hmail-$(date +%F).sql.gz
 </code></pre></div>
 
+<h2 id="terminal">Sem o Portainer</h2>
+<p>O texto da stack é um <code>docker-compose.yml</code> comum. Salve-o já preenchido em <code>/srv/hmail/docker-compose.yml</code> e, como root, suba:</p>
+<div class="bloco"><pre><code>cd /srv/hmail
+chmod 600 docker-compose.yml
+docker compose up -d
+docker logs hmail 2&gt;&amp;1 | grep codigo
+</code></pre></div>
+<p>A última linha mostra o código do primeiro acesso. Para atualizar, troque o número da imagem no arquivo e repita o <code>docker compose up -d</code>. O resto do manual é igual.</p>
+
 <h2 id="variaveis">Variáveis</h2>
-<p>O painel cuida do dia a dia. No compose ficam só estas:</p>
+<p>Quase tudo fica no painel. Na stack, só estas:</p>
 <div class="rola"><table>
 <thead><tr><th scope="col">Variável</th><th scope="col">Para que serve</th></tr></thead>
 <tr><td><code>DBSERVER</code></td><td>Servidor MySQL. Obrigatória.</td></tr>
@@ -193,27 +192,31 @@ docker exec hmail-banco sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespa
 <tr><td><code>DBUSER</code></td><td>Usuário do banco. Obrigatória.</td></tr>
 <tr><td><code>DBPASSWD</code></td><td>Senha do banco. Obrigatória.</td></tr>
 <tr><td><code>HMAIL_SEGREDO</code></td><td>Protege as senhas guardadas. Pelo menos 32 caracteres. Obrigatória.</td></tr>
-<tr><td><code>HMAIL_PROXIES_CONFIAVEIS</code></td><td>Opcional. Redes de onde o proxy chega, separadas por vírgula. É mais fácil usar <b>Segurança</b>, no painel.</td></tr>
+<tr><td><code>TZ</code></td><td>Fuso horário dos registros.</td></tr>
 <tr><td><code>HMAIL_ESCUTA</code></td><td>Porta dentro do contêiner. Padrão: <code>:8080</code>.</td></tr>
 <tr><td><code>HMAIL_COOKIE_SEGURO</code></td><td><code>nao</code> só para testar sem HTTPS.</td></tr>
 </table></div>
-<p>Prefere deixar uma senha fora do compose? Acrescente <code>_ARQUIVO</code> ao nome da variável e informe o caminho de um arquivo dentro do contêiner.</p>
+<p><b>Já tem um MySQL?</b> Tire o serviço <code>banco</code> e o <code>depends_on</code>, crie um banco e um usuário só para o Hmail e informe os dados dele nas variáveis <code>DB</code>.</p>
 
 <h2 id="problemas">Problemas comuns</h2>
+<h3>A stack não sobe e reclama da rede</h3>
+<p>O nome em <code>TROQUE_A_REDE</code> não existe. Confira em <b>Networks</b>, no Portainer.</p>
+<h3>O contêiner hmail fica reiniciando</h3>
+<p>Abra <b>Logs</b>: a última linha diz o que falta. O mais comum é o <code>HMAIL_SEGREDO</code> com menos de 32 caracteres ou a senha do banco diferente nos dois lugares.</p>
 <h3>“Este endereço não está cadastrado no Hmail”</h3>
 <p>O endereço aberto no navegador não está em <b>Domínios</b>, ou o proxy não está repassando o <code>Host</code> original.</p>
 <h3>Perdi a senha do painel</h3>
+<p>No servidor, rode o comando abaixo e abra <code>/admin</code> de novo: um código novo aparece nos <b>Logs</b>. Os ajustes não mudam.</p>
 <div class="bloco"><pre><code>docker exec hmail /hmail esquecer-admins
 </code></pre></div>
-<p>Abra <code>/admin</code> de novo: um código novo aparece no registro. Os ajustes não mudam.</p>
 <h3>O teste da API diz que o IP não foi liberado</h3>
 <p>Copie o IP da mensagem para a chave, no mailcow. No mesmo servidor, ele costuma ser o endereço interno da rede do Docker, e não o IP público.</p>
 <h3>Os contatos aparecem desligados</h3>
-<p>Falta o acesso CalDAV/CardDAV na caixa: veja o <a href="#mailcow">passo 7</a>.</p>
+<p>Falta o acesso CalDAV/CardDAV na caixa: veja o <a href="#mailcow">passo 6</a>.</p>
 <h3>Mensagens novas só aparecem ao recarregar</h3>
 <p>O proxy está guardando as respostas. No nginx, confira se não há <code>proxy_ignore_headers X-Accel-Buffering</code> e aumente o <code>proxy_read_timeout</code>.</p>
 <h3>Quero desinstalar</h3>
-<p>Rode <code>docker compose down</code> em <code>/srv/hmail</code> e apague a pasta. As mensagens, pastas e filtros continuam no mailcow.</p>
+<p>No Portainer, apague a stack <code>hmail</code>. Depois, no servidor, apague a pasta <code>/srv/hmail</code>, que tem o banco e as cópias. As mensagens, pastas e filtros continuam no mailcow.</p>
 </main>
 </article>
 </div>

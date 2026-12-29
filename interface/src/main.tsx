@@ -24,7 +24,7 @@ function App() {
   }, []);
   useEffect(() => { quandoSair(() => setEu(null)); carregar(); }, [carregar]);
   const [link, setLink] = useState(linkDeSenha); // veio do e-mail de recuperação
-  useEffect(() => { const f = () => linkDeSenha() && setLink(linkDeSenha()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const f = () => linkDeSenha() && setLink(linkDeSenha()); addEventListener("hashchange", f); f(); return () => removeEventListener("hashchange", f); }, []);
   if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>Tentar de novo</button></div>;
   if (!cfg || eu === undefined) return <div className="cheia"><img src="/hmail.svg" alt="Abrindo o Hmail" width="72" className="pulsa" /></div>;
   if (link) return <Redefinir cfg={cfg} link={link} sair={async () => { history.replaceState(null, "", "/"); await carregar(); setLink(""); }} />;

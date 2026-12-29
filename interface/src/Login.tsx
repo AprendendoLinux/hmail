@@ -102,7 +102,7 @@ function Recuperar({ voltar, entrou }: { voltar: () => void; entrou: () => Promi
   return (
     <form key="criar" onSubmit={fazer(async (d) => { await criarSenha(d, { email, codigo: d.get("codigo") }); await entrou(); })}>
       <h1>Confira o seu e-mail</h1>
-      <p>Se <strong>{email}</strong> for o e-mail de segurança de uma conta, a mensagem chega em instantes. <strong>Abra o link que está nela</strong> ou digite aqui o código. Os dois valem por 15 minutos.</p>
+      <p>Mandamos uma mensagem para <strong>{email}</strong>. Abra o link que está nela ou digite aqui o código. Os dois valem por 15 minutos.</p>
       <label htmlFor="codigo">Código</label>
       <div className="campo"><input id="codigo" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={12} autoFocus required /></div>
       <SenhasNovas />

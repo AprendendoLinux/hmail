@@ -278,9 +278,9 @@ def conta():
 
     # recuperação
     f = Api(20000)
-    r1, r2 = f("POST", "/recuperar", {"email": "ninguem@empresa-b.test"}), None
-    r2 = f("POST", "/recuperar", {"email": JOEL})
-    ok("a resposta não conta se o endereço está cadastrado", r1 == r2 and r1[0] == 200, (r1, r2))
+    s, r = f("POST", "/recuperar", {"email": "ninguem@empresa-b.test"})
+    ok("e-mail de segurança que ninguém cadastrou: diz que não existe", s == 404 and "não existe" in r["erro"], (s, r))
+    r2 = f("POST", "/recuperar", {"email": JOEL}); ok("o cadastrado é aceito", r2[0] == 200, r2)
     cod, x = codigo(mj)
     ok("o código de recuperação chega ao e-mail de segurança", LIA in x.get_body(("plain",)).get_content())
     s, r = f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": "1234 5678", "nova": N2})
@@ -318,7 +318,7 @@ def recuperar():
     garantir_caixa("lia"); garantir_caixa(NOVA.split("@")[0]); mh = imap(HUGO); VISTOS.update(codigos(mh))
     a, b = Api(20000), Api(20001)
     def pedir(email, n, api=a):
-        s, r = api("POST", "/recuperar", {"email": email}); assert s == 200, r
+        s, r = api("POST", "/recuperar", {"email": email}); assert s == (200 if n else 404), (s, r)
         novos = {}
         try: esperar(lambda: novos.update({k: v for k, v in codigos(mh).items() if k not in VISTOS}) or len(novos) >= max(n, 1), 25 if n else 8, .5)
         except AssertionError: pass
@@ -343,8 +343,9 @@ def recuperar():
         s, z = conf(email=" Hugo@empresa-b.test ", codigo=r[LIA][0], nova=SENHA + "x"); ok("com várias contas, o código acha a dona", s == 200 and z["email"] == LIA, z)
         ok("e só a senha dela muda", Api(20000).entrar("gil")[0] == 200 and Api(20000).entrar("lia", SENHA + "x")[0] == 200)
         seg(GIL, "outra@fora.test"); ok("se o endereço mudou depois, o link antigo não vale", conf(link=link(r[GIL][1]), nova=N1)[0] == 400 and Api(20000).entrar("gil")[0] == 200)
-        r = pedir(NOVA, 1); ok("quem digita o próprio endereço recebe no de segurança", set(r) == {NOVA}, list(r))
-        seg(NOVA, ""); ok("sem e-mail de segurança, nada é mandado", pedir(NOVA, 0) == {})
+        s, z = a("POST", "/recuperar", {"email": NOVA}); ok("quem digita a própria conta é orientado a usar a outra", s == 404 and "outra conta" in z["erro"], z)
+        seg(NOVA, ""); seg(LIA, ""); ok("endereço que deixou de ser usado não existe mais", pedir(HUGO, 0) == {})
+        seg(NOVA, HUGO); r = [a("POST", "/recuperar", {"email": HUGO}) for _ in range(3)]; ok("na quarta mensagem em uma hora, pede para esperar", [x[0] for x in r] == [200, 200, 429] and "já mandamos" in r[2][1]["erro"], r)
         for e in ("lia", "x@y", "a@b.test\r\nBcc: c@d.test", ""): assert a("POST", "/recuperar", {"email": e})[0] == 400, e
         ok("endereço incompleto ou com truque é recusado", True)
         ok("muitos pedidos são barrados", any(a("POST", "/recuperar", {"email": "ninguem@fora.test"})[0] == 429 for _ in range(12)))

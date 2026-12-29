@@ -48,6 +48,11 @@ async function painel() {
   await p.getByRole("button", { name: "Descartar mudanças" }).click(); const de = p.getByLabel("Remetente", { exact: true }), salvar = p.getByRole("button", { name: "Salvar remetente" });
   await de.fill("a@b"); await salvar.click(); await p.locator("[role=alert]", { hasText: "completo" }).waitFor(); ok("remetente incompleto é explicado", true);
   await de.fill(`noreply-${U}@mail.fora.test`); await p.getByLabel(/recuperação de senha do mailcow/).uncheck(); await salvar.click(); ok("salva o remetente", await aviso(p, "Remetente salvo") && await p.getByText("Ligado:").isVisible() && await p.getByText("não tem SPF").isVisible()); await p.foto("adm-remetente");
+  await p.getByLabel(/recuperação de senha do mailcow/).check(); const previa = p.frameLocator(".previa-carta"); await previa.getByText("Criar senha nova").waitFor(); const fundo = () => previa.locator("body").evaluate((x) => getComputedStyle(x).backgroundColor);
+  ok("a prévia começa no tema do painel", (await fundo()) === "rgb(246, 247, 252)" && await previa.locator("img").evaluate((x) => x.naturalWidth > 0)); await p.locator(".previa-carta").scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await p.foto("adm-carta-clara");
+  await p.getByLabel("Escuro").check(); for (let i = 0; i < 40 && (await fundo().catch(() => "")) !== "rgb(20, 21, 27)"; i++) await p.waitForTimeout(100); ok("e muda na hora para o escuro", (await fundo()) === "rgb(20, 21, 27)"); await p.foto("adm-carta-escura");
+  await salvar.click(); await d.getByRole("button", { name: "Cancelar" }).click(); ok("avisa antes de trocar os textos do mailcow", !(await d.count())); await salvar.click(); await p.foto("adm-carta-aviso"); await d.getByRole("button", { name: "Substituir" }).click();
+  ok("salva no mailcow", await aviso(p, "no mailcow")); await p.reload(); await p.getByLabel("Escuro").waitFor(); ok("a escolha continua depois de recarregar", await p.getByLabel("Escuro").isChecked() && await p.getByLabel(/identidade visual/).isChecked());
   await p.getByLabel("Mandar uma mensagem de teste para").fill("lia@empresa-a.test"); await p.getByRole("button", { name: "Enviar teste" }).click(); await p.locator(".situacao.ok", { hasText: "enviada" }).waitFor(); ok("envia o teste", true);
   await ir("Contas"); await p.locator(".itens li").first().waitFor(); await p.getByLabel("Procurar conta").fill("lia@"); ok("procura uma conta", (await p.locator(".itens li").count()) === 1); await p.getByLabel("Procurar conta").fill(""); await p.foto("adm-contas");
   await ir("Administradores"); await p.getByRole("button", { name: "Adicionar administrador" }).click(); await d.getByLabel("Usuário").fill("ajuda-" + U); await d.getByLabel(/^Senha/).fill(FORTE); await d.getByLabel("Repita a senha").fill(FORTE); await d.getByRole("button", { name: "Adicionar" }).click(); await p.locator(".itens li", { hasText: "ajuda-" + U }).waitFor(); await p.foto("adm-admins");
@@ -60,10 +65,10 @@ async function painel() {
 }
 
 async function celular() {
-  const p = await pagina({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: motor !== "firefox" }); await p.addInitScript(() => localStorage.setItem("hmail.tema", "escuro"));
+  const p = await pagina({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: motor !== "firefox" }); await p.addInitScript(() => { if (window === top) localStorage.setItem("hmail.tema", "escuro"); });
   await p.goto(RAIZ + "admin"); await p.getByLabel("Usuário").fill("chefe"); await p.getByLabel("Senha", { exact: true }).fill(FORTE); await p.getByRole("button", { name: "Entrar" }).click(); await p.locator(".numeros").waitFor();
   let larga = "";
-  for (const a of ["resumo", "dominios", "servidor", "mailcow", "contas", "admins"]) { await p.goto(RAIZ + "admin#" + a); await p.waitForTimeout(500); await p.foto("adm-cel-" + a); if (!(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector(".painel").scrollWidth <= innerWidth))) larga += a + " "; }
+  for (const a of ["resumo", "dominios", "servidor", "mailcow", "contas", "admins"]) { await p.goto(RAIZ + "admin#" + a); await p.waitForTimeout(500); if (a === "mailcow") { await p.getByLabel(/recuperação de senha do mailcow/).check(); await p.locator(".previa-carta").scrollIntoViewIfNeeded(); await p.waitForTimeout(500); } await p.foto("adm-cel-" + a); if (!(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector(".painel").scrollWidth <= innerWidth))) larga += a + " "; }
   ok("as seis telas cabem no celular", !larga, larga); ok("sem erros no console (celular)", !p.erros.length, p.erros); await p.context().close();
 }
 

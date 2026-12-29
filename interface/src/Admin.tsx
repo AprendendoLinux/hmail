@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { api, ler, quandoSair } from "./api";
 import { Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
 import { conferirNovas, Formulario, Senha } from "./Perfil";
+import type { Tema } from "./tema";
 import { dataCompleta } from "./util";
 
 interface Estado { criar: boolean; usuario: string; versao: string }
 interface Dominio { host: string; dominio: string; nome: string }
-interface Ajustes { imap: string; smtp: string; sieve: string; inseguro: boolean; dav: string; davInseguro: boolean; mailcow: string; avisos: string; remetente: string; dominios: Dominio[] }
+interface Ajustes { imap: string; smtp: string; sieve: string; inseguro: boolean; dav: string; davInseguro: boolean; mailcow: string; avisos: string; remetente: string; temaEmails: Tema | ""; noMailcow: boolean; visualHmail: boolean; dominios: Dominio[] }
 interface Tela { ajustes: Ajustes; temChave: boolean; temSenha: boolean; alterado: string | null; por: string; temInicial: boolean; semSPF?: boolean }
 type Segredos = { mailcowChave?: string };
 interface Servico { que: string; ligado: boolean; ok: boolean; detalhe: string }
@@ -206,26 +207,49 @@ function Servidor({ tela, salvar }: Base) {
   );
 }
 
+const TEMAS: [Tema, string][] = [["claro", "Claro"], ["escuro", "Escuro"], ["auto", "Automático"]];
+
+/** O tema da carta que o mailcow manda e como ela fica. */
+function Carta({ tema, mudar }: { tema: Tema; mudar: (t: Tema) => void }) {
+  const [html, setHtml] = useState("");
+  useEffect(() => { let vale = true; ler<{ html: string }>("/admin/carta?tema=" + tema).then((x) => { if (vale) setHtml(x.html); }, () => {}); return () => { vale = false; }; }, [tema]);
+  return (
+    <>
+      <fieldset className="opcoes temas"><legend>Tema do e-mail</legend>{TEMAS.map(([v, t]) => <label key={v} className="opcao"><input type="radio" name="tema-carta" checked={tema === v} onChange={() => mudar(v)} /><span>{t}</span></label>)}</fieldset>
+      {tema === "auto" && <p className="explica">Segue o aparelho de quem recebe. Alguns programas de e-mail, como o Gmail, mostram sempre o claro.</p>}
+      <iframe className="previa-carta" title="Como fica o e-mail" sandbox="" srcDoc={html} />
+    </>
+  );
+}
+
 /** O remetente dos e-mails de recuperação. A caixa que envia, com a permissão dela, é por conta do Hmail. */
 function Remetente({ tela, atualizar, avisar }: { tela: Tela; atualizar: (t: Tela) => void; avisar: (t: string) => void }) {
-  const a = tela.ajustes, ligado = tela.temSenha && !!a.mailcow, [email, setEmail] = useState(a.remetente || "noreply@" + new URL(a.mailcow).hostname), [junto, setJunto] = useState(!ligado);
-  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [para, setPara] = useState(""), [r, setR] = useState<{ ok: boolean; t: string }>();
+  const a = tela.ajustes, ligado = tela.temSenha && !!a.mailcow, [email, setEmail] = useState(a.remetente || "noreply@" + new URL(a.mailcow).hostname);
+  const [junto, setJunto] = useState(a.noMailcow), [visual, setVisual] = useState(a.visualHmail || !a.noMailcow), [tema, setTema] = useState<Tema>(a.temaEmails || (localStorage.getItem("hmail.tema") as Tema | null) || "claro");
+  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [certeza, setCerteza] = useState(false), [para, setPara] = useState(""), [r, setR] = useState<{ ok: boolean; t: string }>();
   const salvar = async () => {
-    setErro(""); setR(undefined); setIndo(true);
-    try { atualizar(await api<Tela>("POST", "/admin/remetente", { email, mailcow: junto })); avisar(junto ? "Remetente salvo no Hmail e no mailcow." : "Remetente salvo."); } catch (e) { setErro((e as Error).message); }
+    setErro(""); setR(undefined); setIndo(true); setCerteza(false);
+    try { atualizar(await api<Tela>("POST", "/admin/remetente", { email, mailcow: junto, visual, tema })); avisar(junto ? "Salvo no Hmail e no mailcow." : "Remetente salvo."); } catch (e) { setErro((e as Error).message); }
     setIndo(false);
   };
   const testar = async () => { setR(undefined); try { setR({ ok: true, t: (await api<{ detalhe: string }>("POST", "/admin/testar", { que: "avisos", para })).detalhe }); } catch (e) { setR({ ok: false, t: (e as Error).message }); } };
   return (
-    <form onSubmit={(e) => { e.preventDefault(); salvar(); }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (junto && !a.noMailcow) setCerteza(true); else salvar(); }}>
       <p className="explica">{ligado ? <>Ligado: os e-mails saem de <b>{a.remetente}</b>.</> : "Desligado: escolha o remetente e salve."}</p>
       <label htmlFor="a-remetente">Remetente</label><div className="campo"><input id="a-remetente" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} /></div>
       <p className="explica">Pode ser qualquer endereço, mesmo que ele não exista como caixa. O Hmail cria e libera no mailcow o que precisar para enviar por ele.</p>
       <label className="opcao"><input type="checkbox" checked={junto} onChange={(e) => setJunto(e.target.checked)} />
-        <span><strong>Usar também na recuperação de senha do mailcow</strong><small>Grava este remetente no mailcow, em Sistema &gt; Configuração &gt; Opções &gt; Configurações de senha, e volta o assunto e os textos de lá ao padrão. O mailcow não informa o que já está configurado: se você personalizou esses textos, deixe desmarcado.</small></span></label>
+        <span><strong>Usar também na recuperação de senha do mailcow</strong><small>Vale para quem clica em “Esqueceu a senha?” na página do próprio mailcow. Substitui o remetente, o assunto e os textos que estiverem lá.</small></span></label>
+      {junto && <div className="dentro">
+        <label className="opcao"><input type="checkbox" checked={visual} onChange={(e) => setVisual(e.target.checked)} />
+          <span><strong>Com a identidade visual do Hmail</strong><small>Em português, com o logotipo e as cores daqui. Desmarcado: o texto padrão do mailcow, em inglês.</small></span></label>
+        {visual && <Carta tema={tema} mudar={setTema} />}
+      </div>}
       {tela.semSPF && <Situacao estado="ruim">O domínio {a.remetente.split("@")[1]} não tem SPF no DNS: os e-mails podem ir para o spam.</Situacao>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="pe-salvar"><button className="cheio" disabled={indo}>{indo ? "Salvando..." : "Salvar remetente"}</button></div>
+      {certeza && <Dialogo titulo="Substituir os textos do mailcow?" fechar={() => setCerteza(false)}><p>O remetente, o assunto e os textos que estão hoje na recuperação de senha do mailcow serão trocados, e o Hmail não tem como trazê-los de volta. Se você personalizou algo lá, copie antes em <b>Sistema &gt; Configuração &gt; Opções &gt; Configurações de senha</b>.</p>
+        <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setCerteza(false)}>Cancelar</button><button type="button" className="cheio" onClick={salvar}>Substituir</button></div></Dialogo>}
       {ligado && <><label htmlFor="a-para">Mandar uma mensagem de teste para</label>
         <div className="linha-teste"><div className="campo"><input id="a-para" type="email" value={para} onChange={(e) => { setPara(e.target.value); setR(undefined); }} placeholder="voce@gmail.com" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (para) testar(); } }} /></div>
           <button type="button" className="contorno" disabled={!para} onClick={testar}>Enviar teste</button></div>

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -154,7 +155,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		if err := a.sv().Avisos.Enviar(e.Email, correio.Carta{Assunto: "Código do Hmail: " + cod, Texto: "Olá!\n\nVocê está cadastrando este endereço como e-mail de segurança da conta " + p.s.Email + ". Para confirmar, digite este código no Hmail:", Codigo: cod,
+		if err := a.enviarCarta(r.Context(), p.s.Email, e.Email, correio.Carta{Assunto: "Código do Hmail: " + cod, Texto: "Olá!\n\nVocê está cadastrando este endereço como e-mail de segurança da conta " + p.s.Email + ". Para confirmar, digite este código no Hmail:", Codigo: cod,
 			Fim: "Ele vale por 15 minutos. Se não foi você, ignore esta mensagem."}); err != nil {
 			return err
 		}
@@ -335,10 +336,25 @@ func (a *API) mandarRecuperacao(ctx context.Context, d config.Dominio, c mailcow
 		esquema = "http://"
 	}
 	// O endereço é o cadastrado, e não o que veio no pedido. O que fica depois do # não vai para registros.
-	return a.sv().Avisos.Enviar(c.Seguranca, correio.Carta{Assunto: "Crie uma senha nova para " + c.Email,
+	return a.enviarCarta(ctx, c.Email, c.Seguranca, correio.Carta{Assunto: "Crie uma senha nova para " + c.Email,
 		Texto: "Olá!\n\nRecebemos um pedido para criar uma senha nova para a conta " + c.Email + ".",
 		Botao: "Criar senha nova", Link: fmt.Sprintf("%s%s/#redefinir/%d.%s", esquema, d.Host, id, token), Codigo: cod,
 		Fim: "O link e o código valem por 15 minutos e só podem ser usados uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma. Ninguém da equipe vai pedir esse código."})
+}
+
+// enviarCarta manda um e-mail do Hmail sobre uma conta, no tema que a pessoa escolheu.
+func (a *API) enviarCarta(ctx context.Context, conta, para string, c correio.Carta) error {
+	cfg := a.sv().Cfg
+	_, dom, _ := strings.Cut(conta, "@")
+	c.Tema, c.Site = cfg.TemaEmails, cfg.Site(dom)
+	var j []byte
+	if a.Sessoes.BD.QueryRowContext(ctx, `SELECT preferencias FROM contas WHERE email = ?`, conta).Scan(&j) == nil && len(j) > 0 {
+		var p struct{ Tema string }
+		if json.Unmarshal(j, &p); p.Tema != "" {
+			c.Tema = p.Tema
+		}
+	}
+	return a.sv().Avisos.Enviar(para, c)
 }
 
 // contaDoEmail acha ou cria a conta no índice do Hmail.
@@ -602,7 +618,7 @@ func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
 			if para == "" {
 				continue
 			}
-			if err := a.sv().Avisos.Enviar(para, carta); err != nil {
+			if err := a.enviarCarta(context.Background(), email, para, carta); err != nil {
 				slog.Error("mandando o aviso de segurança", "erro", err)
 			}
 		}

@@ -30,7 +30,7 @@ nano docker-compose.yml
 </ul>
 <div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.7.0
+    image: ghcr.io/aprendendolinux/hmail:0.8.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -50,9 +50,6 @@ nano docker-compose.yml
       DBNAME: "hmail"
       DBUSER: "hmail"
       DBPASSWD: "TROQUE_A_SENHA"
-      # A rede de onde o proxy reverso chega. Sem ela, os limites contra
-      # tentativas de senha valem para todos juntos, e não por pessoa.
-      HMAIL_PROXIES_CONFIAVEIS: 172.16.0.0/12
 
   banco:
     image: mysql:8.4
@@ -81,7 +78,7 @@ curl -s http://127.0.0.1:8090/api/saude
 </code></pre></div>
 <p>O último comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
 <p>O servidor não conseguiu baixar a imagem, ou você prefere compilar do código? Rode isto e repita o <code>docker compose up -d</code>:</p>
-<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.7.0 https://github.com/AprendendoLinux/hmail.git#v0.7.0
+<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.8.0 https://github.com/AprendendoLinux/hmail.git#v0.8.0
 </code></pre></div>
 <p>Usa o Portainer? Cole o mesmo texto em uma stack, trocando <code>./</code> por <code>/srv/hmail/</code>.</p>
 
@@ -127,9 +124,9 @@ docker compose up -d
 docker compose restart nginx-mailcow
 </code></pre></div>
 <h3>Já uso o Nginx Proxy Manager</h3>
-<p>Coloque os dois na mesma rede do Docker e crie um <i>Proxy Host</i>: destino <code>http</code>, <code>hmail</code>, porta <code>8080</code>. Na aba SSL, peça o certificado e ligue <i>Force SSL</i>. Se o proxy não estiver em uma rede <code>172.16</code> a <code>172.31</code>, ajuste <code>HMAIL_PROXIES_CONFIAVEIS</code> para a rede dele.</p>
+<p>Coloque os dois na mesma rede do Docker e crie um <i>Proxy Host</i>: destino <code>http</code>, <code>hmail</code>, porta <code>8080</code>. Na aba SSL, peça o certificado e ligue <i>Force SSL</i>.</p>
 <h3>Uso outro proxy</h3>
-<p>Ele precisa repassar o <code>Host</code> original e o <code>X-Forwarded-For</code>, aceitar corpos de 40 MB e não guardar as respostas em memória antes de entregar, por causa do aviso de mensagem nova. Se o site passa pela Cloudflare, inclua também as <a href="https://www.cloudflare.com/ips/" target="_blank" rel="noopener noreferrer">faixas de IP dela</a> em <code>HMAIL_PROXIES_CONFIAVEIS</code>.</p>
+<p>Ele precisa repassar o <code>Host</code> original e o <code>X-Forwarded-For</code>, aceitar corpos de 40 MB e não guardar as respostas em memória antes de entregar, por causa do aviso de mensagem nova.</p>
 
 <h2 id="painel">4. Entrar no painel pela primeira vez</h2>
 <ol>
@@ -145,6 +142,7 @@ docker compose restart nginx-mailcow
 <p>Em <b>Servidor de e-mail</b>, digite o endereço do mailcow, como <code>https://mail.empresa.com.br</code>, e clique em <b>Preencher tudo</b>. Teste cada linha e salve.</p>
 <figure><img src="/img/painel-servidor.webp" width="2000" height="1180" loading="lazy" alt="Servidor de e-mail no painel, com os testes aprovados"><figcaption>Use o nome público do mailcow: é ele que está no certificado.</figcaption></figure>
 <p>Em <b>Domínios</b>, ligue cada endereço de webmail a um domínio de e-mail. Em <code>webmail.empresa.com.br</code>, a pessoa digita só <code>maria</code> e entra como <code>maria@empresa.com.br</code>. Para atender outra empresa, acrescente o endereço dela aqui e no proxy.</p>
+<p>Em <b>Segurança</b>, clique em <b>Detectar</b> e salve. O Hmail acha a rede do seu proxy e a Cloudflare, se o site passar por ela, e passa a ver o endereço real de cada pessoa. Sem isso, os erros de senha de uma podem bloquear as outras. A lista de endereços da Cloudflare é pública e não pede chave de API.</p>
 <p>Neste ponto o webmail já funciona. Os próximos passos ligam as senhas e os contatos.</p>
 
 <h2 id="senhas">6. Troca e recuperação de senha</h2>
@@ -162,7 +160,7 @@ docker compose restart nginx-mailcow
 <h3>Contatos</h3>
 <p>Cada caixa precisa do acesso <b>CalDAV/CardDAV</b>: em <b>E-mail</b>, <b>Configuração</b>, <b>Caixas</b>, edite a caixa e marque em <b>Protocolos permitidos</b>. Para as próximas já nascerem assim, marque no modelo (<i>template</i>) das caixas.</p>
 <h3>Bloqueio por erros de senha</h3>
-<p>Todas as entradas chegam ao mailcow com o IP do Hmail. No mesmo servidor não há problema. Em <b>servidores separados</b>, coloque o IP do Hmail na lista de permissões do Fail2ban do mailcow. Sem isso, poucos erros de senha bloqueiam todo mundo. O Hmail tem os próprios limites: 8 erros por conta e 20 por IP a cada 15 minutos.</p>
+<p>Todas as entradas chegam ao mailcow com o IP do Hmail. No mesmo servidor não há problema. Em <b>servidores separados</b>, coloque o IP do Hmail na lista de permissões do Fail2ban do mailcow. Sem isso, poucos erros de senha bloqueiam todo mundo. O Hmail tem os próprios limites: 8 erros por conta e 20 por IP a cada 15 minutos. Para mudar ou desligar, abra <b>Segurança</b> no painel.</p>
 
 <h2 id="conferir">8. Conferir</h2>
 <ul>
@@ -195,7 +193,7 @@ docker exec hmail-banco sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespa
 <tr><td><code>DBUSER</code></td><td>Usuário do banco. Obrigatória.</td></tr>
 <tr><td><code>DBPASSWD</code></td><td>Senha do banco. Obrigatória.</td></tr>
 <tr><td><code>HMAIL_SEGREDO</code></td><td>Protege as senhas guardadas. Pelo menos 32 caracteres. Obrigatória.</td></tr>
-<tr><td><code>HMAIL_PROXIES_CONFIAVEIS</code></td><td>Redes de onde o proxy chega, separadas por vírgula.</td></tr>
+<tr><td><code>HMAIL_PROXIES_CONFIAVEIS</code></td><td>Opcional. Redes de onde o proxy chega, separadas por vírgula. É mais fácil usar <b>Segurança</b>, no painel.</td></tr>
 <tr><td><code>HMAIL_ESCUTA</code></td><td>Porta dentro do contêiner. Padrão: <code>:8080</code>.</td></tr>
 <tr><td><code>HMAIL_COOKIE_SEGURO</code></td><td><code>nao</code> só para testar sem HTTPS.</td></tr>
 </table></div>

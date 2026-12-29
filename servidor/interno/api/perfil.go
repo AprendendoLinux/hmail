@@ -428,7 +428,7 @@ func (a *API) recuperarConfirmar(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		ip := a.ip(r)
-		if !a.porIP.tentar(ip) {
+		if !a.palpites.tentar(ip) {
 			return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
 		}
 		var id int64
@@ -442,7 +442,7 @@ func (a *API) recuperarConfirmar(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("recuperação de senha recusada", "ip", ip)
 			return err
 		}
-		a.porIP.perdoar(ip)
+		a.palpites.perdoar(ip)
 		if e.Nova == "" {
 			return responder(w, map[string]string{"email": email})
 		}
@@ -483,7 +483,7 @@ func (a *API) conferirSenha(r *http.Request, p pedido, senha string) error {
 	if senha == "" || len(senha) > 512 {
 		return erroStatus{http.StatusBadRequest, "digite a sua senha atual"}
 	}
-	if !a.porConta.tentar(p.s.Email) {
+	if !a.daSessao.tentar(p.s.Email) {
 		return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
 	}
 	err := a.conferir(p.s.Email, senha)
@@ -491,7 +491,7 @@ func (a *API) conferirSenha(r *http.Request, p pedido, senha string) error {
 		slog.Warn("senha atual recusada", "ip", a.ip(r))
 		return erroStatus{http.StatusForbidden, "a senha atual não confere"}
 	}
-	a.porConta.perdoar(p.s.Email)
+	a.daSessao.perdoar(p.s.Email)
 	return err
 }
 

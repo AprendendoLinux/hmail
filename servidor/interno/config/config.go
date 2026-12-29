@@ -39,18 +39,23 @@ type Ajustes struct {
 	NoMailcow    bool      `json:"noMailcow"`   // a recuperação de senha do mailcow usa o mesmo remetente
 	VisualHmail  bool      `json:"visualHmail"` // e os textos e o visual do Hmail
 	Dominios     []Dominio `json:"dominios"`
+	Redes        []string  `json:"redes"`       // de onde chegam os proxies; nulo: ainda não escolhido
+	Cloudflare   bool      `json:"cloudflare"`  // confia também nos endereços da Cloudflare
+	SemBloqueio  bool      `json:"semBloqueio"` // desliga o bloqueio por erros de senha
+	ErrosConta   int       `json:"errosConta"`  // erros que bloqueiam a conta; 0: o padrão
+	ErrosIP      int       `json:"errosIP"`     // e o endereço de onde vieram
 	MailcowChave string    `json:"-"`
 	AvisosSenha  string    `json:"-"`
 }
 
 type Config struct {
 	Ajustes
-	Escuta            string
-	BancoDSN          string
-	Segredo           []byte
-	CookieSeguro      bool
-	ProxiesConfiaveis []netip.Prefix
-	porHost           map[string]Dominio
+	Escuta       string
+	BancoDSN     string
+	Segredo      []byte
+	CookieSeguro bool
+	redes        []netip.Prefix
+	porHost      map[string]Dominio
 }
 
 // valor lê a variável ou, se houver NOME_ARQUIVO, o conteúdo desse arquivo. Assim as
@@ -133,15 +138,9 @@ func Ler() (*Config, error) {
 	if a.Dominios, err = lerDominios(os.Getenv("HMAIL_DOMINIOS")); err != nil {
 		return nil, err
 	}
-	for _, p := range strings.Split(os.Getenv("HMAIL_PROXIES_CONFIAVEIS"), ",") {
-		if p = strings.TrimSpace(p); p == "" {
-			continue
-		}
-		pre, err := netip.ParsePrefix(p)
-		if err != nil {
-			return nil, fmt.Errorf("HMAIL_PROXIES_CONFIAVEIS: %w", err)
-		}
-		c.ProxiesConfiaveis = append(c.ProxiesConfiaveis, pre)
+	a.Redes, a.Cloudflare = separarNuvem(strings.Split(os.Getenv("HMAIL_PROXIES_CONFIAVEIS"), ","))
+	if _, _, err := lerRedes(a.Redes); err != nil {
+		return nil, fmt.Errorf("HMAIL_PROXIES_CONFIAVEIS: %w", err)
 	}
 	return c.Com(a)
 }
@@ -149,7 +148,7 @@ func Ler() (*Config, error) {
 // NoPainel são as variáveis em uso que o painel também guarda, e por isso podem sair do compose.
 func NoPainel() (r []string) {
 	for _, n := range []string{"HMAIL_DOMINIOS", "HMAIL_IMAP", "HMAIL_IMAP_CERTIFICADO_INSEGURO", "HMAIL_SMTP", "HMAIL_SIEVE", "HMAIL_DAV_URL", "HMAIL_DAV_CERTIFICADO_INSEGURO",
-		"HMAIL_MAILCOW_API", "HMAIL_MAILCOW_API_CHAVE", "HMAIL_AVISOS_EMAIL", "HMAIL_AVISOS_SENHA"} {
+		"HMAIL_MAILCOW_API", "HMAIL_MAILCOW_API_CHAVE", "HMAIL_AVISOS_EMAIL", "HMAIL_AVISOS_SENHA", "HMAIL_PROXIES_CONFIAVEIS"} {
 		for _, v := range []string{n, n + "_ARQUIVO"} {
 			if os.Getenv(v) != "" {
 				r = append(r, v)
@@ -164,7 +163,15 @@ func (c *Config) Com(a Ajustes) (*Config, error) {
 	if err := a.arrumar(); err != nil {
 		return nil, err
 	}
+	// O que foi salvo antes de o painel cuidar das redes não fala delas: vale o que já valia.
+	if a.Redes == nil {
+		a.Redes, a.Cloudflare = c.Redes, c.Cloudflare
+	}
 	n := *c
+	var err error
+	if a.Redes, n.redes, err = lerRedes(a.Redes); err != nil {
+		return nil, err
+	}
 	n.Ajustes, n.porHost = a, map[string]Dominio{}
 	for _, d := range a.Dominios {
 		n.porHost[d.Host] = d
@@ -231,6 +238,17 @@ func (a *Ajustes) arrumar() error {
 	}
 	if !slices.Contains([]string{"", "claro", "escuro", "auto"}, a.TemaEmails) {
 		return fmt.Errorf("tema desconhecido")
+	}
+	for _, x := range []struct {
+		v      *int
+		padrao int
+	}{{&a.ErrosConta, 8}, {&a.ErrosIP, 20}} {
+		if *x.v == 0 {
+			*x.v = x.padrao
+		}
+		if *x.v < 1 || *x.v > 1000 {
+			return fmt.Errorf("a quantidade de erros para bloquear precisa ser de 1 a 1000")
+		}
 	}
 	vistos := map[string]bool{}
 	ds := make([]Dominio, 0, len(a.Dominios))

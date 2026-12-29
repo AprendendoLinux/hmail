@@ -278,3 +278,7 @@ img.avatar { object-fit: cover; background: var(--cinza); } .conteudo-email.pape
 .item.alvo-arrasto { background: #ffffcc; color: #202124; } .item.alvo-arrasto .icone { color: #444746; } .item.alvo-arrasto .etq .icone { color: var(--c); }
 .linha .de-vez { color: var(--icone); } .linha .de-vez::after { left: 0; translate: 0; }
 .faixa-lixeira { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 4px; padding: 6px 16px; background: var(--lida); border-bottom: 1px solid var(--linha); color: var(--suave); text-align: center; }
+
+/* 0.8.0: segurança no painel */
+.quantos { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 14px; } .quantos .campo { flex: none; width: 92px; margin: 0; } .quantos label { display: block; margin: 0 0 2px; font-weight: 500; } .quantos .explica { margin: 0; }
+.opcao + .situacao { margin: 6px 0 12px 12px; } .detectar { margin: 12px 0 8px; } .detectar .contorno { display: inline-flex; align-items: center; gap: 8px; }

@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.7.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.8.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -45,7 +45,7 @@ Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separada
 - **Segredos:** a chave da API e a senha da caixa de envio ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
 - **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
 
-Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER` e `DBPASSWD`), `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL_COOKIE_SEGURO` e `HMAIL_PROXIES_CONFIAVEIS`. A forma antiga dos dados do banco, `HMAIL_BANCO_DSN`, continua valendo.
+Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER` e `DBPASSWD`), `HMAIL_SEGREDO`, `HMAIL_ESCUTA` e `HMAIL_COOKIE_SEGURO`. A forma antiga dos dados do banco, `HMAIL_BANCO_DSN`, continua valendo.
 
 ## Escrever
 
@@ -147,8 +147,8 @@ O `docker-compose.producao.yml` é o modelo da stack de produção, com valores 
 
 ## Antes de ir para produção
 
-- **Bloqueio do mailcow (netfilter):** todos os logins chegam com o IP do Hmail. No mesmo servidor, o IP é privado e o mailcow o ignora. Em servidores separados, libere o IP do Hmail em *Configuração > Fail2ban > Lista de permissões*, senão poucos erros de senha bloqueiam todo mundo. O Hmail tem o próprio limite: 8 erros por conta e 20 por IP a cada 15 minutos.
-- **Proxy reverso:** informe a rede dele em `HMAIL_PROXIES_CONFIAVEIS` (ex.: `172.18.0.0/16`), para o limite valer por pessoa, e não por proxy.
+- **Bloqueio do mailcow (netfilter):** todos os logins chegam com o IP do Hmail. No mesmo servidor, o IP é privado e o mailcow o ignora. Em servidores separados, libere o IP do Hmail em *Configuração > Fail2ban > Lista de permissões*, senão poucos erros de senha bloqueiam todo mundo. O Hmail tem o próprio limite: 8 erros por conta e 20 por IP a cada 15 minutos. Dá para mudar ou desligar em *Segurança*, no painel.
+- **Proxy reverso e Cloudflare:** no painel, abra *Segurança* pelo endereço público, clique em *Detectar* e salve, para o limite valer por pessoa, e não por proxy. A lista de endereços da Cloudflare é pública: o Hmail a confere todo dia, sem chave de API. A variável `HMAIL_PROXIES_CONFIAVEIS` continua valendo enquanto nada for salvo no painel.
 - Retire as opções `*_CERTIFICADO_INSEGURO` e `HMAIL_COOKIE_SEGURO: "nao"`.
 - O Hmail precisa alcançar as portas 465 (envio) do Postfix e 4190 (filtros) do Dovecot. O painel tem um teste para cada um.
 - **Contatos:** cada caixa precisa do acesso DAV ligado no mailcow (*E-mail > Mailboxes > Editar > Protocolos permitidos*, opção CalDAV/CardDAV). Sem ele, o e-mail funciona e os contatos não.

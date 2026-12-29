@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, ler, quandoSair } from "./api";
 import { Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
 import { conferirNovas, Formulario, Senha } from "./Perfil";
@@ -7,16 +7,17 @@ import { dataCompleta } from "./util";
 
 interface Estado { criar: boolean; usuario: string; versao: string }
 interface Dominio { host: string; dominio: string; nome: string }
-interface Ajustes { imap: string; smtp: string; sieve: string; inseguro: boolean; dav: string; davInseguro: boolean; mailcow: string; avisos: string; remetente: string; temaEmails: Tema | ""; noMailcow: boolean; visualHmail: boolean; dominios: Dominio[] }
+interface Ajustes { imap: string; smtp: string; sieve: string; inseguro: boolean; dav: string; davInseguro: boolean; mailcow: string; avisos: string; remetente: string; temaEmails: Tema | ""; noMailcow: boolean; visualHmail: boolean; dominios: Dominio[]; redes: string[]; cloudflare: boolean; semBloqueio: boolean; errosConta: number; errosIP: number }
 interface Tela { ajustes: Ajustes; temChave: boolean; temSenha: boolean; alterado: string | null; por: string; temInicial: boolean; semSPF?: boolean }
 type Segredos = { mailcowChave?: string };
 interface Servico { que: string; ligado: boolean; ok: boolean; detalhe: string }
-interface Resumo { numeros: { contas: number; hoje: number; sessoes: number; programados: number }; servicos: Servico[]; dominios: number; avisos: boolean }
+interface Resumo { numeros: { contas: number; hoje: number; sessoes: number; programados: number }; servicos: Servico[]; dominios: number; avisos: boolean; redeCerta: boolean }
+interface Rede { proxy: boolean; redes: string[]; cloudflare: boolean; ip: string; certo: boolean; faixas: number; conferidas: string | null }
 interface Conta { id: number; email: string; nome: string; desde: string; visto: string | null; sessoes: number; mensagens: number }
 interface Admin { id: number; usuario: string; criado: string; visto: string | null }
 interface Base { tela: Tela; salvar: (d: Partial<Ajustes> & Segredos, texto: string) => Promise<void>; avisar: (t: string) => void }
 
-const ABAS = [["resumo", "Visão geral", "dashboard"], ["dominios", "Domínios", "language"], ["servidor", "Servidor de e-mail", "dns"], ["mailcow", "Senhas", "key"], ["contas", "Contas", "group"], ["admins", "Administradores", "admin_panel_settings"]] as const;
+const ABAS = [["resumo", "Visão geral", "dashboard"], ["dominios", "Domínios", "language"], ["servidor", "Servidor de e-mail", "dns"], ["mailcow", "Senhas", "key"], ["seguranca", "Segurança", "shield"], ["contas", "Contas", "group"], ["admins", "Administradores", "admin_panel_settings"]] as const;
 type Aba = (typeof ABAS)[number][0];
 const abaAtual = (): Aba => ABAS.find(([a]) => "#" + a === location.hash)?.[0] ?? "resumo";
 const SERVICOS: Record<string, [string, string]> = { imap: ["Mensagens (IMAP)", "mail"], smtp: ["Envio (SMTP)", "send"], sieve: ["Filtros (Sieve)", "filter_alt"], dav: ["Contatos (CardDAV)", "contacts"], api: ["API do mailcow", "api"] };
@@ -83,7 +84,7 @@ function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => 
         <div className="config">
           <h1>{ABAS.find(([a]) => a === aba)![1]}</h1>
           {erro ? <div className="vazio"><p>{erro}</p><button className="contorno" onClick={carregar}>Tentar de novo</button></div> : !base ? <p>Carregando...</p>
-            : aba === "resumo" ? <VisaoGeral {...base} atualizar={setTela} /> : aba === "dominios" ? <Dominios {...base} /> : aba === "servidor" ? <Servidor key={tela.alterado} {...base} /> : aba === "mailcow" ? <Mailcow key={tela.alterado} {...base} atualizar={setTela} /> : aba === "contas" ? <Contas avisar={setAviso} /> : <Admins eu={eu} avisar={setAviso} />}
+            : aba === "resumo" ? <VisaoGeral {...base} atualizar={setTela} /> : aba === "dominios" ? <Dominios {...base} /> : aba === "servidor" ? <Servidor key={tela.alterado} {...base} /> : aba === "mailcow" ? <Mailcow key={tela.alterado} {...base} atualizar={setTela} /> : aba === "seguranca" ? <Seguranca key={tela.alterado} {...base} /> : aba === "contas" ? <Contas avisar={setAviso} /> : <Admins eu={eu} avisar={setAviso} />}
         </div>
         <Rodape versao={versao} />
       </main>
@@ -99,7 +100,7 @@ function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => 
 }
 
 function Situacao({ estado, children }: { estado: "ok" | "ruim" | "nada"; children: ReactNode }) {
-  return <p className={"situacao " + estado} role="status"><Icone n={estado === "ok" ? "check_circle-fill" : estado === "ruim" ? "error-fill" : "do_not_disturb_on"} t={18} />{children}</p>;
+  return <p className={"situacao " + estado} role="status"><Icone n={estado === "ok" ? "check_circle-fill" : estado === "ruim" ? "error-fill" : "do_not_disturb_on"} t={18} /><span>{children}</span></p>;
 }
 
 /** O que está valendo veio do docker-compose e nada foi salvo aqui. */
@@ -114,6 +115,7 @@ function VisaoGeral({ tela, salvar, atualizar, avisar }: Base & { atualizar: (t:
   return (
     <>
       {falta && <p className="programada"><Icone n="bolt" /><span>{falta === "servidor" ? "Comece informando o servidor de e-mail." : "Falta cadastrar o primeiro domínio."}</span><a className="texto" href={"#" + falta}>Configurar</a></p>}
+      {r && !r.redeCerta && !falta && <p className="programada"><Icone n="shield" /><span>O Hmail não está vendo o endereço real de quem acessa. Assim, os erros de senha de uma pessoa podem bloquear as outras.</span><a className="texto" href="#seguranca">Resolver</a></p>}
       <ul className="numeros">{([["Contas", n?.contas], ["Usaram nas últimas 24 h", n?.hoje], ["Aparelhos conectados", n?.sessoes], ["Envios programados", n?.programados]] as const).map(([t, v]) => <li key={t}><strong>{v?.toLocaleString("pt-BR") ?? "–"}</strong>{t}</li>)}</ul>
       <section className="opcoes">
         <h2 className="com-botao">Serviços<Botao n="refresh" dica="Conferir de novo" onClick={carregar} /></h2>
@@ -274,6 +276,53 @@ function Mailcow({ tela, salvar, avisar, atualizar }: Base & { atualizar: (t: Te
         <p className="explica">Quando alguém clica em “Esqueceu a senha?”, o Hmail manda um link para o e-mail de segurança que a pessoa cadastrou. É um remetente só para todos os domínios.</p>
         {tela.temChave ? <Remetente key={tela.alterado} {...{ tela, atualizar, avisar }} /> : <p className="explica">Salve antes a ligação com o mailcow, acima.</p>}</section>
     </>
+  );
+}
+
+/** Um número com o que ele quer dizer ao lado. */
+function Quantos({ rotulo, explica, valor, mudar }: { rotulo: string; explica: string; valor: string; mudar: (v: string) => void }) {
+  const id = useId();
+  return <div className="quantos"><div className="campo"><input id={id} type="number" min={1} max={1000} required value={valor} onChange={(e) => mudar(e.target.value)} aria-describedby={id + "x"} /></div><div><label htmlFor={id}>{rotulo}</label><p className="explica" id={id + "x"}>{explica}</p></div></div>;
+}
+
+function Seguranca({ tela, salvar }: Base) {
+  const a = tela.ajustes, inicial = { bloqueio: !a.semBloqueio, conta: String(a.errosConta), ip: String(a.errosIP), cloudflare: a.cloudflare, redes: a.redes.join("\n") };
+  const [v, setV] = useState(inicial), [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [rede, setRede] = useState<Rede>(), [r, setR] = useState<{ ok: boolean; t: string }>(), [procura, setProcura] = useState(false);
+  const m = (x: Partial<typeof v>) => setV((v) => ({ ...v, ...x })), mudou = JSON.stringify(v) !== JSON.stringify(inicial), linhas = (t: string) => t.split(/[\s,;]+/).filter(Boolean);
+  useEffect(() => { ler<Rede>("/admin/rede").then(setRede, () => {}); }, []);
+  const detectar = async () => {
+    setProcura(true); setR(undefined);
+    try {
+      const x = await ler<Rede>("/admin/rede"), tem = linhas(v.redes), novas = x.redes.filter((n) => !tem.includes(n)), nuvem = x.cloudflare && !v.cloudflare; setRede(x);
+      if (novas.length || nuvem) m({ redes: [...tem, ...novas].join("\n"), cloudflare: v.cloudflare || nuvem });
+      const achou = [novas.length && (novas.length === 1 ? "a rede " : "as redes ") + novas.join(" e "), nuvem && "a Cloudflare"].filter(Boolean).join(", e também ");
+      setR(!x.proxy ? { ok: false, t: "Este acesso veio direto, sem proxy na frente. Se o Hmail tem um endereço público, abra o painel por ele e tente de novo." } : achou ? { ok: true, t: `Encontrei ${achou}. Confira e salve.` } : { ok: true, t: "Está tudo aqui: não falta nada." });
+    } catch (e) { setR({ ok: false, t: (e as Error).message }); }
+    setProcura(false);
+  };
+  return (
+    <form onSubmit={async (e) => { e.preventDefault(); setErro(""); setIndo(true); try { await salvar({ semBloqueio: !v.bloqueio, errosConta: +v.conta, errosIP: +v.ip, cloudflare: v.cloudflare, redes: linhas(v.redes) }, "Segurança salva. Já está valendo."); } catch (x) { setErro((x as Error).message); } setIndo(false); }}>
+      <section className="opcoes"><h2>Bloqueio por erros de senha</h2>
+        <label className="opcao"><input type="checkbox" checked={v.bloqueio} onChange={(e) => m({ bloqueio: e.target.checked, conta: v.conta || inicial.conta, ip: v.ip || inicial.ip })} />
+          <span><strong>Bloquear quem erra a senha várias vezes</strong><small>Contam os erros dos últimos 15 minutos. Quem chega ao limite espera esse tempo para tentar de novo.</small></span></label>
+        {v.bloqueio ? <div className="dentro">
+          <Quantos rotulo="Erros para bloquear a conta" explica="Na mesma caixa de e-mail, venham de onde vierem." valor={v.conta} mudar={(x) => m({ conta: x })} />
+          <Quantos rotulo="Erros para bloquear o endereço" explica="Do mesmo endereço de internet, em qualquer caixa. Um escritório inteiro costuma sair por um só, por isso deixe este maior." valor={v.ip} mudar={(x) => m({ ip: x })} />
+        </div> : <Situacao estado="ruim">Desligado, qualquer um pode tentar senhas sem parar até acertar. Muitos erros também deixam a entrada das outras pessoas lenta, porque o mailcow passa a segurar as respostas.</Situacao>}
+        <p className="explica">A entrada deste painel e os códigos de recuperação de senha têm um limite próprio, sempre ligado.</p>
+      </section>
+      <section className="opcoes"><h2>Proxy e Cloudflare</h2>
+        <p className="explica">O Hmail só acredita no endereço de quem acessa quando ele é informado por um proxy de confiança. É assim que o bloqueio atinge só quem errou.</p>
+        {rede && <Situacao estado={rede.certo ? "ok" : "ruim"}>{rede.certo ? <>O Hmail vê você como <b>{rede.ip}</b>. Se este não é o endereço da sua internet, falta algum proxy na lista.</> : <>O Hmail vê você como <b>{rede.ip}</b>, que é o endereço de um proxy. Clique em Detectar e salve.</>}</Situacao>}
+        <div className="detectar"><button type="button" className="contorno" disabled={procura} onClick={detectar}><Icone n="radar" />{procura ? "Procurando..." : "Detectar"}</button></div>
+        {r && <Situacao estado={r.ok ? "ok" : "ruim"}>{r.t}</Situacao>}
+        <label className="opcao"><input type="checkbox" checked={v.cloudflare} onChange={(e) => m({ cloudflare: e.target.checked })} />
+          <span><strong>O site passa pela Cloudflare</strong><small>O Hmail usa a lista oficial de endereços dela e a confere todo dia. Não precisa de chave de API.{a.cloudflare && rede && ` ${rede.faixas} faixas em uso, ${rede.conferidas ? "conferidas em " + dataCompleta(rede.conferidas) : "as que vieram com esta versão"}.`}</small></span></label>
+        <label htmlFor="s-redes">Redes confiáveis do servidor</label><div className="campo"><textarea id="s-redes" rows={Math.min(8, Math.max(3, v.redes.split("\n").length))} value={v.redes} onChange={(e) => m({ redes: e.target.value })} placeholder="172.18.0.0/16" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
+        <p className="explica">Uma por linha: a rede de onde o seu proxy chega ao Hmail. Não coloque aqui a rede das pessoas, porque quem está em uma rede confiável pode fingir outro endereço.</p>
+      </section>
+      <PeSalvar {...{ mudou, erro, indo }} guardar={porGuardar(tela)} desfazer={() => { setV(inicial); setErro(""); setR(undefined); }} />
+    </form>
   );
 }
 

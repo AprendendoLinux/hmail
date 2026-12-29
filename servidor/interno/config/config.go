@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/go-sql-driver/mysql"
 )
 
 // Dominio liga um endereço do webmail (host) a um domínio de e-mail.
@@ -71,15 +73,37 @@ func obrigatoria(nome string, faltam *[]string) string {
 	return v
 }
 
+// lerBanco junta DBSERVER, DBPORT, DBNAME, DBUSER e DBPASSWD. HMAIL_BANCO_DSN, a forma antiga
+// (tudo em uma linha), só vale sem DBSERVER.
+func lerBanco(faltam *[]string) (string, error) {
+	if dsn := valor("HMAIL_BANCO_DSN"); dsn != "" && valor("DBSERVER") == "" {
+		return dsn, nil
+	}
+	porta := valor("DBPORT")
+	if porta == "" {
+		porta = "3306"
+	}
+	if n, err := strconv.Atoi(porta); err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("DBPORT precisa ser um número de porta (ex.: 3306)")
+	}
+	m := mysql.NewConfig()
+	m.Net, m.Addr = "tcp", net.JoinHostPort(obrigatoria("DBSERVER", faltam), porta)
+	m.DBName, m.User, m.Passwd = obrigatoria("DBNAME", faltam), obrigatoria("DBUSER", faltam), obrigatoria("DBPASSWD", faltam)
+	return m.FormatDSN(), nil
+}
+
 // Ler monta a configuração e explica o que faltar. O servidor de e-mail e os domínios podem
 // ficar para o painel do administrador.
 func Ler() (*Config, error) {
 	var faltam []string
 	c := &Config{
 		Escuta:       os.Getenv("HMAIL_ESCUTA"),
-		BancoDSN:     obrigatoria("HMAIL_BANCO_DSN", &faltam),
 		Segredo:      []byte(obrigatoria("HMAIL_SEGREDO", &faltam)),
 		CookieSeguro: os.Getenv("HMAIL_COOKIE_SEGURO") != "nao",
+	}
+	var err error
+	if c.BancoDSN, err = lerBanco(&faltam); err != nil {
+		return nil, err
 	}
 	if c.Escuta == "" {
 		c.Escuta = ":8080"
@@ -101,7 +125,6 @@ func Ler() (*Config, error) {
 	if len(c.Segredo) < 32 {
 		return nil, fmt.Errorf("HMAIL_SEGREDO precisa ter pelo menos 32 caracteres")
 	}
-	var err error
 	if a.Dominios, err = lerDominios(os.Getenv("HMAIL_DOMINIOS")); err != nil {
 		return nil, err
 	}

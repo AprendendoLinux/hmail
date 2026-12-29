@@ -30,7 +30,7 @@ nano docker-compose.yml
 </ul>
 <div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.1
+    image: ghcr.io/aprendendolinux/hmail:0.6.2
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -45,7 +45,11 @@ nano docker-compose.yml
     environment:
       TZ: America/Sao_Paulo
       HMAIL_SEGREDO: "TROQUE_O_SEGREDO"
-      HMAIL_BANCO_DSN: "hmail:TROQUE_A_SENHA@tcp(banco:3306)/hmail"
+      DBSERVER: "banco"
+      DBPORT: "3306"
+      DBNAME: "hmail"
+      DBUSER: "hmail"
+      DBPASSWD: "TROQUE_A_SENHA"
       # A rede de onde o proxy reverso chega. Sem ela, os limites contra
       # tentativas de senha valem para todos juntos, e não por pessoa.
       HMAIL_PROXIES_CONFIAVEIS: 172.16.0.0/12
@@ -77,7 +81,7 @@ curl -s http://127.0.0.1:8090/api/saude
 </code></pre></div>
 <p>O último comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
 <p>O servidor não conseguiu baixar a imagem, ou você prefere compilar do código? Rode isto e repita o <code>docker compose up -d</code>:</p>
-<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.1 https://github.com/AprendendoLinux/hmail.git#v0.6.1
+<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.2 https://github.com/AprendendoLinux/hmail.git#v0.6.2
 </code></pre></div>
 <p>Usa o Portainer? Cole o mesmo texto em uma stack, trocando <code>./</code> por <code>/srv/hmail/</code>.</p>
 
@@ -184,7 +188,11 @@ docker exec hmail-banco sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespa
 <p>O painel cuida do dia a dia. No compose ficam só estas:</p>
 <div class="rola"><table>
 <thead><tr><th scope="col">Variável</th><th scope="col">Para que serve</th></tr></thead>
-<tr><td><code>HMAIL_BANCO_DSN</code></td><td>Banco MySQL: <code>usuario:senha@tcp(servidor:3306)/banco</code>. Obrigatória.</td></tr>
+<tr><td><code>DBSERVER</code></td><td>Servidor MySQL. Obrigatória.</td></tr>
+<tr><td><code>DBPORT</code></td><td>Porta do MySQL. Padrão: <code>3306</code>.</td></tr>
+<tr><td><code>DBNAME</code></td><td>Nome do banco. Obrigatória.</td></tr>
+<tr><td><code>DBUSER</code></td><td>Usuário do banco. Obrigatória.</td></tr>
+<tr><td><code>DBPASSWD</code></td><td>Senha do banco. Obrigatória.</td></tr>
 <tr><td><code>HMAIL_SEGREDO</code></td><td>Protege as senhas guardadas. Pelo menos 32 caracteres. Obrigatória.</td></tr>
 <tr><td><code>HMAIL_PROXIES_CONFIAVEIS</code></td><td>Redes de onde o proxy chega, separadas por vírgula.</td></tr>
 <tr><td><code>HMAIL_ESCUTA</code></td><td>Porta dentro do contêiner. Padrão: <code>:8080</code>.</td></tr>

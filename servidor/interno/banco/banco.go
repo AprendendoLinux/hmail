@@ -22,7 +22,7 @@ var esquema string
 func Abrir(dsn string) (*sql.DB, error) {
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("HMAIL_BANCO_DSN inválida: %w", err)
+		return nil, fmt.Errorf("os dados do banco não são válidos: %w", err)
 	}
 	cfg.ParseTime = true
 	cfg.Loc = time.UTC

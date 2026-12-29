@@ -61,10 +61,40 @@ export const marcadorNaBusca = (nome: string) => "marcador:" + nome.toLowerCase(
 /** Buscas que pedem spam ou lixeira também leem e agem lá. */
 export const incluiDescarte = (q: string) => /(^|[\s({-])(em|in|marcador|label):[({]?"?(lixeira|trash|spam|junk|qualquer|anywhere)/i.test(q);
 
-/** Atalhos que aparecem embaixo da busca. */
-export const ATALHOS: [string, string][] = [["tem:anexo", "Tem anexo"], ["está:não-lida", "Não lidas"], ["para:mim", "Para mim"], ["mais_novo_que:7d", "Últimos 7 dias"], ["em:entrada", "Só na entrada"]];
+/** Filtros que aparecem embaixo da pesquisa enquanto a pessoa digita, como no Gmail. */
+export const RAPIDOS: [string, string][] = [["tem:anexo", "Com anexo"], ["mais_novo_que:7d", "Últimos 7 dias"], ["de:mim", "Enviadas por mim"]];
 export const temTermo = (q: string, t: string) => termos(q).includes(t);
-export function alternarTermo(q: string, t: string) {
-  if (temTermo(q, t)) return termos(q).filter((x) => x !== t).join(" ");
-  return (temOu(q) ? `(${q})` : q) + " " + t;
+const agrupar = (q: string) => (temOu(q) ? `(${q})` : q);
+/** Põe o termo antes do resto, para a pessoa continuar digitando de onde parou. */
+export const alternarTermo = (q: string, t: string) => (temTermo(q, t) ? termos(q).filter((x) => x !== t).join(" ") : `${t} ${agrupar(q)}`);
+
+const formas = {
+  de: /^(de|from):/i, para: /^(para|to):/i, anexo: /^(tem|has):(anexos?|attachment|pdf|documento?|document|planilha|spreadsheet|apresenta[cç][aã]o|presentation|imagem|image)$/i,
+  data: /^(depois|after|newer|antes|before|older|mais_antigo_que|older_than|mais_novo_que|newer_than):/i, lida: /^(está|esta|é|is):(não-lida|nao-lida|unread)$/i,
+};
+export type Refino = keyof typeof formas;
+/** Os termos daquele tipo que já estão na pesquisa. */
+export const refinos = (q: string, r: Refino) => (temOu(q) ? [] : termos(q).filter((t) => formas[r].test(t)));
+/** Troca os termos daquele tipo pelo novo; vazio tira. */
+export function refinar(q: string, r: Refino, novo: string) {
+  const resto = temOu(q) ? `(${q})` : termos(q).filter((t) => !formas[r].test(t)).join(" ");
+  return `${resto} ${novo}`.trim();
 }
+/** "de:(a@x.com OR b@y.com)" → os dois endereços. */
+export const valores = (ts: string[]) => ts.flatMap((t) => termos(abrir(t.slice(t.indexOf(":") + 1))).filter((x) => x !== "OR" && x !== "OU"));
+export const comValores = (campo: string, vs: string[]) => (vs.length ? `${campo}:${vs.length > 1 ? `(${vs.join(" OR ")})` : vs[0]}` : "");
+
+/** Separa o que a pessoa escreveu livremente dos operadores, e o operador que ela está digitando no fim. */
+export function partes(q: string) {
+  const ts = termos(q), ult = /\s$/.test(q) ? undefined : ts.at(-1)?.match(/^([\p{L}_]+):([^({]*)$/u);
+  const aberto = ult && { campo: ult[1].toLowerCase(), valor: ult[2].replace(/"/g, ""), antes: ts.slice(0, -1) };
+  const ehOperador = (t: string) => /^-?[\p{L}_]+:/u.test(t) && !/^-?https?:/i.test(t);
+  return { aberto, operadores: ts.filter(ehOperador), livres: ts.filter((t) => !ehOperador(t) && !/^(OR|OU|AND|\||-.*)$/.test(t)).map((t) => t.replace(/["(){}]/g, "")).filter(Boolean) };
+}
+/** O que cada operador aceita, para completar enquanto a pessoa digita. */
+export const COMPLETAR: Record<string, [string, string][]> = {
+  em: [["entrada", "Caixa de entrada"], ["enviados", "Enviados"], ["rascunhos", "Rascunhos"], ["programados", "Programados"], ["spam", "Spam"], ["lixeira", "Lixeira"], ["qualquer-lugar", "Todos os e-mails, com spam e lixeira"]],
+  está: [["não-lida", "Não lidas"], ["lida", "Lidas"], ["com-estrela", "Com estrela"]],
+  tem: [["anexo", "Com anexo"], ["pdf", "PDFs"], ["documento", "Documentos"], ["planilha", "Planilhas"], ["apresentação", "Apresentações"], ["imagem", "Imagens"]],
+};
+export const IGUAIS: Record<string, string> = { in: "em", is: "está", esta: "está", é: "está", has: "tem", label: "marcador", from: "de", to: "para", cco: "cco", bcc: "cco", cc: "cc" };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Conversa, Evento, Lista, Pasta } from "./api";
 import type { Agir } from "./Caixa";
 import { Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
-import { ATALHOS, alternarTermo, temTermo } from "./consulta";
+import { Refinar } from "./Busca";
 import { apertar, useAtalhos } from "./atalhos";
 import { aceita, arrastar, movendo } from "./arrastar";
 import { dataCompleta, dataLista, dataProgramada, dataProgramadaCurta, nomeDe, primeiroNome } from "./util";
@@ -91,10 +91,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
       {(visao === "lixeira" || visao === "spam") && !busca && total > 0 && <div className="faixa-lixeira"><span>As mensagens que ficarem na pasta “{visao === "spam" ? "Spam" : "Lixeira"}” por mais de 30 dias serão excluídas automaticamente.</span><button type="button" className="texto" onClick={esvaziar}>{visao === "spam" ? "Excluir todas as mensagens de spam agora" : "Esvaziar a lixeira agora"}</button></div>}
       <h1 className={visao === "entrada" && !busca ? "titulo-visao so-movel" : "titulo-visao"}>{titulo}</h1>
       {busca && (
-        <div className="atalhos" role="group" aria-label="Refinar a busca">
-          {ATALHOS.map(([t, nome]) => { const l = temTermo(busca, t); return <button key={t} type="button" className="atalho" aria-pressed={l} onClick={() => mudarBusca(alternarTermo(busca, t))}>{l && <Icone n="check" t={16} />}{nome}</button>; })}
-          <button type="button" className="texto" onClick={avancada}>Busca avançada</button>
-        </div>
+        <Refinar busca={busca} mudar={mudarBusca} avancada={avancada} />
       )}
       {lista?.parcial && <p className="parcial" role="status">Ainda procurando no texto completo das mensagens. A lista se completa sozinha.</p>}
       {!lista ? <div className="carregando" aria-label="Carregando" /> : !cs.length ? <Vazio visao={visao} busca={busca} o={individual ? "mensagem" : "conversa"} parcial={lista.parcial} /> : (

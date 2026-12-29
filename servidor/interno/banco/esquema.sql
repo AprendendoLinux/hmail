@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS envios (
   KEY (quando),
   CONSTRAINT envios_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS pesquisas (
+  conta_id BIGINT UNSIGNED NOT NULL,
+  texto VARCHAR(300) COLLATE utf8mb4_0900_as_ci NOT NULL,
+  feita_em DATETIME(6) NOT NULL,
+  PRIMARY KEY (conta_id, texto),
+  KEY (conta_id, feita_em),
+  CONSTRAINT pesquisas_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS sessoes (
   id BINARY(32) NOT NULL PRIMARY KEY,
   conta_id BIGINT UNSIGNED NOT NULL,

@@ -4,14 +4,15 @@ import { emailValido, type Escrita } from "./escrita";
 import { Avatar, Icone } from "./pecas";
 
 let conhecidas: Promise<Pessoa[]> | undefined, desde = 0;
-function usePessoas() {
+export function usePessoas(ligado = true) {
   const [ps, setPs] = useState<Pessoa[]>([]);
   useEffect(() => {
+    if (!ligado) return;
     if (!conhecidas || Date.now() - desde > 300000) { desde = Date.now(); conhecidas = ler<Pessoa[]>("/pessoas").catch(() => { conhecidas = undefined; return []; }); }
     let vivo = true;
     conhecidas.then((x) => vivo && setPs(x));
     return () => { vivo = false; };
-  }, []);
+  }, [ligado]);
   return ps;
 }
 export function esquecerPessoas() { conhecidas = undefined; }
@@ -25,7 +26,7 @@ export function lerEnderecos(t: string): Pessoa[] {
     return ps.length > 1 && ps.every(emailValido) ? ps.map((email) => ({ nome: "", email })) : [{ nome: "", email: x }];
   });
 }
-const sem = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const sem = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function Campo({ e, qual, rotulo, focar, aoFocar }: { e: Escrita; qual: "para" | "cc" | "cco"; rotulo: string; focar: boolean; aoFocar: () => void }) {
   const pessoas = usePessoas(), ps = e[qual];

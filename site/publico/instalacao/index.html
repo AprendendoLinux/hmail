@@ -2,7 +2,7 @@
 <!--#include virtual="/partes/topo.html" -->
 <div class="manual">
 <details class="indice" open><summary>Neste manual</summary><ol>
-<li><a href="#antes">Antes de começar</a></li><li><a href="#arquivos">1. Pasta e senhas</a></li><li><a href="#compose">2. docker-compose</a></li><li><a href="#endereco">3. Endereço com HTTPS</a></li><li><a href="#painel">4. Primeiro acesso ao painel</a></li><li><a href="#servidor">5. Servidor de e-mail e domínios</a></li><li><a href="#senhas">6. Troca e recuperação de senha</a></li><li><a href="#mailcow">7. Ajustes no mailcow</a></li><li><a href="#conferir">8. Conferir</a></li><li><a href="#atualizar">Atualizar e voltar atrás</a></li><li><a href="#copia">Cópia de segurança</a></li><li><a href="#variaveis">Variáveis</a></li><li><a href="#problemas">Problemas comuns</a></li>
+<li><a href="#antes">Antes de começar</a></li><li><a href="#compose">1. docker-compose.yml</a></li><li><a href="#subir">2. Subir o Hmail</a></li><li><a href="#endereco">3. Endereço com HTTPS</a></li><li><a href="#painel">4. Primeiro acesso ao painel</a></li><li><a href="#servidor">5. Servidor de e-mail e domínios</a></li><li><a href="#senhas">6. Troca e recuperação de senha</a></li><li><a href="#mailcow">7. Ajustes no mailcow</a></li><li><a href="#conferir">8. Conferir</a></li><li><a href="#atualizar">Atualizar e voltar atrás</a></li><li><a href="#copia">Cópia de segurança</a></li><li><a href="#variaveis">Variáveis</a></li><li><a href="#problemas">Problemas comuns</a></li>
 </ol></details>
 <article>
 <main id="conteudo">
@@ -17,21 +17,17 @@
 <li>Uns 600 MB de memória livre, quase tudo para o banco. O Hmail em si usa poucas dezenas de MB.</li>
 </ul>
 
-<h2 id="arquivos">1. Criar a pasta e as senhas</h2>
-<p>Como root, no servidor. Os comandos sorteiam as senhas: você não precisa escolher nem decorar nenhuma.</p>
-<div class="bloco"><pre><code>mkdir -p /srv/hmail/segredos /srv/hmail/banco
+<h2 id="compose">1. Escrever o docker-compose.yml</h2>
+<p>Crie a pasta, como root, no servidor:</p>
+<div class="bloco"><pre><code>mkdir -p /srv/hmail/banco
 cd /srv/hmail
-openssl rand -hex 32 &gt; segredos/segredo
-openssl rand -hex 24 &gt; segredos/banco_senha
-echo "hmail:$(cat segredos/banco_senha)@tcp(banco:3306)/hmail" &gt; segredos/banco_dsn
-chown 65532 segredos/segredo segredos/banco_dsn
-chown 999 segredos/banco_senha
-chmod 400 segredos/*
+nano docker-compose.yml
 </code></pre></div>
-<p>Os números 65532 e 999 são os usuários do Hmail e do MySQL dentro dos contêineres. Só eles leem cada arquivo.</p>
-<div class="nota"><p>Guarde uma cópia de <code>segredos/segredo</code> fora do servidor. Ele protege as senhas guardadas pelo Hmail: sem ele, o painel precisa ser configurado de novo.</p></div>
-
-<h2 id="compose">2. Subir com o docker-compose</h2>
+<p>Cole o texto abaixo e troque os dois valores que começam com <code>TROQUE</code>:</p>
+<ul>
+<li><code>TROQUE_A_SENHA</code>: invente uma senha para o banco, só com letras e números. Ela aparece em <b>dois lugares</b> e precisa ser igual nos dois.</li>
+<li><code>TROQUE_O_SEGREDO</code>: um texto longo, de pelo menos 32 caracteres, que protege as senhas guardadas pelo Hmail. O comando <code>openssl rand -hex 32</code> cria um bom.</li>
+</ul>
 <div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
   hmail:
     image: ghcr.io/aprendendolinux/hmail:0.6.1
@@ -46,13 +42,10 @@ chmod 400 segredos/*
         condition: service_healthy
     ports:
       - "127.0.0.1:8090:8080"
-    volumes:
-      - ./segredos/segredo:/segredos/segredo:ro
-      - ./segredos/banco_dsn:/segredos/banco_dsn:ro
     environment:
       TZ: America/Sao_Paulo
-      HMAIL_SEGREDO_ARQUIVO: /segredos/segredo
-      HMAIL_BANCO_DSN_ARQUIVO: /segredos/banco_dsn
+      HMAIL_SEGREDO: "TROQUE_O_SEGREDO"
+      HMAIL_BANCO_DSN: "hmail:TROQUE_A_SENHA@tcp(banco:3306)/hmail"
       # A rede de onde o proxy reverso chega. Sem ela, os limites contra
       # tentativas de senha valem para todos juntos, e não por pessoa.
       HMAIL_PROXIES_CONFIAVEIS: 172.16.0.0/12
@@ -63,22 +56,26 @@ chmod 400 segredos/*
     restart: unless-stopped
     volumes:
       - ./banco:/var/lib/mysql
-      - ./segredos/banco_senha:/run/banco_senha:ro
     environment:
       MYSQL_DATABASE: hmail
       MYSQL_USER: hmail
-      MYSQL_PASSWORD_FILE: /run/banco_senha
+      MYSQL_PASSWORD: "TROQUE_A_SENHA"
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u hmail --password=$$(cat /run/banco_senha) --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u hmail --password=$$MYSQL_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
       retries: 30
 </code></pre></div>
-<div class="bloco"><pre><code>docker compose up -d
+<div class="nota"><p>Defina a senha do banco antes de subir pela primeira vez: depois, mudar só este arquivo não muda a senha dentro do MySQL. E guarde uma cópia do arquivo fora do servidor: sem o <code>HMAIL_SEGREDO</code>, o painel precisa ser configurado de novo.</p></div>
+
+<h2 id="subir">2. Subir o Hmail</h2>
+<p>O arquivo agora tem senhas, então o primeiro comando deixa só o root lê-lo.</p>
+<div class="bloco"><pre><code>chmod 600 docker-compose.yml
+docker compose up -d
 curl -s http://127.0.0.1:8090/api/saude
 </code></pre></div>
-<p>O segundo comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
+<p>O último comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
 <p>O servidor não conseguiu baixar a imagem, ou você prefere compilar do código? Rode isto e repita o <code>docker compose up -d</code>:</p>
 <div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.1 https://github.com/AprendendoLinux/hmail.git#v0.6.1
 </code></pre></div>
@@ -178,9 +175,9 @@ docker compose up -d
 <p>As pessoas continuam conectadas. Para voltar, ponha o número anterior e repita. Use sempre um número de versão, e não <code>latest</code>, para saber o que está rodando.</p>
 
 <h2 id="copia">Cópia de segurança</h2>
-<p>As mensagens ficam no mailcow, então a cópia dele é a que importa mais. Do Hmail, guarde o banco (perfis, fotos, assinaturas, cores, envios programados e ajustes) e a pasta <code>segredos</code>.</p>
+<p>As mensagens ficam no mailcow, então a cópia dele é a que importa mais. Do Hmail, guarde o banco (perfis, fotos, assinaturas, cores, envios programados e ajustes) e o <code>docker-compose.yml</code>, que tem as senhas.</p>
 <div class="bloco"><pre><code>cd /srv/hmail
-docker exec hmail-banco sh -c 'MYSQL_PWD=$(cat /run/banco_senha) mysqldump --no-tablespaces --single-transaction -u hmail hmail' | gzip &gt; hmail-$(date +%F).sql.gz
+docker exec hmail-banco sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespaces --single-transaction -u hmail hmail' | gzip &gt; hmail-$(date +%F).sql.gz
 </code></pre></div>
 
 <h2 id="variaveis">Variáveis</h2>
@@ -193,7 +190,7 @@ docker exec hmail-banco sh -c 'MYSQL_PWD=$(cat /run/banco_senha) mysqldump --no-
 <tr><td><code>HMAIL_ESCUTA</code></td><td>Porta dentro do contêiner. Padrão: <code>:8080</code>.</td></tr>
 <tr><td><code>HMAIL_COOKIE_SEGURO</code></td><td><code>nao</code> só para testar sem HTTPS.</td></tr>
 </table></div>
-<p>Qualquer segredo pode vir de um arquivo: acrescente <code>_ARQUIVO</code> ao nome da variável, como no exemplo do passo 2.</p>
+<p>Prefere deixar uma senha fora do compose? Acrescente <code>_ARQUIVO</code> ao nome da variável e informe o caminho de um arquivo dentro do contêiner.</p>
 
 <h2 id="problemas">Problemas comuns</h2>
 <h3>“Este endereço não está cadastrado no Hmail”</h3>

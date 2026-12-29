@@ -82,20 +82,32 @@ func (o *operacao) garantir(papel, nome string) (*pasta, error) {
 // Agir executa uma ação em conversas inteiras. visao diz de onde a pessoa está
 // olhando (a lixeira e o spam só mexem no que está neles). Com individual, os ids são
 // de mensagens, e só elas mudam.
-func (c *Conta) Agir(ctx context.Context, ids []int64, individual bool, acao, visao string, marcadorID int64) error {
+// Devolve onde cada mensagem estava, para o Desfazer.
+func (c *Conta) Agir(ctx context.Context, ids []int64, individual bool, acao, visao string, marcadorID int64) ([]Antes, error) {
 	if len(ids) == 0 {
-		return ErrPedido("nada foi selecionado")
+		return nil, ErrPedido("nada foi selecionado")
 	}
 	if len(ids) > 200 {
-		return ErrPedido("selecione no máximo 200 por vez")
+		return nil, ErrPedido("selecione no máximo 200 por vez")
 	}
-	err := c.agir(ctx, ids, individual, acao, visao, marcadorID)
+	antes, err := c.agir(ctx, ids, individual, acao, visao, marcadorID)
 	c.mudou()
 	c.Sincronizar()
+	return antes, err
+}
+
+// operar abre uma operação com as pastas da conta já lidas. Se uma pasta foi apagada e
+// recriada por outro programa, a conexão aberta continua presa à antiga: repete numa nova.
+func (c *Conta) operar(ctx context.Context, f func(*operacao) error) error {
+	err := c.umaOperacao(ctx, f)
+	if sumiu(err) {
+		c.uso.renovar()
+		err = c.umaOperacao(ctx, f)
+	}
 	return err
 }
 
-func (c *Conta) agir(ctx context.Context, ids []int64, individual bool, acao, visao string, marcadorID int64) error {
+func (c *Conta) umaOperacao(ctx context.Context, f func(*operacao) error) error {
 	return c.uso.usar(ctx, func(s *sessaoIMAP) error {
 		o := &operacao{c: c, ctx: ctx, s: s, pastas: map[int64]*pasta{}}
 		ps, err := c.lerPastas(ctx)
@@ -105,6 +117,12 @@ func (c *Conta) agir(ctx context.Context, ids []int64, individual bool, acao, vi
 		for _, p := range ps {
 			o.pastas[p.id] = p
 		}
+		return f(o)
+	})
+}
+
+func (c *Conta) agir(ctx context.Context, ids []int64, individual bool, acao, visao string, marcadorID int64) (antes []Antes, err error) {
+	err = c.operar(ctx, func(o *operacao) error {
 		alvos, err := o.carregar(ids, individual)
 		if err != nil {
 			return err
@@ -118,8 +136,18 @@ func (c *Conta) agir(ctx context.Context, ids []int64, individual bool, acao, vi
 			}
 			return a.soDescarte()
 		})
-		return o.executar(alvos, acao, marcadorID)
+		switch acao {
+		case "lida", "nao-lida", "estrela", "sem-estrela", "definitivo": // não mudam de lugar, ou não têm volta
+		default:
+			if antes == nil { // numa repetição, vale o que se viu na primeira vez
+				if antes, err = o.fotografar(alvos); err != nil {
+					return err
+				}
+			}
+		}
+		return o.executar(alvos, acao, visao, marcadorID)
 	})
+	return
 }
 
 func (o *operacao) carregar(ids []int64, individual bool) ([]*alvo, error) {
@@ -158,7 +186,7 @@ func (o *operacao) carregar(ids []int64, individual bool) ([]*alvo, error) {
 	return r, rs.Err()
 }
 
-func (o *operacao) executar(alvos []*alvo, acao string, marcadorID int64) error {
+func (o *operacao) executar(alvos []*alvo, acao, visao string, marcadorID int64) error {
 	marcador := func() (*pasta, error) {
 		p := o.pastas[marcadorID]
 		if p == nil || p.papel != Marcador {
@@ -208,7 +236,27 @@ func (o *operacao) executar(alvos []*alvo, acao string, marcadorID int64) error 
 		if p == nil {
 			return errors.New("caixa de entrada não encontrada")
 		}
+		if visao == Lixeira || visao == Spam {
+			return o.tirarDoDescarte(alvos, p)
+		}
 		return o.trazerParaEntrada(alvos, p)
+	case "mover":
+		p := o.principal(Entrada)
+		if marcadorID != 0 {
+			var err error
+			if p, err = marcador(); err != nil {
+				return err
+			}
+		}
+		if p == nil {
+			return errors.New("caixa de entrada não encontrada")
+		}
+		return o.mudarDe(alvos, visao, p)
+	case "definitivo":
+		if visao != Lixeira {
+			return ErrPedido("só o que está na Lixeira pode ser excluído definitivamente")
+		}
+		return o.apagarDeVez(alvos)
 	}
 	return ErrPedido("ação desconhecida")
 }
@@ -342,9 +390,13 @@ func (o *operacao) esquecer(p *pasta, uids []imap.UID, m map[imap.UID]*alvo) err
 
 func (o *operacao) copiarPara(alvos []*alvo, destino *pasta) error {
 	falta := slices.DeleteFunc(slices.Clone(alvos), func(a *alvo) bool {
-		return a.naoSaiu() || slices.ContainsFunc(a.copias, func(k copiaDe) bool { return k.pasta == destino })
+		return a.naoSaiu() || a.nela(destino)
 	})
-	return o.emRodadas(falta, func(p *pasta, uids []imap.UID, m map[imap.UID]*alvo) (map[imap.UID]imap.UID, error) {
+	return o.copiarQualquer(falta, destino)
+}
+
+func (o *operacao) copiarQualquer(alvos []*alvo, destino *pasta) error {
+	return o.emRodadas(alvos, func(p *pasta, uids []imap.UID, m map[imap.UID]*alvo) (map[imap.UID]imap.UID, error) {
 		r, err := o.s.copiar(uids, destino.caminho)
 		if err != nil {
 			return nil, erroCota(err)
@@ -395,6 +447,9 @@ func (o *operacao) emRodadas(alvos []*alvo, f func(*pasta, []imap.UID, map[imap.
 
 // levarTudo move uma cópia para o destino e, só depois da confirmação, apaga as demais.
 func (o *operacao) levarTudo(alvos []*alvo, destino *pasta) error {
+	if err := o.lembrar(alvos); err != nil {
+		return err
+	}
 	falta := slices.DeleteFunc(slices.Clone(alvos), func(a *alvo) bool {
 		return slices.ContainsFunc(a.copias, func(k copiaDe) bool { return k.pasta == destino })
 	})
@@ -502,51 +557,6 @@ func (o *operacao) comSinal(alvos []*alvo, sinal imap.Flag) (map[*alvo]bool, err
 		}
 	}
 	return tem, nil
-}
-
-// trazerParaEntrada desfaz arquivar, excluir e spam. As enviadas voltam para Enviados.
-func (o *operacao) trazerParaEntrada(alvos []*alvo, entrada *pasta) error {
-	alvos = slices.DeleteFunc(slices.Clone(alvos), func(a *alvo) bool {
-		return a.em(Entrada) || a.em(Enviados) || a.naoSaiu()
-	})
-	// Se já está em algum marcador, copia; se está só no arquivo, na lixeira ou no spam, move.
-	var mover, copiar, minhas []*alvo
-	for _, a := range alvos {
-		if a.minha && a.soDescarte() {
-			minhas = append(minhas, a)
-		} else if slices.ContainsFunc(a.copias, func(k copiaDe) bool { return k.pasta.papel == Marcador }) {
-			copiar = append(copiar, a)
-		} else {
-			mover = append(mover, a)
-		}
-	}
-	if err := o.copiarPara(copiar, entrada); err != nil {
-		return err
-	}
-	if len(minhas) > 0 {
-		// Um rascunho (ou um envio programado) excluído volta como rascunho, não como enviada.
-		rasc, err := o.comSinal(minhas, imap.FlagDraft)
-		if err != nil {
-			return err
-		}
-		for _, d := range []struct {
-			papel, nome string
-			rascunhos   bool
-		}{{Enviados, "Sent", false}, {Rascunhos, "Drafts", true}} {
-			grupo := slices.DeleteFunc(slices.Clone(minhas), func(a *alvo) bool { return rasc[a] != d.rascunhos })
-			if len(grupo) == 0 {
-				continue
-			}
-			p, err := o.garantir(d.papel, d.nome)
-			if err != nil {
-				return err
-			}
-			if err := o.moverPara(grupo, p); err != nil {
-				return err
-			}
-		}
-	}
-	return o.moverPara(mover, entrada)
 }
 
 func (o *operacao) moverPara(alvos []*alvo, destino *pasta) error {

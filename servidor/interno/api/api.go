@@ -224,7 +224,25 @@ func (a *API) Rotas() http.Handler {
 		// Uma ação começada vai até o fim, mesmo que a pessoa feche a aba.
 		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
 		defer cancela()
-		return ou(w, map[string]bool{"ok": true}, p.c.Agir(ctx, e.Conversas, e.Individual, e.Acao, e.Visao, e.Marcador))
+		antes, err := p.c.Agir(ctx, e.Conversas, e.Individual, e.Acao, e.Visao, e.Marcador)
+		return ou(w, map[string]any{"ok": true, "antes": antes}, err)
+	}))
+	m.HandleFunc("POST /api/acoes/desfazer", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			Antes []correio.Antes `json:"antes"`
+		}
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
+		defer cancela()
+		return ou(w, map[string]bool{"ok": true}, p.c.Desfazer(ctx, e.Antes))
+	}))
+	m.HandleFunc("POST /api/lixeira/esvaziar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute)
+		defer cancela()
+		n, err := p.c.EsvaziarLixeira(ctx)
+		return ou(w, map[string]int{"excluidas": n}, err)
 	}))
 	m.HandleFunc("GET /api/mensagens/{id}/corpo", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := p.c.Corpo(r.Context(), numero(r.PathValue("id")))

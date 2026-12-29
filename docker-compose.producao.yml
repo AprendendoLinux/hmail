@@ -2,7 +2,7 @@
 # Servidor de e-mail, domínios, API do mailcow e remetente ficam no painel (/admin).
 services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.5
+    image: ghcr.io/aprendendolinux/hmail:0.7.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s # termina os envios em andamento antes de parar

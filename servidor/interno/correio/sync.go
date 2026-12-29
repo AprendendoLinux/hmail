@@ -80,6 +80,10 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 			}
 			s.c.pasta = ""
 		}
+		conhecidas, err := c.lerPastas(ctx)
+		if err != nil {
+			return err
+		}
 		lista, err := s.List("", "*", &imap.ListOptions{
 			ReturnSpecialUse: true,
 			ReturnStatus: &imap.StatusOptions{NumMessages: true, UIDNext: true, UIDValidity: true,
@@ -89,7 +93,7 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 			return fmt.Errorf("listando pastas: %w", err)
 		}
 		vigia.Reset(2 * time.Minute)
-		pastas, mudouLista, err := c.conferirPastas(ctx, lista)
+		pastas, mudouLista, err := c.conferirPastas(ctx, lista, conhecidas)
 		if err != nil {
 			return err
 		}
@@ -207,8 +211,10 @@ func papelDaPasta(l *imap.ListData) string {
 	return Marcador
 }
 
-// conferirPastas acerta a tabela de pastas com o que existe no servidor.
-func (c *Conta) conferirPastas(ctx context.Context, lista []*imap.ListData) (map[string]*pasta, bool, error) {
+// conferirPastas acerta a tabela de pastas com o que existe no servidor. antes são as que o
+// índice tinha quando a lista foi pedida: um marcador criado ou renomeado aqui depois disso
+// não está na lista, mas existe.
+func (c *Conta) conferirPastas(ctx context.Context, lista []*imap.ListData, antes map[string]*pasta) (map[string]*pasta, bool, error) {
 	c.bdmu.Lock()
 	defer c.bdmu.Unlock()
 	atuais, err := c.lerPastas(ctx)
@@ -255,6 +261,10 @@ func (c *Conta) conferirPastas(ctx context.Context, lista []*imap.ListData) (map
 	}
 	for nome, p := range atuais {
 		if !vistas[nome] {
+			if antes[nome] == nil {
+				delete(atuais, nome) // fica para a próxima rodada
+				continue
+			}
 			if _, err := c.g.BD.ExecContext(ctx, `DELETE FROM pastas WHERE id = ?`, p.id); err != nil {
 				return nil, false, err
 			}
@@ -575,22 +585,27 @@ func (c *Conta) reconciliar(ctx context.Context, s *sessaoIMAP) (bool, error) {
 // lida do servidor, então o conteúdo continua recuperável.
 func (c *Conta) propagarDescarte(ctx context.Context, s *sessaoIMAP, origem *pasta, ids []int64) error {
 	for lote := range slices.Chunk(ids, 500) {
-		rs, err := c.g.BD.QueryContext(ctx, `SELECT p.id, p.caminho, c.uid FROM copias c JOIN pastas p ON p.id = c.pasta_id
+		rs, err := c.g.BD.QueryContext(ctx, `SELECT p.id, p.caminho, c.uid, c.mensagem_id FROM copias c JOIN pastas p ON p.id = c.pasta_id
 			WHERE p.papel NOT IN ('lixeira','spam') AND c.mensagem_id IN (`+banco.Marcas(len(lote), 0)+`)`, banco.Args(lote)...)
 		if err != nil {
 			return err
 		}
-		por := map[pasta][]imap.UID{}
+		por, onde := map[pasta][]imap.UID{}, map[int64][]int64{}
 		for rs.Next() {
 			var p pasta
 			var u imap.UID
-			if err := rs.Scan(&p.id, &p.caminho, &u); err != nil {
+			var m int64
+			if err := rs.Scan(&p.id, &p.caminho, &u, &m); err != nil {
 				rs.Close()
 				return err
 			}
 			por[p] = append(por[p], u)
+			onde[m] = append(onde[m], p.id)
 		}
 		rs.Close()
+		if err := c.anotarLugares(ctx, onde); err != nil {
+			return err
+		}
 		for p, uids := range por {
 			if err := s.abrirPasta(p.caminho); err != nil {
 				return err
@@ -867,6 +882,11 @@ func (c *Conta) gravarMensagens(ctx context.Context, p *pasta, ms []*mensagemNov
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT IGNORE INTO copias (pasta_id, uid, mensagem_id, conversa_id, recebida, lida, estrela) VALUES `+banco.Marcas(len(ms), 7), v...); err != nil {
 		return nil, fmt.Errorf("gravando cópias: %w", err)
+	}
+	if !p.descarte() { // saiu da lixeira por outro programa: o que estava anotado não vale mais
+		if _, err := tx.ExecContext(ctx, `DELETE FROM lembradas WHERE mensagem_id IN (`+banco.Marcas(len(ids), 0)+`)`, banco.Args(ids)...); err != nil {
+			return nil, err
+		}
 	}
 	return ids, tx.Commit()
 }

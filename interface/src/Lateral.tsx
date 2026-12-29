@@ -4,6 +4,8 @@ import { Botao, Dialogo, Icone, Menu } from "./pecas";
 import { useEscrever } from "./Compositor";
 import { CORES } from "./util";
 
+/** Onde dá para soltar uma conversa arrastada, além dos marcadores. */
+const SOLTA = ["entrada", "estrela", "spam", "lixeira"];
 const itens: [string, string, string][] = [
   ["entrada", "Caixa de entrada", "inbox"], ["estrela", "Com estrela", "star"], ["enviados", "Enviados", "send"], ["programados", "Programados", "schedule_send"], ["rascunhos", "Rascunhos", "draft"],
   ["todos", "Todos os e-mails", "all_inbox"], ["spam", "Spam", "report"], ["lixeira", "Lixeira", "delete"],
@@ -37,7 +39,7 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas:
   }).filter((l) => !l.escondido);
 
   const item = (v: string, nome: string, icone: string, n: number, forte: boolean) => (
-    <a key={v} href={"#" + v} className={"item" + (visao === v ? " ativo" : "") + (forte ? " forte" : "")} aria-current={visao === v ? "page" : undefined} title={estreita ? nome : undefined}>
+    <a key={v} href={"#" + v} className={"item" + (visao === v ? " ativo" : "") + (forte ? " forte" : "")} aria-current={visao === v ? "page" : undefined} title={estreita ? nome : undefined} data-solta={SOLTA.includes(v) ? v : undefined} data-nome={nome}>
       <Icone n={visao === v && icone !== "star" ? icone + "-fill" : icone} /><span className="nome">{nome}</span>{n > 0 && <span className="conta-n">{n.toLocaleString("pt-BR")}</span>}
     </a>
   );
@@ -56,7 +58,7 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas:
       <a href="#configuracoes/geral" className="item so-movel"><Icone n="settings" /><span className="nome">Configurações</span></a>
       <div className="titulo-marcadores"><h2>Marcadores</h2><Botao n="add" dica="Criar novo marcador" onClick={() => setNovo({ pai: 0 })} /></div>
       {linhas.map(({ p, nivel, nome, filhos }) => (
-        <div key={p.id} className={"item marcador" + (visao === "marcador:" + p.id ? " ativo" : "") + (p.naoLidas ? " forte" : "")} style={{ "--nivel": nivel } as React.CSSProperties}>
+        <div key={p.id} data-solta={"marcador:" + p.id} data-nome={p.nome} className={"item marcador" + (visao === "marcador:" + p.id ? " ativo" : "") + (p.naoLidas ? " forte" : "")} style={{ "--nivel": nivel } as React.CSSProperties}>
           <a href={"#marcador/" + p.id} title={p.nome} aria-current={visao === "marcador:" + p.id ? "page" : undefined}>
             <span className={"etq cor-" + (p.cor || "padrao")}><Icone n={p.cor ? "label-fill" : "label"} /></span><span className="nome">{nome}</span>
             {p.naoLidas > 0 && <span className="conta-n">{p.naoLidas.toLocaleString("pt-BR")}</span>}

@@ -6,17 +6,17 @@ import { corpoLimpo, exibidas, permitidos } from "./conteudo";
 import { imprimir } from "./imprimir";
 import { PAPEL_ESCURO, temCores, useEscuro } from "./tema";
 import { RespostaNaConversa, useEscrever } from "./Compositor";
-import type { Agir } from "./Caixa";
+import type { Agir, Pergunta } from "./Caixa";
 import { AcoesConversa } from "./ListaConversas";
 import { Avatar, Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
 import { lerEnderecos } from "./Destinatarios";
 import { dataCompleta, dataLista, dataMensagem, dataProgramada, nomeDe, tamanho } from "./util";
 
 interface Props {
-  id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
+  id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; levar: (cs: Conversa[], destino: string) => void; perguntar: (p: Pergunta) => void; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
 }
 
-export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, resumo, vizinhas, link }: Props) {
+export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, levar, perguntar, resumo, vizinhas, link }: Props) {
   const [ms, setMs] = useState<Mensagem[]>();
   const [abertas, setAbertas] = useState<Set<number>>();
   const [erro, setErro] = useState("");
@@ -88,7 +88,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
     u: () => { location.hash = voltar; }, j: () => ir(i + 1), k: () => ir(i - 1), n: () => focar(1), p: () => focar(-1), o: () => { if (prontas[foco]) alternarUma(prontas[foco].id); }, Enter: () => { if (prontas[foco]) alternarUma(prontas[foco].id); },
     ";": () => setAbertas(new Set(prontas.map((m) => m.id))), ":": () => setAbertas(new Set(ultima ? [ultima.id] : [])),
     r: ultima && !descarte ? () => c.responder("responder", ultima, id) : undefined, a: ultima && !descarte ? () => c.responder(temOutros(ultima) ? "responder-todos" : "responder", ultima, id) : undefined, f: ultima && !descarte ? () => c.responder("encaminhar", ultima, id) : undefined,
-    e: naEntrada && !descarte ? () => fazer("arquivar") : undefined, "#": visao !== "lixeira" ? () => fazer("lixeira") : undefined, "!": !descarte ? () => fazer("spam") : undefined, s: () => fazer(conversa?.estrela ? "sem-estrela" : "estrela"),
+    e: naEntrada && !descarte ? () => fazer("arquivar") : undefined, "#": () => fazer(visao === "lixeira" ? "definitivo" : "lixeira"), v: () => apertar("Mover para"), "!": !descarte ? () => fazer("spam") : undefined, s: () => fazer(conversa?.estrela ? "sem-estrela" : "estrela"),
     I: () => fazer("lida"), U: () => fazer("nao-lida"), l: () => apertar("Marcadores"), ".": () => apertar("Mais"), "[": naEntrada ? arquivarE(1) : undefined, "]": naEntrada ? arquivarE(-1) : undefined,
   });
   if (erro) return <div className="vazio"><p>{erro}</p><a href={voltar}>Voltar para a lista</a></div>;
@@ -96,7 +96,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
     <article className="leitura">
       <div className="barra">
         <Botao n="arrow_back" dica="Voltar" onClick={() => (location.hash = voltar)} />
-        {conversa && ms && <AcoesConversa visao={visao} conversas={[conversa]} pastas={pastas} fazer={fazer} filtrar={() => filtrar([conversa])} />}
+        {conversa && ms && <AcoesConversa visao={visao} conversas={[conversa]} pastas={pastas} fazer={fazer} levar={(d) => levar([conversa], d)} filtrar={() => filtrar([conversa])} />}
         <span className="espaco" />
         <div className="paginas">
           <Botao n="chevron_left" dica="Mais recente" desligado={i <= 0} onClick={() => (location.hash = link(vizinhas[i - 1].id))} />
@@ -116,7 +116,10 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
           </button>
         ) : <Fragment key={m.id}><UmaMensagem m={m} focada={prontas[foco]?.id === m.id} imprimir={() => papel([m])} cancelar={() => { c.cancelarProgramada(m.id).then(() => { if (prontas.length === 1) location.hash = voltar; }); }} eu={eu} spam={visao === "spam"} aberta={abertas?.has(m.id) ?? false} todos={temOutros(m)} responder={(modo) => c.responder(modo, m, id)}
           estrela={() => api("POST", "/acoes", { conversas: [m.id], individual: true, acao: m.estrela ? "sem-estrela" : "estrela", visao, marcador: 0 }).catch(() => {})}
-          acao={(a) => { api("POST", "/acoes", { conversas: [m.id], individual: true, acao: a, visao, marcador: 0 }).then(() => { if (a === "nao-lida") location.hash = voltar; }, (e) => setErro(e.message)); }} filtrar={() => conversa && filtrar([{ ...conversa, participantes: [{ ...m.de, naoLida: false }], para: m.para }])}
+          lixeira={visao === "lixeira"} acao={(a) => {
+            const mandar = () => { api("POST", "/acoes", { conversas: [m.id], individual: true, acao: a, visao, marcador: 0 }).then(() => { if (a === "nao-lida" || (a === "definitivo" && ms.length === 1)) location.hash = voltar; }, (e) => setErro(e.message)); };
+            if (a === "definitivo") perguntar({ titulo: "Excluir definitivamente", botao: "Excluir", texto: `Excluir a mensagem de ${nomeDe(m.de, eu)}? Não dá para desfazer.`, sim: mandar }); else mandar();
+          }} filtrar={() => conversa && filtrar([{ ...conversa, participantes: [{ ...m.de, naoLida: false }], para: m.para }])}
           alternar={() => alternarUma(m.id)} unica={ms.length === 1} />{resposta(m.id)}</Fragment>)}
         {ms && !ultima && resposta(0)}
         {ultima && !abertasAqui.length && !ms![ms!.length - 1].rascunho && !ms![ms!.length - 1].programada && visao !== "lixeira" && (
@@ -134,7 +137,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
 const lista = (ps: { nome: string; email: string }[], eu: string) => ps.map((p) => (p.email === eu || souEu(p.email) ? "mim" : p.nome || p.email)).join(", ");
 
 interface PropsMensagem { todos: boolean; responder: (modo: "responder" | "responder-todos" | "encaminhar") => void; estrela: () => void; acao: (a: string) => void; filtrar: () => void; imprimir: () => void; cancelar: () => void; focada: boolean }
-function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unica, spam, todos, responder, estrela, acao, filtrar }: PropsMensagem & { m: Mensagem; eu: string; aberta: boolean; alternar: () => void; unica: boolean; spam: boolean }) {
+function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unica, spam, lixeira, todos, responder, estrela, acao, filtrar }: PropsMensagem & { m: Mensagem; eu: string; aberta: boolean; alternar: () => void; unica: boolean; spam: boolean; lixeira: boolean }) {
   const [corpo, setCorpo] = useState<Corpo>();
   const [erro, setErro] = useState("");
   const [vez, setVez] = useState(0);
@@ -168,7 +171,7 @@ function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unic
             {(fechar) => {
               const it = (n: string, t: string, f: () => void) => <button key={t} type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); f(); }}><Icone n={n} />{t}</button>;
               return <>{!m.programada && <>{it("reply", "Responder", () => responder("responder"))}{todos && it("reply_all", "Responder a todos", () => responder("responder-todos"))}{it("forward", "Encaminhar", () => responder("encaminhar"))}<hr />
-                {it("filter_alt", "Filtrar mensagens assim", filtrar)}</>}{it("print", "Imprimir", imprimir)}{it("delete", "Excluir esta mensagem", () => acao("lixeira"))}{it("mark_email_unread", "Marcar como não lida", () => acao("nao-lida"))}<hr />
+                {it("filter_alt", "Filtrar mensagens assim", filtrar)}</>}{it("print", "Imprimir", imprimir)}{lixeira ? it("delete_forever", "Excluir definitivamente", () => acao("definitivo")) : it("delete", "Excluir esta mensagem", () => acao("lixeira"))}{it("mark_email_unread", "Marcar como não lida", () => acao("nao-lida"))}<hr />
                 <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original`} target="_blank" rel="noreferrer" onClick={fechar}><Icone n="code" />Mostrar original</a>
                 <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original?baixar=1`} download onClick={fechar}><Icone n="download" />Baixar mensagem</a></>;
             }}

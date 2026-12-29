@@ -1,43 +1,36 @@
-# Stack de produção (Portainer). Sem senhas: elas ficam em /srv/hmail/segredos, no servidor,
-# legíveis só pelo usuário do contêiner (65532).
+# Modelo da stack de produção (Portainer). Os valores TROQUE_* ficam só na stack: este arquivo é público.
 services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.1
+    image: ghcr.io/aprendendolinux/hmail:0.6.2
     container_name: hmail
-    hostname: hmail
     restart: unless-stopped
     stop_grace_period: 50s # termina os envios em andamento antes de parar
     read_only: true
     cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
+    security_opt: ["no-new-privileges:true"]
     networks:
       - echelon
-    volumes:
-      - /srv/hmail/segredos:/segredos:ro
     environment:
       TZ: "America/Sao_Paulo"
-      HMAIL_BANCO_DSN_ARQUIVO: "/segredos/banco_dsn"
-      HMAIL_SEGREDO_ARQUIVO: "/segredos/segredo"
-      # O nome público, para o certificado do mailcow valer; o tráfego não sai do servidor.
-      # Daqui até HMAIL_DOMINIOS é só o ponto de partida: o que for salvo em /admin vale mais.
-      HMAIL_IMAP: "mailcow.henrique.tec.br:993"
-      HMAIL_SMTP: "mailcow.henrique.tec.br:465"
-      HMAIL_DAV_URL: "https://mailcow.henrique.tec.br/SOGo/dav"
-      # Troca de senha. No mailcow, a chave precisa liberar o IP do gateway da rede echelon.
-      HMAIL_MAILCOW_API: "https://mailcow.henrique.tec.br"
-      HMAIL_MAILCOW_API_CHAVE_ARQUIVO: "/segredos/mailcow_api_chave"
-      # Só envia: o link de "Esqueceu a senha?" e os avisos de segurança.
-      HMAIL_AVISOS_EMAIL: "nao-responda@aprendendolinux.com"
-      HMAIL_AVISOS_SENHA_ARQUIVO: "/segredos/avisos_senha"
+      DBSERVER: "db-server"
+      DBPORT: "3306"
+      DBNAME: "hmail"
+      DBUSER: "hmail"
+      DBPASSWD: "TROQUE_A_SENHA"
+      HMAIL_SEGREDO: "TROQUE_O_SEGREDO"
       HMAIL_DOMINIOS: "webmail.aprendendolinux.com=aprendendolinux.com|Aprendendo Linux"
-      # Rede do Nginx Proxy Manager e faixas da Cloudflare (cloudflare.com/ips).
+      HMAIL_IMAP: "mailcow.henrique.tec.br:993"
+      HMAIL_DAV_URL: "https://mailcow.henrique.tec.br/SOGo/dav"
+      HMAIL_MAILCOW_API: "https://mailcow.henrique.tec.br"
+      HMAIL_MAILCOW_API_CHAVE: "TROQUE_A_CHAVE_DA_API"
+      HMAIL_AVISOS_EMAIL: "nao-responda@aprendendolinux.com"
+      HMAIL_AVISOS_SENHA: "TROQUE_A_SENHA_DE_ENVIO"
+      # Rede echelon e Cloudflare: sem elas, os erros de senha de uma pessoa bloqueiam as outras.
       HMAIL_PROXIES_CONFIAVEIS: >-
         192.168.171.0/24,fdcc:ad94:bacf:61a3::/64,
-        173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,
-        190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,
-        104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,
-        2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+        173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,
+        108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,
+        162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22
 
 networks:
   echelon:

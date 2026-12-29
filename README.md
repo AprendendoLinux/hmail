@@ -135,7 +135,7 @@ Em `site/`: páginas estáticas em um nginx, com o topo e o rodapé em `site/par
 
 Ao receber uma tag `vX.Y.Z`, o GitHub Actions testa, publica `ghcr.io/aprendendolinux/hmail:X.Y.Z` e cria a release (texto em `notas/vX.Y.Z.md`). A versão do código precisa ser a mesma da tag. Em produção, atualize o número da imagem na stack, pelo Portainer.
 
-O compose de produção é o `docker-compose.producao.yml`. Ele não tem senhas: cada segredo pode vir de um arquivo, com o nome da variável terminado em `_ARQUIVO` (ex.: `HMAIL_SEGREDO_ARQUIVO`).
+O `docker-compose.producao.yml` é o modelo da stack de produção, com valores `TROQUE_*` no lugar das senhas. Quem preferir pode deixar cada senha em um arquivo, com o nome da variável terminado em `_ARQUIVO` (ex.: `HMAIL_SEGREDO_ARQUIVO`).
 
 ## Antes de ir para produção
 

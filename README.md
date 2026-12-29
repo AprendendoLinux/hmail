@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.6.2.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.6.3.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -38,9 +38,10 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separadas das caixas de e-mail).
 
 - **Primeiro acesso:** o painel pede um código que só aparece no registro (log) do contêiner. No Portainer: contêiner `hmail` > *Logs*. Ele muda a cada reinício e deixa de valer quando o primeiro administrador é criado.
-- **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, a conta que envia os e-mails de recuperação e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
+- **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, o remetente dos e-mails de recuperação e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
 - **Contas:** mostra quem usa o Hmail e desconecta uma conta de todos os aparelhos. Caixas e cotas continuam no mailcow.
-- **O painel vale mais que o compose.** As variáveis `HMAIL_*` são o ponto de partida; depois do primeiro *Salvar*, mudar IMAP ou domínios no compose não tem efeito. A *Visão geral* mostra de onde vem a configuração e tem o botão para voltar à do compose.
+- **O painel vale mais que o compose.** As variáveis `HMAIL_*` são o ponto de partida; depois do primeiro *Salvar*, mudar IMAP ou domínios no compose não tem efeito. A *Visão geral* mostra de onde vem a configuração, com os botões para guardar no painel o que veio do compose e para voltar a ele.
+- **Tirar os ajustes do compose:** clique em *Guardar no painel* (ou rode `docker exec hmail /hmail guardar-ajustes`, que lista as variáveis que já podem sair) e só depois apague as linhas.
 - **Segredos:** a chave da API e a senha da caixa de envio ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
 - **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
 
@@ -70,9 +71,14 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 Para ligar a troca e a recuperação de senha, no painel, em *Senhas*:
 
 1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail (se não souber qual é, o botão *Testar* mostra). Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
-2. Em *Quem envia os e-mails de recuperação*, clique em *Criar e ligar*. O Hmail cria no mailcow uma caixa que só envia, com uma senha que só ele conhece. Também dá para informar uma caixa que já existe, ali ou em `HMAIL_AVISOS_EMAIL` e `HMAIL_AVISOS_SENHA`.
+2. Em *Remetente dos e-mails de recuperação*, escolha o endereço e salve. Pode ser qualquer um, mesmo que não exista como caixa, como o `noreply@` do próprio mailcow. O Hmail cria no mailcow uma caixa que só envia, com uma senha que só ele conhece, e a libera para usar esse endereço.
+3. Para o mailcow usar o mesmo remetente na recuperação de senha dele, deixe marcada a opção *Usar também na recuperação de senha do mailcow*. Ela grava o campo em *Sistema > Configuração > Opções > Configurações de senha* e volta o assunto e os textos de lá ao padrão. A API do mailcow só deixa gravar essa parte, não ler: o Hmail não tem como mostrar o que já está lá.
 
-Sem a API, somem a troca de senha e as sugestões de apelidos; sem a conta de envio, some a recuperação. O resto funciona igual.
+O domínio do remetente precisa de SPF que autorize o servidor do mailcow; o painel avisa se não houver.
+
+Quem prefere uma caixa própria pode informá-la em `HMAIL_AVISOS_EMAIL` e `HMAIL_AVISOS_SENHA`.
+
+Sem a API, somem a troca de senha e as sugestões de apelidos; sem o remetente, some a recuperação. O resto funciona igual.
 
 ## Busca e filtros
 

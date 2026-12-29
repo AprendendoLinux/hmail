@@ -30,7 +30,7 @@ nano docker-compose.yml
 </ul>
 <div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.2
+    image: ghcr.io/aprendendolinux/hmail:0.6.3
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -81,7 +81,7 @@ curl -s http://127.0.0.1:8090/api/saude
 </code></pre></div>
 <p>O último comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
 <p>O servidor não conseguiu baixar a imagem, ou você prefere compilar do código? Rode isto e repita o <code>docker compose up -d</code>:</p>
-<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.2 https://github.com/AprendendoLinux/hmail.git#v0.6.2
+<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.3 https://github.com/AprendendoLinux/hmail.git#v0.6.3
 </code></pre></div>
 <p>Usa o Portainer? Cole o mesmo texto em uma stack, trocando <code>./</code> por <code>/srv/hmail/</code>.</p>
 
@@ -151,9 +151,10 @@ docker compose restart nginx-mailcow
 <ol>
 <li>No mailcow, abra <b>Sistema</b>, <b>Configuração</b>, <b>Acesso</b> e a parte da <b>API</b>. Crie uma chave de <b>leitura e escrita</b>.</li>
 <li>No Hmail, em <b>Senhas</b>, cole a chave, confira o endereço do mailcow e clique em <b>Testar</b>. Se o mailcow recusar, a mensagem mostra o IP que ele viu: libere esse IP na mesma tela do mailcow e salve.</li>
-<li>Em <b>Quem envia os e-mails de recuperação</b>, clique em <b>Criar e ligar</b>. O Hmail cria no mailcow uma caixa que só serve para enviar, com uma senha que ninguém precisa conhecer.</li>
+<li>Em <b>Remetente dos e-mails de recuperação</b>, escolha o endereço e clique em <b>Salvar remetente</b>. Ele não precisa existir como caixa: o Hmail prepara no mailcow tudo o que falta para enviar por ele. O domínio do endereço precisa ter SPF.</li>
+<li>A opção <b>Usar também na recuperação de senha do mailcow</b> grava o mesmo remetente lá e volta os textos dele ao padrão. Desmarque se você já personalizou esses textos.</li>
 </ol>
-<figure><img src="/img/painel-senhas.webp" width="2000" height="1180" loading="lazy" alt="Tela Senhas do painel com o botão Criar e ligar"></figure>
+<figure><img src="/img/painel-senhas.webp" width="2000" height="1180" loading="lazy" alt="Tela Senhas do painel com o remetente dos e-mails de recuperação"></figure>
 <p>A partir daí aparece <b>Esqueceu a senha?</b> na tela de entrada. O link vai para o e-mail de segurança que cada pessoa cadastra no perfil. Se ela já tinha um e-mail de recuperação no mailcow, ele vale também.</p>
 <div class="nota"><p>Essa chave administra o mailcow inteiro. Libere só o IP do Hmail e guarde-a como guarda a senha de administrador. No banco do Hmail ela fica cifrada.</p></div>
 

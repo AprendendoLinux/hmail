@@ -191,6 +191,9 @@ func (c *Cliente) DefinirSeguranca(ctx context.Context, email, seguranca string)
 	return c.editar(ctx, email, map[string]any{"pw_recovery_email": seguranca})
 }
 
+// ErrOcupado: o endereço já é de uma caixa ou de um apelido que não é do Hmail.
+const ErrOcupado = correio.ErrPedido("o endereço da caixa de envio já existe no mailcow e não foi criado pelo Hmail")
+
 // CriarCaixaDeEnvio cria a caixa que manda os e-mails do Hmail e devolve a senha dela.
 func (c *Cliente) CriarCaixaDeEnvio(ctx context.Context, email string) (string, error) {
 	b := make([]byte, 24)
@@ -204,7 +207,10 @@ func (c *Cliente) CriarCaixaDeEnvio(ctx context.Context, email string) (string, 
 	}
 	for _, x := range r {
 		if m := fmt.Sprint(x.Msg); strings.Contains(m, "is_alias_or_mailbox") || strings.Contains(m, "object_exists") {
-			return "", correio.ErrPedido("o endereço " + email + " já existe no mailcow. Escolha outro, ou informe a senha dele")
+			if c.CaixaDoHmail(ctx, email) { // de uma instalação anterior: ganha outra senha
+				return senha, c.editar(ctx, email, map[string]any{"password": senha, "password2": senha, "active": "1", "protocol_access": []string{"smtp"}})
+			}
+			return "", ErrOcupado
 		} else if strings.Contains(m, "domain_not_found") || strings.Contains(m, "domain_invalid") {
 			return "", correio.ErrPedido("o domínio " + dom + " não existe no mailcow")
 		}
@@ -213,6 +219,50 @@ func (c *Cliente) CriarCaixaDeEnvio(ctx context.Context, email string) (string, 
 		return "", correio.ErrPedido(err.Error())
 	}
 	return senha, nil
+}
+
+// CaixaDoHmail diz se a caixa foi criada por CriarCaixaDeEnvio. Nas outras, o Hmail não mexe.
+func (c *Cliente) CaixaDoHmail(ctx context.Context, email string) bool {
+	var x struct {
+		Usuario   string `json:"username"`
+		Nome      string `json:"name"`
+		Atributos struct {
+			Imap any `json:"imap_access"`
+		} `json:"attributes"`
+	}
+	err := c.pedir(ctx, "get/mailbox/"+url.PathEscape(email), nil, &x)
+	return err == nil && strings.EqualFold(x.Usuario, email) && x.Nome == "Hmail" && fmt.Sprint(x.Atributos.Imap) == "0"
+}
+
+// PermitirRemetente deixa a caixa de envio usar um endereço, no lugar do que ela podia usar antes.
+func (c *Cliente) PermitirRemetente(ctx context.Context, caixa, de string) error {
+	dentro, fora := []string{"default"}, ""
+	if !strings.EqualFold(caixa, de) {
+		fora = de
+	}
+	err := c.editar(ctx, caixa, map[string]any{"sender_acl": dentro, "extended_sender_acl": fora})
+	if err != nil && strings.Contains(err.Error(), "extra_acl_invalid_domain") { // o domínio é do próprio mailcow
+		err = c.editar(ctx, caixa, map[string]any{"sender_acl": []string{de}, "extended_sender_acl": ""})
+	}
+	if err != nil {
+		return explicar(err)
+	}
+	return nil
+}
+
+// RemetenteDaRecuperacao grava o remetente na recuperação de senha do mailcow. A API não deixa ler o
+// que está lá, e grava tudo junto: os textos vazios fazem o mailcow usar os modelos dele.
+func (c *Cliente) RemetenteDaRecuperacao(ctx context.Context, de string) error {
+	var r resposta
+	err := c.pedir(ctx, "edit/reset-password-notification", map[string]any{"items": []string{"none"}, "attr": map[string]string{
+		"from": de, "subject": "Recuperação de senha - {{hostname}}", "text_tmpl": "", "html_tmpl": ""}}, &r)
+	if err == nil {
+		err = r.conferir()
+	}
+	if err != nil {
+		return explicar(err)
+	}
+	return nil
 }
 
 // Testar confere o endereço, a chave e se ela pode gravar.

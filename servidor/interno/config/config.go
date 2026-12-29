@@ -31,8 +31,9 @@ type Ajustes struct {
 	Inseguro     bool      `json:"inseguro"` // aceita certificado autoassinado no IMAP, SMTP, filtros e API
 	Dav          string    `json:"dav"`      // contatos
 	DavInseguro  bool      `json:"davInseguro"`
-	MailcowURL   string    `json:"mailcow"` // API do mailcow: troca de senha e lista de apelidos
-	AvisosEmail  string    `json:"avisos"`  // conta que manda os códigos e avisos de segurança
+	MailcowURL   string    `json:"mailcow"`   // API do mailcow: troca de senha e lista de apelidos
+	AvisosEmail  string    `json:"avisos"`    // caixa que se autentica para mandar os códigos e avisos
+	Remetente    string    `json:"remetente"` // o endereço que aparece neles; vazio: o da caixa
 	Dominios     []Dominio `json:"dominios"`
 	MailcowChave string    `json:"-"`
 	AvisosSenha  string    `json:"-"`
@@ -141,6 +142,19 @@ func Ler() (*Config, error) {
 	return c.Com(a)
 }
 
+// NoPainel são as variáveis em uso que o painel também guarda, e por isso podem sair do compose.
+func NoPainel() (r []string) {
+	for _, n := range []string{"HMAIL_DOMINIOS", "HMAIL_IMAP", "HMAIL_IMAP_CERTIFICADO_INSEGURO", "HMAIL_SMTP", "HMAIL_SIEVE", "HMAIL_DAV_URL", "HMAIL_DAV_CERTIFICADO_INSEGURO",
+		"HMAIL_MAILCOW_API", "HMAIL_MAILCOW_API_CHAVE", "HMAIL_AVISOS_EMAIL", "HMAIL_AVISOS_SENHA"} {
+		for _, v := range []string{n, n + "_ARQUIVO"} {
+			if os.Getenv(v) != "" {
+				r = append(r, v)
+			}
+		}
+	}
+	return
+}
+
 // Com devolve uma cópia da configuração com outros ajustes, já conferidos e completados.
 func (c *Config) Com(a Ajustes) (*Config, error) {
 	if err := a.arrumar(); err != nil {
@@ -205,6 +219,11 @@ func (a *Ajustes) arrumar() error {
 		return fmt.Errorf("a caixa de envio precisa ser um endereço de e-mail completo")
 	} else if a.AvisosSenha == "" {
 		return fmt.Errorf("informe a senha da caixa de envio")
+	}
+	if a.Remetente = strings.ToLower(strings.TrimSpace(a.Remetente)); a.Remetente == "" || a.AvisosEmail == "" {
+		a.Remetente = a.AvisosEmail
+	} else if local, dom, _ := strings.Cut(a.Remetente, "@"); local == "" || strings.ContainsAny(local, " \t\r\n<>,") || !ehDominio.MatchString(dom) {
+		return fmt.Errorf("o remetente precisa ser um endereço de e-mail completo")
 	}
 	vistos := map[string]bool{}
 	ds := make([]Dominio, 0, len(a.Dominios))

@@ -19,8 +19,8 @@ if (etapa === "painel") {
   await p.goto(U + "/admin#servidor"); await p.reload(); await p.getByRole("button", { name: "Testar Mensagens (IMAP)" }).waitFor();
   for (const n of ["Mensagens (IMAP)", "Envio (SMTP)", "Filtros (Sieve)", "Contatos (CardDAV)"]) { const x = p.getByRole("button", { name: "Testar " + n }); if (await x.count()) { await x.click(); await p.waitForTimeout(900); } }
   await p.setViewportSize({ width: M[0], height: 900 }); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector("#a-imap, .linha-teste")?.scrollIntoView({ block: "center" })); await limpa(); await p.setViewportSize({ width: M[0], height: M[1] }); await p.foto("painel-servidor");
-  await p.goto(U + "/admin#mailcow"); await p.reload(); await p.getByLabel("Criar uma caixa para o Hmail").waitFor(); await p.getByRole("heading", { name: /^2\. Quem envia/ }).evaluate((x) => x.scrollIntoView({ block: "start" })); await limpa(); await p.foto("painel-senhas");
-  const c = await api("POST", "/criar-envio", { email: "nao-responda@atelie.test" }); if (c[0] !== 200 && !/já existe/.test(c[1].erro)) throw new Error(JSON.stringify(c));
+  await p.goto(U + "/admin#mailcow"); await p.reload(); await p.getByLabel("Remetente", { exact: true }).fill("nao-responda@atelie.test"); await p.getByRole("heading", { name: /^2\. Remetente/ }).evaluate((x) => x.scrollIntoView({ block: "start" })); await limpa(); await p.foto("painel-senhas");
+  const c = await api("POST", "/remetente", { email: "nao-responda@atelie.test" }); if (c[0] !== 200) throw new Error(JSON.stringify(c));
 }
 
 if (etapa === "caixa") {

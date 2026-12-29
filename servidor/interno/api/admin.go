@@ -172,6 +172,9 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
+		if aj.AvisosEmail != em.AvisosEmail && aj.Remetente == em.Remetente {
+			aj.Remetente = "" // a permissão era da caixa antiga
+		}
 		cfg, err := a.sv().Cfg.Com(aj)
 		if err != nil {
 			return correio.ErrPedido(err.Error())
@@ -183,33 +186,20 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		slog.Info("painel: ajustes salvos", "admin", x.Usuario)
 		return responder(w, a.telaAjustes(r.Context()))
 	}))
-	// O caminho fácil: o Hmail cria no mailcow a caixa que manda os e-mails dele, com uma senha que ninguém precisa ver.
-	m.HandleFunc("POST /api/admin/criar-envio", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
-		var e struct{ Email string }
+	// O remetente dos e-mails de recuperação: o Hmail prepara no mailcow tudo o que falta para usá-lo.
+	m.HandleFunc("POST /api/admin/remetente", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		var e struct {
+			Email   string
+			Mailcow bool // gravar também na recuperação de senha do mailcow
+		}
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
 		salvando.Lock()
 		defer salvando.Unlock()
-		email, err := emailCompleto(e.Email)
-		if err != nil {
-			return err
-		}
-		sv := a.sv()
-		if sv.Mailcow == nil {
-			return correio.ErrPedido("configure e salve antes a API do mailcow")
-		}
 		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 		defer cancela()
-		aj := sv.Cfg.Ajustes
-		aj.AvisosEmail, aj.AvisosSenha = email, "x"
-		if _, err := sv.Cfg.Com(aj); err != nil { // antes de criar algo no mailcow
-			return correio.ErrPedido(err.Error())
-		}
-		if aj.AvisosSenha, err = sv.Mailcow.CriarCaixaDeEnvio(ctx, email); err != nil {
-			return err
-		}
-		cfg, err := sv.Cfg.Com(aj)
+		cfg, err := DefinirRemetente(ctx, a.sv().Cfg, e.Email, e.Mailcow)
 		if err != nil {
 			return err
 		}
@@ -217,8 +207,10 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 			return err
 		}
 		a.Aplicar(cfg)
-		slog.Info("painel: caixa de envio criada", "admin", x.Usuario, "caixa", email)
-		return responder(w, a.telaAjustes(ctx))
+		slog.Info("painel: remetente definido", "admin", x.Usuario, "remetente", cfg.Remetente, "caixa", cfg.AvisosEmail, "no_mailcow", e.Mailcow)
+		t := a.telaAjustes(ctx)
+		t["semSPF"] = semSPF(ctx, cfg.Remetente)
+		return responder(w, t)
 	}))
 	m.HandleFunc("DELETE /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		salvando.Lock()
@@ -345,7 +337,7 @@ func testar(ctx context.Context, c *config.Config, que, para string) (string, er
 		if !strings.Contains(para, "@") || strings.ContainsAny(para, " \r\n<>,") {
 			return "", correio.ErrPedido("informe um e-mail para receber o teste")
 		}
-		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha}
+		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha, De: c.Remetente}
 		if err := av.Enviar(para, correio.Carta{Assunto: "Teste do Hmail", Texto: "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a recuperação de senha já consegue mandar e-mails."}); err != nil {
 			if errors.Is(err, correio.ErrSenhaEnvio) {
 				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de envio")

@@ -13,7 +13,8 @@ import (
 // Avisos manda os e-mails do próprio Hmail: códigos, links e avisos de segurança.
 type Avisos struct {
 	SMTP         SMTP
-	Email, Senha string
+	Email, Senha string // quem se autentica
+	De           string // o remetente
 }
 
 // Carta é um e-mail do Hmail. Os parágrafos são separados por linhas em branco.
@@ -69,10 +70,10 @@ func (c Carta) simples() string {
 func (a Avisos) Enviar(para string, c Carta) error {
 	var h mail.Header
 	h.SetDate(time.Now())
-	h.SetAddressList("From", []*mail.Address{{Name: "Hmail", Address: a.Email}})
+	h.SetAddressList("From", []*mail.Address{{Name: "Hmail", Address: a.De}})
 	h.SetAddressList("To", []*mail.Address{{Address: para}})
 	h.SetSubject(c.Assunto)
-	_, dom, _ := strings.Cut(a.Email, "@")
+	_, dom, _ := strings.Cut(a.De, "@")
 	h.SetMessageID(aleatorio() + "@" + dom)
 	h.Set("Auto-Submitted", "auto-generated") // sem respostas automáticas de volta
 	h.Set("Mime-Version", "1.0")
@@ -102,5 +103,5 @@ func (a Avisos) Enviar(para string, c Carta) error {
 	if err := w.Close(); err != nil {
 		return err
 	}
-	return a.SMTP.Enviar(a.Email, a.Senha, a.Email, []string{para}, b.Bytes())
+	return a.SMTP.Enviar(a.Email, a.Senha, a.De, []string{para}, b.Bytes())
 }

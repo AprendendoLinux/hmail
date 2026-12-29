@@ -1,7 +1,8 @@
 # Modelo da stack de produção (Portainer). Os valores TROQUE_* ficam só na stack: este arquivo é público.
+# Servidor de e-mail, domínios, API do mailcow e remetente ficam no painel (/admin).
 services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.2
+    image: ghcr.io/aprendendolinux/hmail:0.6.3
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s # termina os envios em andamento antes de parar
@@ -18,13 +19,6 @@ services:
       DBUSER: "hmail"
       DBPASSWD: "TROQUE_A_SENHA"
       HMAIL_SEGREDO: "TROQUE_O_SEGREDO"
-      HMAIL_DOMINIOS: "webmail.aprendendolinux.com=aprendendolinux.com|Aprendendo Linux"
-      HMAIL_IMAP: "mailcow.henrique.tec.br:993"
-      HMAIL_DAV_URL: "https://mailcow.henrique.tec.br/SOGo/dav"
-      HMAIL_MAILCOW_API: "https://mailcow.henrique.tec.br"
-      HMAIL_MAILCOW_API_CHAVE: "TROQUE_A_CHAVE_DA_API"
-      HMAIL_AVISOS_EMAIL: "nao-responda@aprendendolinux.com"
-      HMAIL_AVISOS_SENHA: "TROQUE_A_SENHA_DE_ENVIO"
       # Rede echelon e Cloudflare: sem elas, os erros de senha de uma pessoa bloqueiam as outras.
       HMAIL_PROXIES_CONFIAVEIS: >-
         192.168.171.0/24,fdcc:ad94:bacf:61a3::/64,

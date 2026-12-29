@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.6.0.** Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.6.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -61,7 +61,7 @@ Só ficam no compose: `HMAIL_BANCO_DSN`, `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL
 
 - **Perfil** (*Configurações > Perfil*, ou pela foto no topo): foto, nome, endereços de envio, senha, e-mail de segurança e aparelhos conectados. A foto aparece para quem usa este Hmail; não vai junto no e-mail.
 - **E-mail de segurança:** o endereço de outra conta, confirmado com um código. Fica no campo de recuperação do próprio mailcow (`pw_recovery_email`), que é quem manda: o que for cadastrado ou mudado lá vale aqui, e vice-versa.
-- **Esqueceu a senha?** A pessoa digita o e-mail de segurança e recebe nele um link e um código para criar outra senha. Se várias contas usam o mesmo endereço, chega uma mensagem para cada uma. Valem por 15 minutos e uma vez só, e a tela nunca diz se o endereço está cadastrado.
+- **Esqueceu a senha?** A pessoa digita o e-mail de segurança e recebe nele um link e um código para criar outra senha. Se várias contas usam o mesmo endereço, chega uma mensagem para cada uma. Valem por 15 minutos e uma vez só. Se nenhuma conta cadastrou aquele endereço, a tela avisa. Isso permite descobrir se um endereço é o de segurança de alguém; em troca, cada IP só faz 10 pedidos por hora.
 - **Trocar a senha** muda a senha da caixa no mailcow. O Dovecot guarda a senha antiga por até 5 minutos: o Hmail já a recusa na hora, mas o Outlook e o celular ainda podem entrar com ela nesse intervalo.
 - **Tema** claro, escuro ou automático. Um e-mail que traz cores próprias continua sobre fundo branco.
 - **Atalhos** iguais aos do Gmail, desligados até a pessoa ativar em *Configurações > Geral*.
@@ -129,6 +129,8 @@ Em `site/`: páginas estáticas em um nginx, com o topo e o rodapé em `site/par
 - As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`.
 - Ao publicar uma versão, troque o número no rodapé, em `site/partes/`, e no manual de instalação. A publicação confere.
 
+- O QR Code do Pix sai de `site/pix.py`, que explica como gerar de novo.
+
 ## Publicar uma versão
 
 Ao receber uma tag `vX.Y.Z`, o GitHub Actions testa, publica `ghcr.io/aprendendolinux/hmail:X.Y.Z` e cria a release (texto em `notas/vX.Y.Z.md`). A versão do código precisa ser a mesma da tag. Em produção, atualize o número da imagem na stack, pelo Portainer.
@@ -145,6 +147,19 @@ O compose de produção é o `docker-compose.producao.yml`. Ele não tem senhas:
 - **API do mailcow:** ela só aceita os IPs liberados. Na produção, os contêineres chegam ao mailcow com o IP do gateway da rede deles.
 - DNS e certificado HTTPS para cada `webmail.dominio`.
 - Cota: cada marcador a mais conta o tamanho da mensagem de novo.
+
+## Colaborar
+
+Relatos de problema e pull requests são bem-vindos, em português ou inglês.
+
+- **Problemas:** abra uma [issue](https://github.com/AprendendoLinux/hmail/issues) com a versão do Hmail e do mailcow, os passos para repetir e o que apareceu no registro (`docker logs hmail`). Tire endereços e nomes reais antes de colar.
+- **Falha de segurança:** não abra issue. Avise em particular por <https://henrique.tec.br>.
+- **Mudanças:** parta do ramo `main`, siga o estilo do código em volta (nomes e textos em português) e rode os testes da parte que mudou. Para algo grande, abra uma issue antes, para combinar o caminho.
+- **Doação:** Pix pela chave `itau@henrique.tec.br` ou pelo QR Code em <https://hmail.henrique.tec.br/#doar>.
+
+## Licença
+
+[MIT](LICENSE). As fontes Outfit e Roboto têm a licença SIL Open Font 1.1 (textos em `site/publico/fontes/`), e os ícones Material Symbols, a Apache 2.0. O Hmail é um projeto independente, sem ligação com o Google nem com o mailcow.
 
 ## Limites conhecidos
 

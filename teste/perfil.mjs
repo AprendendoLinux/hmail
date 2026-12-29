@@ -11,7 +11,7 @@ async function abrir(porta, op = {}) {
   // A folha de impressão some depois de impressa; aqui se guarda o que foi para ela.
   await p.addInitScript(() => { if (window === top) new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.className === "folha") window.folha = n.srcdoc; }))).observe(document, { childList: true, subtree: true }); });
   p.setDefaultTimeout(9000); p.erros = [];
-  p.on("console", (m) => { if (m.type() === "error" && !/40[013]|Content.Security.Policy|Blocked script execution in .about:srcdoc/i /* o script de espionar a folha, que o isolamento barra nos iframes */.test(m.text())) p.erros.push(m.text()); });
+  p.on("console", (m) => { if (m.type() === "error" && !/40[0134]|Content.Security.Policy|Blocked script execution in .about:srcdoc/i /* o script de espionar a folha, que o isolamento barra nos iframes */.test(m.text())) p.erros.push(m.text()); });
   p.on("pageerror", (e) => p.erros.push(e.message));
   p.foto = (n) => FOTOS && motor === "chromium" && p.screenshot({ path: `${FOTOS}/esc-${n}.png` });
   p.api = (m, c, d) => p.evaluate(([m, c, d]) => fetch("/api" + c, { method: m, headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: d && JSON.stringify(d) }).then(async (r) => [r.status, await r.json().catch(() => null)]), [m, c, d]);
@@ -169,15 +169,17 @@ async function perfil() {
   await d.getByLabel("Repita a senha nova").fill(S1); await d.getByRole("button", { name: "Trocar senha" }).click(); ok("troca a senha e continua dentro", await aviso(p, "Senha trocada") && (await p.api("GET", "/pastas"))[0] === 200);
   await p.locator("button.conta").click(); await p.getByRole("button", { name: "Sair" }).click();
 
-  antes = await links(); await p.getByRole("button", { name: "Esqueceu a senha?" }).click(); await p.getByLabel("E-mail de segurança").fill(JOEL); await p.foto("recuperar");
+  antes = await links(); await p.getByRole("button", { name: "Esqueceu a senha?" }).click(); await p.getByLabel("E-mail de segurança").fill("ninguem@fora.test"); await p.getByRole("button", { name: "Enviar link" }).click(); await p.locator(".login [role=alert]").waitFor(); await p.foto("recuperar-nao-existe");
+  ok("endereço não cadastrado: avisa e não abre a tela do código", /não existe/.test(await p.locator(".login [role=alert]").innerText()) && !(await p.getByRole("heading", { name: "Confira o seu e-mail" }).count()));
+  await p.getByLabel("E-mail de segurança").fill(JOEL); await p.foto("recuperar");
   await p.getByRole("button", { name: "Enviar link" }).click(); await p.getByRole("heading", { name: "Confira o seu e-mail" }).waitFor(); await p.foto("recuperar-codigo");
   let l; for (let i = 0; i < 60 && !l; i++) { l = (await links()).find((x) => !antes.includes(x)); if (!l) await p.waitForTimeout(400); }
   await p.evaluate((h) => { location.hash = h; }, l); await p.getByRole("heading", { name: "Criar uma senha nova" }).waitFor(); ok("o link mostra de que conta é", /lia@empresa-a\.test/.test(await p.locator(".login form").innerText())); await p.foto("redefinir");
   await p.getByLabel(/^Senha nova/).fill(S0); await p.getByLabel("Repita a senha nova").fill(S0); await p.getByRole("button", { name: "Salvar e entrar" }).click(); await p.locator(".painel").waitFor({ timeout: 15000 });
   ok("cria outra senha pelo link e entra", (await p.locator(".conta img.avatar").count()) === 1 && !p.url().includes("redefinir"));
-  const q = await abrir(20000); await q.goto("http://127.0.0.1:20000/" + l); await q.getByText("venceu ou já foi usado").waitFor(); await q.foto("link-usado"); await q.getByRole("button", { name: "Ir para a entrada" }).click(); await q.getByLabel("Usuário").waitFor(); ok("link usado é explicado e leva à entrada", true); await q.context().close();
   await p.api("POST", "/perfil/seguranca/remover", { senha: S0 });
   ok("sem erros no console", !p.erros.length, p.erros); await p.context().close();
+  const q = await abrir(20000); await q.goto("http://127.0.0.1:20000/" + l); await q.getByText("venceu ou já foi usado").waitFor(); await q.foto("link-usado"); await q.getByRole("button", { name: "Ir para a entrada" }).click(); await q.getByLabel("Usuário").waitFor(); ok("link usado é explicado e leva à entrada", true); await q.context().close();
 }
 
 async function celular() {

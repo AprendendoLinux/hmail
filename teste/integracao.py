@@ -160,7 +160,7 @@ for z in a("GET", "/contatos")[1]:
 ok("apaga", a("GET", "/contatos")[1] == [])
 
 print("Segurança")
-ok("imagem apontando para a rede interna é barrada", all(a("GET", "/imagem?u=" + u)[0] == 404 for u in ("http://127.0.0.1:8080/api/saude", "http://172.16.200.3/", "http://nginx/", "http://169.254.169.254/", "file:///etc/passwd")))
+ok("imagem apontando para a rede interna é barrada", all(a("GET", "/imagem?u=" + u)[0] == 404 for u in ("http://127.0.0.1:8080/api/saude", "http://10.0.0.5/", "http://nginx/", "http://169.254.169.254/", "file:///etc/passwd")))
 ok("sair encerra a sessão", a("POST", "/sair")[0] == 200 and a("GET", "/eu")[0] == 401)
 
 ruins = [n for n, v in rel if not v]

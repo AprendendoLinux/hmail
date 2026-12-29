@@ -16,7 +16,6 @@
 <li>Um endereço para o webmail, como <code>webmail.empresa.com.br</code>, apontando para o servidor.</li>
 <li>Uns 600 MB de memória livre, quase tudo para o banco. O Hmail em si usa poucas dezenas de MB.</li>
 </ul>
-<div class="nota"><p><b>Acesso à imagem.</b> Por enquanto o código e a imagem do Hmail são privados. Para instalar, peça acesso em <a href="https://henrique.tec.br" target="_blank" rel="noopener noreferrer">henrique.tec.br</a> e, com a sua conta do GitHub liberada, rode <code>docker login ghcr.io</code> no servidor.</p></div>
 
 <h2 id="arquivos">1. Criar a pasta e as senhas</h2>
 <p>Como root, no servidor. Os comandos sorteiam as senhas: você não precisa escolher nem decorar nenhuma.</p>
@@ -35,7 +34,7 @@ chmod 400 segredos/*
 <h2 id="compose">2. Subir com o docker-compose</h2>
 <div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.0
+    image: ghcr.io/aprendendolinux/hmail:0.6.1
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar

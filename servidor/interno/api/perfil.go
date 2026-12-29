@@ -18,6 +18,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -260,7 +261,8 @@ func emailCompleto(e string) (string, error) {
 }
 
 // recuperar recebe o e-mail de segurança e manda a ele um link e um código para cada conta que o
-// usa. A resposta é sempre a mesma: não conta a quem pergunta se o endereço está cadastrado.
+// usa. Só responde que deu certo se alguma mensagem saiu. Quem pergunta fica sabendo se o endereço
+// está cadastrado (decisão do projeto); o limite por IP impede testar listas de endereços.
 func (a *API) recuperar(w http.ResponseWriter, r *http.Request) {
 	a.semLogin(w, r, func() error {
 		var e struct{ Email string }
@@ -277,30 +279,39 @@ func (a *API) recuperar(w http.ResponseWriter, r *http.Request) {
 		if !a.porPedido.tentar(a.ip(r)) {
 			return erroStatus{http.StatusTooManyRequests, "muitos pedidos; aguarde uma hora"}
 		}
-		// Fora do pedido, para o tempo de resposta também não contar nada.
-		go func() {
-			ctx, cancela := context.WithTimeout(context.Background(), 2*time.Minute)
-			defer cancela()
-			cs, err := a.sv().Mailcow.Caixas(ctx, d.Dominio)
-			if err != nil {
-				slog.Error("procurando o e-mail de segurança", "erro", err)
-				return
+		// Quem fecha a página no meio não deixa metade das contas sem mensagem.
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 90*time.Second)
+		defer cancela()
+		cs, err := a.sv().Mailcow.Caixas(ctx, d.Dominio)
+		if err != nil {
+			return err
+		}
+		cs = slices.DeleteFunc(cs, func(c mailcow.Caixa) bool { return c.Seguranca != e.Email })
+		if len(cs) == 0 {
+			if strings.HasSuffix(e.Email, "@"+d.Dominio) {
+				return erroStatus{http.StatusNotFound, "este não é o e-mail de segurança de nenhuma conta. Digite o endereço da outra conta, e não o que você quer recuperar"}
 			}
-			n := 0
-			for _, c := range cs {
-				// Quem se confunde e digita o próprio endereço também recebe, mas sempre no de segurança.
-				if c.Seguranca == "" || (c.Seguranca != e.Email && c.Email != e.Email) || !a.porCodigo.tentar(usoSenha+c.Email) {
-					continue
-				}
-				if err := a.mandarRecuperacao(ctx, d, c); err != nil {
-					slog.Error("mandando a recuperação de senha", "erro", err)
-				}
-				if n++; n == maxPorPedido {
-					break
-				}
+			return erroStatus{http.StatusNotFound, "este e-mail de segurança não existe: nenhuma conta de " + d.Dominio + " cadastrou esse endereço"}
+		}
+		enviadas, falhas := 0, 0
+		for _, c := range cs[:min(len(cs), maxPorPedido)] {
+			if !a.porCodigo.tentar(usoSenha + c.Email) {
+				continue
 			}
-		}()
-		return responder(w, map[string]bool{"ok": true})
+			if err := a.mandarRecuperacao(ctx, d, c); err != nil {
+				slog.Error("mandando a recuperação de senha", "erro", err)
+				falhas++
+				continue
+			}
+			enviadas++
+		}
+		switch {
+		case enviadas > 0:
+			return responder(w, map[string]bool{"ok": true})
+		case falhas > 0:
+			return erroStatus{http.StatusBadGateway, "não foi possível mandar a mensagem agora. Tente de novo em alguns minutos"}
+		}
+		return erroStatus{http.StatusTooManyRequests, "já mandamos três mensagens para este endereço. Use a mais recente ou aguarde uma hora"}
 	})
 }
 
@@ -352,9 +363,9 @@ func (a *API) porLink(ctx context.Context, d config.Dominio, link string) (id in
 	return
 }
 
-// porCodigoDigitado procura, entre as contas do endereço digitado, a dona do código.
+// porCodigoDigitado procura, entre as contas que usam o endereço digitado, a dona do código.
 func (a *API) porCodigoDigitado(ctx context.Context, d config.Dominio, digitado, codigo string) (int64, string, string, error) {
-	rs, err := a.Sessoes.BD.QueryContext(ctx, `SELECT c.id, c.email FROM codigos k JOIN contas c ON c.id = k.conta_id WHERE k.uso = ? AND (k.destino = ? OR c.email = ?) LIMIT 50`, usoSenha, digitado, digitado)
+	rs, err := a.Sessoes.BD.QueryContext(ctx, `SELECT c.id, c.email FROM codigos k JOIN contas c ON c.id = k.conta_id WHERE k.uso = ? AND k.destino = ? LIMIT 50`, usoSenha, digitado)
 	if err != nil {
 		return 0, "", "", err
 	}

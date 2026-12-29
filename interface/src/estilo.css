@@ -262,4 +262,5 @@ img.avatar { object-fit: cover; background: var(--cinza); } .conteudo-email.pape
 @media (max-width: 860px) { .admin .itens li > button.texto { margin-left: 26px; } }
 
 /* 0.6.0 */
+.admin form + .opcoes { margin-top: 36px; } .pe-salvar + label { margin-top: 24px; }
 .opcoes h3 { font-size: 14px; font-weight: 500; margin: 22px 0 10px; } .opcoes .explica + .preencher { margin-top: 16px; } .login .aviso .cheio { margin-top: 12px; }

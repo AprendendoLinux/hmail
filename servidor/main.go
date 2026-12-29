@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // fusos horários para as datas da busca
@@ -24,7 +25,7 @@ import (
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.6.2"
+const Versao = "0.6.3"
 
 //go:embed all:web
 var web embed.FS
@@ -39,6 +40,13 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "esquecer-admins" {
 		if err := esquecerAdmins(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "guardar-ajustes" {
+		if err := guardarAjustes(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -66,6 +74,49 @@ func esquecerAdmins() error {
 		fmt.Printf("%d administrador(es) removido(s). Abra /admin: um código novo vai aparecer no registro do contêiner.\n", n)
 	}
 	return err
+}
+
+// guardarAjustes grava no banco, como o painel faria, os ajustes que estão valendo, para eles poderem
+// sair do docker-compose. Com um endereço, também define o remetente dos e-mails de recuperação.
+func guardarAjustes(args []string) error {
+	cfg, err := config.Ler()
+	if err != nil {
+		return err
+	}
+	bd, err := banco.Abrir(cfg.BancoDSN)
+	if err != nil {
+		return err
+	}
+	defer bd.Close()
+	ctx, cancela := context.WithTimeout(context.Background(), time.Minute)
+	defer cancela()
+	ad := &admin.Servico{BD: bd, Segredo: cfg.Segredo}
+	if salvos, tem, err := ad.Ler(ctx); err != nil {
+		return err
+	} else if tem {
+		if cfg, err = cfg.Com(salvos); err != nil {
+			return err
+		}
+	}
+	if !cfg.Pronto() {
+		return errors.New("ainda não há o que guardar: faltam o servidor de e-mail e os domínios")
+	}
+	if len(args) > 0 {
+		if cfg, err = api.DefinirRemetente(ctx, cfg, args[0], false); err != nil {
+			return err
+		}
+	}
+	if err := ad.Gravar(ctx, "terminal", cfg.Ajustes); err != nil {
+		return err
+	}
+	fmt.Println("Ajustes guardados no banco: eles valem mais que o docker-compose.")
+	if cfg.Remetente != "" {
+		fmt.Printf("Remetente: %s (pela caixa %s)\n", cfg.Remetente, cfg.AvisosEmail)
+	}
+	if x := config.NoPainel(); len(x) > 0 {
+		fmt.Println("Já podem sair do docker-compose:", strings.Join(x, ", "))
+	}
+	return nil
 }
 
 func rodar() error {

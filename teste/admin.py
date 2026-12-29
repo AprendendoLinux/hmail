@@ -36,6 +36,7 @@ y = Api(); y.cookie = p.cookie; ok("nem o administrador lê e-mail", y("GET", "/
 ok("pedido de outro site é barrado", p("PUT", "/ajustes", {}, **{"X-Hmail": ""})[0] == 403)
 
 print("Ajustes")
+p("DELETE", "/ajustes") # sobra de um teste interrompido
 s, a0 = p("GET", "/ajustes"); aj = a0["ajustes"]
 ok("começa com o que está no docker-compose", s == 200 and a0["alterado"] is None and aj["imap"] and len(aj["dominios"]) == 6 and a0["temChave"] and a0["temSenha"], a0)
 ok("a chave e a senha não voltam para a tela", CHAVE not in json.dumps(a0) and SENHA not in json.dumps(a0))
@@ -60,16 +61,39 @@ except TimeoutError: ok("nada bateu no servidor falso", True)
 isca.close()
 s, r = p("PUT", "/ajustes", {"avisos": "outra@empresa-a.test"}); ok("outra caixa de avisos pede a senha dela", s == 400 and "senha" in r["erro"], r)
 
-CX = f"envio{int(time.time())}@empresa-a.test"
-for e in ("sem-arroba", "x@nao-existe.test", "lia@empresa-a.test"): s, r = p("POST", "/criar-envio", {"email": e}); ok(f"criar a caixa de envio em {e} é recusado e explicado", s == 400, r)
-ok("e nada muda", p("GET", "/ajustes")[1]["ajustes"]["avisos"] == aj["avisos"])
-s, r = p("POST", "/criar-envio", {"email": CX}); ok("cria a caixa de envio com um clique", s == 200 and r["ajustes"]["avisos"] == CX and r["temSenha"], r)
-k = mailcow("get/mailbox/" + CX)["attributes"]; ok("ela só serve para enviar", (k["smtp_access"], k["imap_access"], k["dav_access"], k["sogo_access"]) == ("1", "0", "0", "0"), k)
-m = imap("lia@empresa-a.test"); limpar(m)
-s, r = t("avisos", para="lia@empresa-a.test"); ok("e já manda e-mails", s == 200, r); esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30)
-p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA}); mailcow("delete/mailbox", [CX]); limpar(m)
-s, r = t("avisos", para="lia@empresa-a.test"); ok("mensagem de teste sai", s == 200, r)
-esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30); ok("e chega", True)
+redis = lambda *a: sh("docker", "exec", "mailcowdockerized-redis-mailcow-1", "sh", "-c", 'redis-cli --no-auth-warning -a "$REDISPASS" "$@"', "x", *a).stdout.strip()
+def chegou():
+    """O remetente da última mensagem que a lia recebeu."""
+    for c in ("INBOX", "Junk"):
+        if m.select(c)[1] != [b"0"]:
+            d = m.fetch("1", "(BODY.PEEK[HEADER.FIELDS (FROM RETURN-PATH SUBJECT)])")[1][0][1].decode(); limpar(m); return d
+def carta_nova():
+    v = []; esperar(lambda: v.append(chegou()) or v[-1], 30, .5); return v[-1]
+m = imap("lia@empresa-a.test"); limpar(m); antigo = {k: redis("GET", k) for k in ("PW_RESET_FROM", "PW_RESET_SUBJ")}; CX = "hmail-envio@empresa-a.test"
+CRIADAS = set()
+for e in ("sem-arroba", "x@y", "a b@empresa-a.test"): s, r = p("POST", "/remetente", {"email": e}); ok(f"remetente {e} é recusado e explicado", s == 400, r)
+ok("e nada muda", p("GET", "/ajustes")[1] == a0)
+for e, nota in (("noreply@mail.fora.test", "de fora do mailcow"), ("lia@empresa-a.test", "de uma caixa que já existe"), (f"nao-existe{int(time.time())}@empresa-b.test", "que ainda não existe")):
+    s, r = p("POST", "/remetente", {"email": e}); ok(f"aceita um remetente {nota}", s == 200 and r["ajustes"]["remetente"] == e and r["ajustes"]["avisos"] == (e if "nao-existe" in e else "hmail-envio@empresa-a.test") and r["temSenha"], r); CRIADAS.add(r["ajustes"]["avisos"])
+    s, r = t("avisos", para="lia@empresa-a.test"); c = carta_nova(); ok("a mensagem chega com ele", s == 200 and c.lower().count(e) >= 1 and "hmail-envio" not in c, (r, c))
+ok("avisa que o domínio não tem SPF", p("POST", "/remetente", {"email": "noreply@mail.fora.test"})[1]["semSPF"] is True)
+k = mailcow("get/mailbox/" + CX)["attributes"]; ok("a caixa de envio só serve para enviar", (k["smtp_access"], k["imap_access"], k["dav_access"], k["sogo_access"]) == ("1", "0", "0", "0"), k)
+ok("sem pedir, o mailcow não muda", {k: redis("GET", k) for k in antigo} == antigo)
+s, r = p("POST", "/remetente", {"email": "noreply@mail.fora.test", "mailcow": True}); CRIADAS.add(r["ajustes"]["avisos"]); ok("pedindo, a recuperação do mailcow usa o mesmo", s == 200 and redis("GET", "PW_RESET_FROM") == "noreply@mail.fora.test" and "{{hostname}}" in redis("GET", "PW_RESET_SUBJ"), (r, redis("GET", "PW_RESET_FROM")))
+for k, v in antigo.items(): redis("SET", k, v)
+p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA}); ok("trocar a caixa troca o remetente", p("GET", "/ajustes")[1]["ajustes"]["remetente"] == aj["avisos"])
+ok("uma senha errada da caixa do Hmail é trocada", p("PUT", "/ajustes", {"avisos": CX, "avisosSenha": "errada"})[0] == 200 and p("POST", "/remetente", {"email": "noreply@mail.fora.test"})[0] == 200 and t("avisos", para="lia@empresa-a.test")[0] == 200 and carta_nova()); p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA})
+s, r = p("POST", "/remetente", {"email": aj["avisos"]}); ok("sem a senha da caixa dele, o Hmail cria outra", s == 200 and r["ajustes"]["avisos"] == CX, r)
+s, r = t("avisos", para="lia@empresa-a.test"); ok("e ela envia", s == 200 and carta_nova(), r)
+p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA}); mailcow("delete/mailbox", list(CRIADAS))
+s, r = t("avisos", para="lia@empresa-a.test"); ok("uma caixa própria continua servindo", s == 200 and carta_nova(), r)
+s, r = p("DELETE", "/ajustes")
+
+print("Guardar os ajustes pelo contêiner")
+x = sh("docker", "exec", "hmail-dev", "/hmail", "guardar-ajustes"); ok("guarda e diz o que pode sair do compose", x.returncode == 0 and "HMAIL_IMAP" in x.stdout and "HMAIL_SEGREDO" not in x.stdout and SENHA not in x.stdout + x.stderr and CHAVE not in x.stdout + x.stderr, x.stdout + x.stderr)
+s, r = p("GET", "/ajustes"); ok("igual ao que estava valendo", r["por"] == "terminal" and r["ajustes"] == aj, r)
+x = sh("docker", "exec", "hmail-dev", "/hmail", "guardar-ajustes", "noreply@mail.fora.test"); ok("com um endereço, define o remetente", x.returncode == 0 and "noreply@mail.fora.test" in x.stdout, x.stdout + x.stderr)
+p("DELETE", "/ajustes"); mailcow("delete/mailbox", [CX])
 
 print("Salvar e aplicar na hora")
 novos = aj["dominios"] + [{"host": "Webmail.Novo.test", "dominio": "empresa-b.test", "nome": "  Novo   Cliente "}]

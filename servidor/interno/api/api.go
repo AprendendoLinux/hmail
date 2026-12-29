@@ -61,7 +61,7 @@ func (a *API) sv() *Servicos { return a.servicos.Load() }
 func (a *API) Aplicar(cfg *config.Config) {
 	envio := correio.SMTP{Endereco: cfg.Smtp, Inseguro: cfg.Inseguro}
 	s := &Servicos{Cfg: cfg, Contatos: contatos.Novo(cfg.Dav, cfg.DavInseguro), Filtros: filtros.Novo(cfg.Sieve, cfg.Inseguro),
-		Avisos: correio.Avisos{SMTP: envio, Email: cfg.AvisosEmail, Senha: cfg.AvisosSenha}}
+		Avisos: correio.Avisos{SMTP: envio, Email: cfg.AvisosEmail, Senha: cfg.AvisosSenha, De: cfg.Remetente}}
 	if cfg.MailcowURL != "" {
 		s.Mailcow = mailcow.Novo(cfg.MailcowURL, cfg.MailcowChave, cfg.Inseguro)
 	}

@@ -29,6 +29,8 @@ def subir():
     n = bloco("server_name webmail").replace("webmail.empresa.com.br", "webmail.atelie.test").replace("443 ssl", "8443 ssl")
     (MC / "data/conf/nginx/hmail.conf").write_text(n); print(sh("docker exec mailcowdockerized-nginx-mailcow-1 nginx -t && docker exec mailcowdockerized-nginx-mailcow-1 nginx -s reload"))
     esperar(lambda: "ok" in subprocess.run(["curl", "-sk", "--resolve", "webmail.atelie.test:8443:127.0.0.1", "https://webmail.atelie.test:8443/api/saude"], capture_output=True, text=True).stdout, 30, 1); print("pelo mailcow, com HTTPS: ok")
+    assert "/tmp" not in sh("docker logs hmail 2>&1"), "sem lugar para os anexos"
+    print("há onde guardar os anexos: ok")
     print(sh(bloco("grep codigo"))); print(sh(bloco("mysqldump")), sh("ls -la /srv/hmail/*.gz; gzip -dc /srv/hmail/*.gz | grep -c 'CREATE TABLE'"))
 
 

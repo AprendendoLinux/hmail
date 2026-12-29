@@ -342,12 +342,49 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 	if visao == VisaoQualquer {
 		return r, nil
 	}
+	if visao == Lixeira || visao == Spam {
+		if err := c.marcadoresDeAntes(ctx, r); err != nil {
+			return nil, err
+		}
+	}
 	return slices.DeleteFunc(r, func(m Mensagem) bool {
 		if visao == Lixeira || visao == Spam {
 			return !slices.ContainsFunc(m.Etiquetas, func(e Etiqueta) bool { return e.Papel == visao })
 		}
 		return !slices.ContainsFunc(m.Etiquetas, func(e Etiqueta) bool { return e.Papel != Lixeira && e.Papel != Spam })
 	}), nil
+}
+
+// marcadoresDeAntes acrescenta, no que está na lixeira ou no spam, os marcadores que a
+// mensagem tinha, como o Gmail mostra.
+func (c *Conta) marcadoresDeAntes(ctx context.Context, ms []Mensagem) error {
+	por := map[int64]*Mensagem{}
+	args := []any{c.ID}
+	for i := range ms {
+		por[ms[i].ID] = &ms[i]
+		args = append(args, ms[i].ID)
+	}
+	if len(por) == 0 {
+		return nil
+	}
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT l.mensagem_id, p.id, p.caminho, p.papel, p.cor FROM lembradas l JOIN pastas p ON p.id = l.pasta_id
+		WHERE p.conta_id = ? AND p.papel = 'marcador' AND l.mensagem_id IN (`+banco.Marcas(len(por), 0)+`) ORDER BY p.caminho`, args...)
+	if err != nil {
+		return err
+	}
+	defer rs.Close()
+	for rs.Next() {
+		var id int64
+		var e Etiqueta
+		if err := rs.Scan(&id, &e.ID, &e.Nome, &e.Papel, &e.Cor); err != nil {
+			return err
+		}
+		m := por[id]
+		if !slices.ContainsFunc(m.Etiquetas, func(y Etiqueta) bool { return y.ID == e.ID }) {
+			m.Etiquetas = append(m.Etiquetas, e)
+		}
+	}
+	return rs.Err()
 }
 
 // Conversa devolve as mensagens de uma conversa (ou uma só, com individual).

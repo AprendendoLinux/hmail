@@ -35,7 +35,7 @@ export const LISTA: [string, [string, string][]][] = [
   ["Pular para", [["g i", "Caixa de entrada"], ["g s", "Com estrela"], ["g t", "Enviados"], ["g d", "Rascunhos"], ["g p", "Programados"], ["g a", "Todos os e-mails"], ["g c", "Contatos"]]],
   ["Navegação", [["j / k", "Conversa mais antiga / mais recente"], ["o ou Enter", "Abrir a conversa"], ["u", "Voltar para a lista"], ["n / p", "Próxima mensagem / anterior, na conversa"], ["; / :", "Expandir / recolher todas"], ["/", "Pesquisar"]]],
   ["Escrever", [["c", "Escrever"], ["r", "Responder"], ["a", "Responder a todos"], ["f", "Encaminhar"], ["Ctrl Enter", "Enviar"], ["Ctrl Shift c / b", "Cc / Cco"], ["Ctrl k", "Inserir link"], ["Esc", "Salvar e fechar"]]],
-  ["Ações", [["x", "Selecionar a conversa"], ["s", "Marcar ou desmarcar a estrela"], ["e", "Arquivar"], ["#", "Excluir"], ["!", "Denunciar spam"], ["Shift i / u", "Marcar como lida / não lida"], ["l", "Abrir os marcadores"], ["[ / ]", "Arquivar e ir para a mais antiga / mais recente"], ["z", "Desfazer a última ação"], [".", "Mais ações"]]],
+  ["Ações", [["x", "Selecionar a conversa"], ["s", "Marcar ou desmarcar a estrela"], ["e", "Arquivar"], ["#", "Excluir"], ["v", "Mover para"], ["!", "Denunciar spam"], ["Shift i / u", "Marcar como lida / não lida"], ["l", "Abrir os marcadores"], ["[ / ]", "Arquivar e ir para a mais antiga / mais recente"], ["z", "Desfazer a última ação"], [".", "Mais ações"]]],
   ["Selecionar", [["* a", "Todas"], ["* n", "Nenhuma"], ["* r", "Lidas"], ["* u", "Não lidas"], ["* s", "Com estrela"], ["* t", "Sem estrela"]]],
   ["Ajuda", [["?", "Abrir esta lista"]]],
 ];

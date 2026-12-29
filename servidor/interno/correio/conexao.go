@@ -175,6 +175,13 @@ func (c *conexao) soltar() {
 	}
 }
 
+// renovar faz a próxima operação abrir uma conexão nova.
+func (c *conexao) renovar() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.soltar()
+}
+
 func (c *conexao) fechar() {
 	c.mu.Lock()
 	defer c.mu.Unlock()

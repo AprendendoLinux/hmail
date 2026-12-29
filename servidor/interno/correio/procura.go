@@ -433,7 +433,7 @@ func (c *Conta) aplicar(n *busca.No, acoes []AcaoLote) (feito, total int, err er
 	for lote := range slices.Chunk(ids, 200) {
 		for _, a := range acoes {
 			ctx, cancela := context.WithTimeout(c.ctx, 2*time.Minute)
-			err := c.agir(ctx, lote, true, a.Nome, "todos", a.Marcador)
+			_, err := c.agir(ctx, lote, true, a.Nome, "todos", a.Marcador)
 			cancela()
 			if err != nil {
 				return feito, total, err

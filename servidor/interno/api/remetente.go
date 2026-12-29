@@ -15,9 +15,9 @@ import (
 
 // DefinirRemetente faz os e-mails do Hmail saírem com o endereço escolhido e devolve a configuração
 // nova, ainda sem gravar. Quem se autentica no envio é uma caixa que o Hmail cria no mailcow, com
-// permissão só para esse endereço. Com noMailcow, a recuperação de senha do próprio mailcow passa a
-// usar o mesmo remetente.
-func DefinirRemetente(ctx context.Context, cfg *config.Config, email string, noMailcow bool) (*config.Config, error) {
+// permissão só para esse endereço. Com NoMailcow nos ajustes, a recuperação de senha do próprio
+// mailcow passa a usar o mesmo remetente e, com VisualHmail, a mesma carta.
+func DefinirRemetente(ctx context.Context, cfg *config.Config, email string) (*config.Config, error) {
 	email, err := emailCompleto(email)
 	if err != nil {
 		return nil, err
@@ -88,8 +88,15 @@ func DefinirRemetente(ctx context.Context, cfg *config.Config, email string, noM
 	if !pode {
 		return nil, correio.ErrPedido("o servidor de envio não aceitou " + email + " como remetente")
 	}
-	if noMailcow {
-		if err := mc.RemetenteDaRecuperacao(ctx, email); err != nil {
+	if cfg.NoMailcow {
+		// Vazios, os textos voltam aos modelos do mailcow.
+		assunto, texto, html := "Recuperação de senha - {{hostname}}", "", ""
+		if cfg.VisualHmail {
+			if assunto, texto, html, err = correio.CartaDoMailcow(cfg.TemaEmails, cfg.Site("")); err != nil {
+				return nil, err
+			}
+		}
+		if err := mc.DefinirRecuperacao(ctx, email, assunto, texto, html); err != nil {
 			return nil, err
 		}
 	}

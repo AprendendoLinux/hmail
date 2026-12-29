@@ -262,5 +262,8 @@ img.avatar { object-fit: cover; background: var(--cinza); } .conteudo-email.pape
 @media (max-width: 860px) { .admin .itens li > button.texto { margin-left: 26px; } }
 
 /* 0.6.0 */
-.admin form + .opcoes { margin-top: 36px; } .pe-salvar + label { margin-top: 24px; }
+.admin form + .opcoes { margin-top: 36px; } .pe-salvar + label { display: block; margin-top: 24px; }
+.dentro { margin: 0 0 8px 34px; } .temas { display: flex; flex-wrap: wrap; padding: 0 12px; } .temas legend { font-size: 14px; margin: 8px 0 0; } .temas .opcao { padding: 10px 14px 10px 0; align-items: center; } .temas .opcao:hover { background: none; }
+.previa-carta { display: block; width: 100%; max-width: 620px; height: 440px; margin-top: 8px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; }
+@media (max-width: 480px) { .dentro { margin-left: 0; } .previa-carta { height: 520px; } }
 .opcoes h3 { font-size: 14px; font-weight: 500; margin: 22px 0 10px; } .opcoes .explica + .preencher { margin-top: 16px; } .login .aviso .cheio { margin-top: 12px; }

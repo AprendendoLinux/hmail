@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,9 +32,12 @@ type Ajustes struct {
 	Inseguro     bool      `json:"inseguro"` // aceita certificado autoassinado no IMAP, SMTP, filtros e API
 	Dav          string    `json:"dav"`      // contatos
 	DavInseguro  bool      `json:"davInseguro"`
-	MailcowURL   string    `json:"mailcow"`   // API do mailcow: troca de senha e lista de apelidos
-	AvisosEmail  string    `json:"avisos"`    // caixa que se autentica para mandar os códigos e avisos
-	Remetente    string    `json:"remetente"` // o endereço que aparece neles; vazio: o da caixa
+	MailcowURL   string    `json:"mailcow"`     // API do mailcow: troca de senha e lista de apelidos
+	AvisosEmail  string    `json:"avisos"`      // caixa que se autentica para mandar os códigos e avisos
+	Remetente    string    `json:"remetente"`   // o endereço que aparece neles; vazio: o da caixa
+	TemaEmails   string    `json:"temaEmails"`  // claro | escuro | auto; vazio: ainda não escolhido
+	NoMailcow    bool      `json:"noMailcow"`   // a recuperação de senha do mailcow usa o mesmo remetente
+	VisualHmail  bool      `json:"visualHmail"` // e os textos e o visual do Hmail
 	Dominios     []Dominio `json:"dominios"`
 	MailcowChave string    `json:"-"`
 	AvisosSenha  string    `json:"-"`
@@ -225,6 +229,9 @@ func (a *Ajustes) arrumar() error {
 	} else if local, dom, _ := strings.Cut(a.Remetente, "@"); local == "" || strings.ContainsAny(local, " \t\r\n<>,") || !ehDominio.MatchString(dom) {
 		return fmt.Errorf("o remetente precisa ser um endereço de e-mail completo")
 	}
+	if !slices.Contains([]string{"", "claro", "escuro", "auto"}, a.TemaEmails) {
+		return fmt.Errorf("tema desconhecido")
+	}
 	vistos := map[string]bool{}
 	ds := make([]Dominio, 0, len(a.Dominios))
 	for _, d := range a.Dominios {
@@ -254,6 +261,21 @@ func (a *Ajustes) arrumar() error {
 	}
 	a.Dominios = ds
 	return nil
+}
+
+// Site é o endereço do webmail que atende um domínio de e-mail ou, sem um, o primeiro cadastrado.
+func (c *Config) Site(dominio string) string {
+	if len(c.Dominios) == 0 {
+		return ""
+	}
+	d := c.Dominios[0]
+	if i := slices.IndexFunc(c.Dominios, func(x Dominio) bool { return x.Dominio == dominio }); i >= 0 {
+		d = c.Dominios[i]
+	}
+	if !c.CookieSeguro {
+		return "http://" + d.Host
+	}
+	return "https://" + d.Host
 }
 
 // Pronto: já dá para alguém entrar.

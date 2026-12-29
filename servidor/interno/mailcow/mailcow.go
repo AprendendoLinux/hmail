@@ -250,12 +250,12 @@ func (c *Cliente) PermitirRemetente(ctx context.Context, caixa, de string) error
 	return nil
 }
 
-// RemetenteDaRecuperacao grava o remetente na recuperação de senha do mailcow. A API não deixa ler o
-// que está lá, e grava tudo junto: os textos vazios fazem o mailcow usar os modelos dele.
-func (c *Cliente) RemetenteDaRecuperacao(ctx context.Context, de string) error {
+// DefinirRecuperacao grava a carta da recuperação de senha do mailcow. A API não deixa ler o que está
+// lá, e grava tudo junto.
+func (c *Cliente) DefinirRecuperacao(ctx context.Context, de, assunto, texto, html string) error {
 	var r resposta
 	err := c.pedir(ctx, "edit/reset-password-notification", map[string]any{"items": []string{"none"}, "attr": map[string]string{
-		"from": de, "subject": "Recuperação de senha - {{hostname}}", "text_tmpl": "", "html_tmpl": ""}}, &r)
+		"from": de, "subject": assunto, "text_tmpl": texto, "html_tmpl": html}}, &r)
 	if err == nil {
 		err = r.conferir()
 	}

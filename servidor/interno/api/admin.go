@@ -190,7 +190,9 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 	m.HandleFunc("POST /api/admin/remetente", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		var e struct {
 			Email   string
-			Mailcow bool // gravar também na recuperação de senha do mailcow
+			Mailcow bool   // gravar também na recuperação de senha do mailcow
+			Visual  bool   // com a carta do Hmail
+			Tema    string // dela
 		}
 		if err := ler(w, r, &e); err != nil {
 			return err
@@ -199,8 +201,15 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		defer salvando.Unlock()
 		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 		defer cancela()
-		cfg, err := DefinirRemetente(ctx, a.sv().Cfg, e.Email, e.Mailcow)
+		aj := a.sv().Cfg.Ajustes
+		if aj.NoMailcow, aj.VisualHmail = e.Mailcow, e.Mailcow && e.Visual; e.Tema != "" {
+			aj.TemaEmails = e.Tema
+		}
+		cfg, err := a.sv().Cfg.Com(aj)
 		if err != nil {
+			return correio.ErrPedido(err.Error())
+		}
+		if cfg, err = DefinirRemetente(ctx, cfg, e.Email); err != nil {
 			return err
 		}
 		if err := a.Admin.Gravar(ctx, x.Usuario, cfg.Ajustes); err != nil {
@@ -211,6 +220,15 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		t := a.telaAjustes(ctx)
 		t["semSPF"] = semSPF(ctx, cfg.Remetente)
 		return responder(w, t)
+	}))
+	// Como fica a carta que o mailcow manda, com dados de exemplo.
+	m.HandleFunc("GET /api/admin/carta", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+		_, _, html, err := correio.CartaDoMailcow(r.URL.Query().Get("tema"), "")
+		dom := "empresa.com.br"
+		if ds := a.sv().Cfg.Dominios; len(ds) > 0 {
+			dom = ds[0].Dominio
+		}
+		return ou(w, map[string]string{"html": strings.NewReplacer("{{username}}", "maria@"+dom, "{{token_lifetime}}", "15", "{{link}}", "#").Replace(html)}, err)
 	}))
 	m.HandleFunc("DELETE /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		salvando.Lock()
@@ -338,7 +356,7 @@ func testar(ctx context.Context, c *config.Config, que, para string) (string, er
 			return "", correio.ErrPedido("informe um e-mail para receber o teste")
 		}
 		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha, De: c.Remetente}
-		if err := av.Enviar(para, correio.Carta{Assunto: "Teste do Hmail", Texto: "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a recuperação de senha já consegue mandar e-mails."}); err != nil {
+		if err := av.Enviar(para, correio.Carta{Assunto: "Teste do Hmail", Texto: "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a recuperação de senha já consegue mandar e-mails.", Tema: c.TemaEmails, Site: c.Site("")}); err != nil {
 			if errors.Is(err, correio.ErrSenhaEnvio) {
 				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de envio")
 			}

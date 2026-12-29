@@ -25,7 +25,7 @@ import (
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.6.3"
+const Versao = "0.6.4"
 
 //go:embed all:web
 var web embed.FS
@@ -102,7 +102,7 @@ func guardarAjustes(args []string) error {
 		return errors.New("ainda não há o que guardar: faltam o servidor de e-mail e os domínios")
 	}
 	if len(args) > 0 {
-		if cfg, err = api.DefinirRemetente(ctx, cfg, args[0], false); err != nil {
+		if cfg, err = api.DefinirRemetente(ctx, cfg, args[0]); err != nil {
 			return err
 		}
 	}

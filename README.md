@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.6.3.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.6.4.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -72,7 +72,9 @@ Para ligar a troca e a recuperação de senha, no painel, em *Senhas*:
 
 1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail (se não souber qual é, o botão *Testar* mostra). Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
 2. Em *Remetente dos e-mails de recuperação*, escolha o endereço e salve. Pode ser qualquer um, mesmo que não exista como caixa, como o `noreply@` do próprio mailcow. O Hmail cria no mailcow uma caixa que só envia, com uma senha que só ele conhece, e a libera para usar esse endereço.
-3. Para o mailcow usar o mesmo remetente na recuperação de senha dele, deixe marcada a opção *Usar também na recuperação de senha do mailcow*. Ela grava o campo em *Sistema > Configuração > Opções > Configurações de senha* e volta o assunto e os textos de lá ao padrão. A API do mailcow só deixa gravar essa parte, não ler: o Hmail não tem como mostrar o que já está lá.
+3. A página do próprio mailcow também tem um “Esqueceu a senha?”, com um e-mail à parte. A opção *Usar também na recuperação de senha do mailcow* grava lá o mesmo remetente e, com *Com a identidade visual do Hmail*, a carta em português, com o logotipo e no tema claro, escuro ou automático. O que estava em *Sistema > Configuração > Opções > Configurações de senha* é substituído, sem volta: a API do mailcow só deixa gravar essa parte, não ler. O painel avisa antes.
+
+Os e-mails que o Hmail manda (códigos, links e avisos) seguem o tema que cada pessoa escolheu em *Configurações > Geral*. O logotipo vem do primeiro endereço de webmail cadastrado.
 
 O domínio do remetente precisa de SPF que autorize o servidor do mailcow; o painel avisa se não houver.
 

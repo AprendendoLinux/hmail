@@ -69,7 +69,7 @@ def chegou():
             d = m.fetch("1", "(BODY.PEEK[HEADER.FIELDS (FROM RETURN-PATH SUBJECT)])")[1][0][1].decode(); limpar(m); return d
 def carta_nova():
     v = []; esperar(lambda: v.append(chegou()) or v[-1], 30, .5); return v[-1]
-m = imap("lia@empresa-a.test"); limpar(m); antigo = {k: redis("GET", k) for k in ("PW_RESET_FROM", "PW_RESET_SUBJ")}; CX = "hmail-envio@empresa-a.test"
+m = imap("lia@empresa-a.test"); limpar(m); antigo = {k: redis("GET", k) for k in ("PW_RESET_FROM", "PW_RESET_SUBJ", "PW_RESET_HTML", "PW_RESET_TEXT")}; CX = "hmail-envio@empresa-a.test"
 CRIADAS = set()
 for e in ("sem-arroba", "x@y", "a b@empresa-a.test"): s, r = p("POST", "/remetente", {"email": e}); ok(f"remetente {e} é recusado e explicado", s == 400, r)
 ok("e nada muda", p("GET", "/ajustes")[1] == a0)
@@ -80,6 +80,32 @@ ok("avisa que o domínio não tem SPF", p("POST", "/remetente", {"email": "norep
 k = mailcow("get/mailbox/" + CX)["attributes"]; ok("a caixa de envio só serve para enviar", (k["smtp_access"], k["imap_access"], k["dav_access"], k["sogo_access"]) == ("1", "0", "0", "0"), k)
 ok("sem pedir, o mailcow não muda", {k: redis("GET", k) for k in antigo} == antigo)
 s, r = p("POST", "/remetente", {"email": "noreply@mail.fora.test", "mailcow": True}); CRIADAS.add(r["ajustes"]["avisos"]); ok("pedindo, a recuperação do mailcow usa o mesmo", s == 200 and redis("GET", "PW_RESET_FROM") == "noreply@mail.fora.test" and "{{hostname}}" in redis("GET", "PW_RESET_SUBJ"), (r, redis("GET", "PW_RESET_FROM")))
+s, r = p("POST", "/remetente", {"email": "noreply@mail.fora.test", "mailcow": True, "visual": True, "tema": "escuro"})
+ok("a carta do mailcow ganha o visual e o tema do Hmail", s == 200 and r["ajustes"]["noMailcow"] and r["ajustes"]["visualHmail"] and r["ajustes"]["temaEmails"] == "escuro" and "background:#1d1e26" in redis("GET", "PW_RESET_HTML") and "hmail-email.png" in redis("GET", "PW_RESET_HTML") and "Recebemos" in redis("GET", "PW_RESET_TEXT"), r)
+# o caminho de verdade: a página do próprio mailcow manda a carta
+import ssl, urllib.parse, urllib.request
+from comum import RAIZ
+MC, sem = "https://127.0.0.1:8443", ssl.create_default_context(); sem.check_hostname = False; sem.verify_mode = ssl.CERT_NONE
+nav = urllib.request.build_opener(urllib.request.HTTPSHandler(context=sem), urllib.request.HTTPCookieProcessor())
+seg = mailcow("get/mailbox/hugo@empresa-b.test")["attributes"].get("recovery_email") or ""; mailcow("edit/mailbox", {"items": ["hugo@empresa-b.test"], "attr": {"pw_recovery_email": "lia@empresa-a.test"}})
+try:
+    csrf = re.search(r"csrf_token = '([^']+)'", nav.open(MC + "/reset-password").read().decode())[1]
+    nav.open(MC + "/reset-password", urllib.parse.urlencode({"username": "hugo@empresa-b.test", "pw_reset_request": "1", "csrf_token": csrf}).encode()).read()
+    esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30)
+    import email, email.policy
+    x = email.message_from_bytes(m.fetch("1", "(RFC822)")[1][0][1], policy=email.policy.default); h = x.get_body(("html",)).get_content(); tx = x.get_body(("plain",)).get_content(); limpar(m)
+    lk = re.search(r"https://\S+/reset-password\?token=[A-F0-9-]+", tx)
+    ok("a página do mailcow manda essa carta, em português e com o link certo", x["From"].endswith("noreply@mail.fora.test") and x["Subject"] == "Crie uma senha nova para hugo@empresa-b.test" and lk and f'href="{lk[0]}"' in h and "15 minutos" in h and "{{" not in h + tx and "conta hugo@empresa-b.test" in tx, (x["Subject"], tx))
+    hg = Api(porta=20001); ok("a outra pessoa entra", hg.entrar("hugo")[0] == 200)
+    pf = hg("GET", "/eu")[1]["preferencias"]
+    for tema, cor in (("claro", "background:#f6f7fc"), ("escuro", "background:#14151b")):
+        hg("PUT", "/preferencias", pf | {"tema": tema}); s, r = hg("POST", "/recuperar", {"email": "lia@empresa-a.test"}); esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30)
+        x = email.message_from_bytes(m.fetch("1", "(RFC822)")[1][0][1], policy=email.policy.default); h = x.get_body(("html",)).get_content(); limpar(m); ok(f"a carta do Hmail segue o tema {tema} da pessoa", s == 200 and cor in h and "/hmail-email.png" in h, (s, r))
+    hg("PUT", "/preferencias", pf)
+finally: mailcow("edit/mailbox", {"items": ["hugo@empresa-b.test"], "attr": {"pw_recovery_email": seg}})
+s, r = p("GET", "/carta?tema=auto"); ok("a prévia usa dados de exemplo", s == 200 and "maria@" in r["html"] and "{{" not in r["html"] and "prefers-color-scheme" in r["html"])
+ok("tema estranho é recusado", p("POST", "/remetente", {"email": "noreply@mail.fora.test", "tema": "roxo"})[0] == 400)
+s, r = p("POST", "/remetente", {"email": "noreply@mail.fora.test"}); ok("desmarcar fica guardado", not r["ajustes"]["noMailcow"] and r["ajustes"]["temaEmails"] == "escuro")
 for k, v in antigo.items(): redis("SET", k, v)
 p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA}); ok("trocar a caixa troca o remetente", p("GET", "/ajustes")[1]["ajustes"]["remetente"] == aj["avisos"])
 ok("uma senha errada da caixa do Hmail é trocada", p("PUT", "/ajustes", {"avisos": CX, "avisosSenha": "errada"})[0] == 200 and p("POST", "/remetente", {"email": "noreply@mail.fora.test"})[0] == 200 and t("avisos", para="lia@empresa-a.test")[0] == 200 and carta_nova()); p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA})

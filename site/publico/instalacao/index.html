@@ -65,14 +65,27 @@ networks:
     external: true
     name: TROQUE_A_REDE
 </code></pre></div>
-<p>Antes de criar, troque os três valores que começam com <code>TROQUE</code>:</p>
-<ul>
-<li><code>TROQUE_O_SEGREDO</code>: um texto qualquer de pelo menos 32 letras e números, que protege as senhas guardadas. O gerador de um cofre de senhas serve.</li>
-<li><code>TROQUE_A_SENHA</code>: invente uma senha para o banco, só com letras e números. Ela aparece em <b>dois lugares</b> e precisa ser igual nos dois.</li>
-<li><code>TROQUE_A_REDE</code>: a rede do Docker onde está o seu proxy, o programa que atende o HTTPS. Se só há o mailcow no servidor, é <code>mailcowdockerized_mailcow-network</code>. Se você usa o Nginx Proxy Manager, abra o contêiner dele em <b>Containers</b>: o nome está no fim da página, em <b>Connected Networks</b>.</li>
-</ul>
 <figure><img src="/img/portainer-stack.webp" width="2000" height="1750" loading="lazy" alt="Tela de criar uma stack no Portainer, com o nome hmail e o texto colado no editor"></figure>
-<p>Clique em <b>Deploy the stack</b>. Na primeira vez leva um ou dois minutos, até o banco se preparar. O Hmail cria as tabelas sozinho. Em <b>Containers</b>, o <code>hmail</code> e o <code>hmail-banco</code> devem aparecer como <b>healthy</b>.</p>
+<p>Antes de criar, troque os três valores que começam com <code>TROQUE</code>, como explicado abaixo.</p>
+<h3>O segredo</h3>
+<p>É a chave que protege as senhas guardadas pelo Hmail. Ela precisa ser longa e impossível de adivinhar, então deixe o servidor sorteá-la:</p>
+<ol>
+<li>Abra o terminal do servidor, por SSH. Um computador com Linux ou Mac também serve.</li>
+<li>Rode este comando:
+<div class="bloco"><pre><code>openssl rand -hex 32
+</code></pre></div></li>
+<li>Ele responde com uma linha de 64 letras e números, parecida com <code>9f2c41…e07b</code>. Copie a linha inteira.</li>
+<li>Na stack, apague <code>TROQUE_O_SEGREDO</code> e cole a linha no lugar, mantendo as aspas:
+<div class="bloco"><pre><code>HMAIL_SEGREDO: "COLE_A_LINHA_AQUI"
+</code></pre></div></li>
+</ol>
+<p>O resultado é diferente a cada vez que o comando roda. Depois que o Hmail estiver no ar, não troque mais o segredo.</p>
+<h3>A senha do banco</h3>
+<p>Rode <code>openssl rand -hex 32</code> de novo e use o novo resultado no lugar de <code>TROQUE_A_SENHA</code>. Ela aparece em <b>dois lugares</b>, em <code>DBPASSWD</code> e em <code>MYSQL_PASSWORD</code>, e precisa ser igual nos dois.</p>
+<h3>A rede do proxy</h3>
+<p>No lugar de <code>TROQUE_A_REDE</code>, ponha a rede do Docker onde está o seu proxy, o programa que atende o HTTPS. Se só há o mailcow no servidor, é <code>mailcowdockerized_mailcow-network</code>. Se você usa o Nginx Proxy Manager, abra o contêiner dele em <b>Containers</b>: o nome está no fim da página, em <b>Connected Networks</b>.</p>
+<h3>Criar</h3>
+<p>Com os três valores trocados, clique em <b>Deploy the stack</b>. Na primeira vez leva um ou dois minutos, até o banco se preparar. O Hmail cria as tabelas sozinho. Em <b>Containers</b>, o <code>hmail</code> e o <code>hmail-banco</code> devem aparecer como <b>healthy</b>.</p>
 <div class="nota"><p>Guarde uma cópia deste texto, já preenchido, fora do servidor. Sem o <code>HMAIL_SEGREDO</code>, o painel precisa ser configurado de novo. E a senha do banco só pode ser escolhida antes da primeira vez: mudar só a stack não muda a senha dentro do MySQL.</p></div>
 
 <h2 id="endereco">2. Dar um endereço com HTTPS</h2>
@@ -191,7 +204,7 @@ docker logs hmail 2&gt;&amp;1 | grep codigo
 <tr><td><code>DBNAME</code></td><td>Nome do banco. Obrigatória.</td></tr>
 <tr><td><code>DBUSER</code></td><td>Usuário do banco. Obrigatória.</td></tr>
 <tr><td><code>DBPASSWD</code></td><td>Senha do banco. Obrigatória.</td></tr>
-<tr><td><code>HMAIL_SEGREDO</code></td><td>Protege as senhas guardadas. Pelo menos 32 caracteres. Obrigatória.</td></tr>
+<tr><td><code>HMAIL_SEGREDO</code></td><td>Protege as senhas guardadas. Pelo menos 32 caracteres; gere com <code>openssl rand -hex 32</code>. Obrigatória.</td></tr>
 <tr><td><code>TZ</code></td><td>Fuso horário dos registros.</td></tr>
 <tr><td><code>HMAIL_ESCUTA</code></td><td>Porta dentro do contêiner. Padrão: <code>:8080</code>.</td></tr>
 <tr><td><code>HMAIL_COOKIE_SEGURO</code></td><td><code>nao</code> só para testar sem HTTPS.</td></tr>
@@ -202,7 +215,7 @@ docker logs hmail 2&gt;&amp;1 | grep codigo
 <h3>A stack não sobe e reclama da rede</h3>
 <p>O nome em <code>TROQUE_A_REDE</code> não existe. Confira em <b>Networks</b>, no Portainer.</p>
 <h3>O contêiner hmail fica reiniciando</h3>
-<p>Abra <b>Logs</b>: a última linha diz o que falta. O mais comum é o <code>HMAIL_SEGREDO</code> com menos de 32 caracteres ou a senha do banco diferente nos dois lugares.</p>
+<p>Abra <b>Logs</b>: a última linha diz o que falta. O mais comum é o <code>HMAIL_SEGREDO</code> com menos de 32 caracteres (<a href="#stack">veja como gerar</a>) ou a senha do banco diferente nos dois lugares.</p>
 <h3>“Este endereço não está cadastrado no Hmail”</h3>
 <p>O endereço aberto no navegador não está em <b>Domínios</b>, ou o proxy não está repassando o <code>Host</code> original.</p>
 <h3>Perdi a senha do painel</h3>

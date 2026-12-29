@@ -6,7 +6,7 @@ Uso: python3 teste/instalacao.py subir|terminal|apagar
   apagar    desfaz tudo
 Usa /srv/hmail e a imagem local marcada com a versão do manual. Troca só o que é do teste: a pasta do
 mailcow, a porta HTTPS dele e o nome webmail.empresa.com.br."""
-import html, json, pathlib, re, secrets, subprocess, sys, time, urllib.error, urllib.request
+import html, json, pathlib, re, subprocess, sys, time, urllib.error, urllib.request
 from comum import RAIZ, esperar
 
 PAG = (RAIZ / "site/publico/instalacao/index.html").read_text()
@@ -17,10 +17,14 @@ def sh(c, **k):
     r = subprocess.run(["bash", "-ec", c], capture_output=True, text=True, **k); assert r.returncode == 0, (c, r.stdout, r.stderr); return r.stdout + r.stderr
 
 
+def gerar():
+    r = sh(bloco("openssl rand")).strip(); assert re.fullmatch("[0-9a-f]{64}", r), r; return r
+
+
 def preenchido(segredo=True):
     y = bloco("image: mysql"); assert [y.count("TROQUE_" + x) for x in ("A_SENHA", "O_SEGREDO", "A_REDE")] == [2, 1, 1] and y.count("TROQUE") == 4
-    y = y.replace("TROQUE_A_SENHA", "Senha" + secrets.token_hex(12)).replace("TROQUE_A_REDE", re.search(r"é <code>(mailcow\S+?)</code>", PAG)[1])
-    return y.replace("TROQUE_O_SEGREDO", secrets.token_hex(32)) if segredo else y
+    y = y.replace("TROQUE_A_SENHA", gerar()).replace("TROQUE_A_REDE", re.search(r"é <code>(mailcow\S+?)</code>", PAG)[1])
+    return y.replace("TROQUE_O_SEGREDO", gerar()) if segredo else y
 
 
 def portainer(m, c, d=None, jwt=None, ficha=None):
@@ -46,7 +50,7 @@ def subir():
     portainer("POST", f"/stacks/create/standalone/string?endpointId={e}", {"name": "hmail", "stackFileContent": y}, j); # o Portainer responde antes de a stack terminar de subir
     esperar(lambda: "HMAIL_SEGREDO" in subprocess.run(["docker", "logs", "hmail"], capture_output=True, text=True).stderr, 120, 1); print("sem trocar o segredo, o Hmail não inicia e os Logs dizem por quê")
     s = portainer("GET", "/stacks", jwt=j)[0]["Id"]
-    portainer("PUT", f"/stacks/{s}?endpointId={e}", {"stackFileContent": y.replace("TROQUE_O_SEGREDO", secrets.token_hex(32)), "prune": False, "pullImage": False}, j)
+    portainer("PUT", f"/stacks/{s}?endpointId={e}", {"stackFileContent": y.replace("TROQUE_O_SEGREDO", gerar()), "prune": False, "pullImage": False}, j)
     esperar(lambda: saudavel("hmail") and saudavel("hmail-banco"), 90, 1); print("stack criada pelo Portainer, os dois healthy em", round(time.time() - t), "s")
     n = bloco("server_name webmail").replace("webmail.empresa.com.br", "webmail.atelie.test").replace("443 ssl", "8443 ssl")
     (MC / "data/conf/nginx/hmail.conf").write_text(n); print(sh("docker exec mailcowdockerized-nginx-mailcow-1 nginx -t && docker exec mailcowdockerized-nginx-mailcow-1 nginx -s reload"))

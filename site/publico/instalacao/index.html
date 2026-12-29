@@ -30,7 +30,7 @@ nano docker-compose.yml
 </ul>
 <div class="bloco"><span>/srv/hmail/docker-compose.yml</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.6.4
+    image: ghcr.io/aprendendolinux/hmail:0.6.5
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -81,7 +81,7 @@ curl -s http://127.0.0.1:8090/api/saude
 </code></pre></div>
 <p>O último comando responde <code>ok</code> quando está tudo no ar; na primeira vez, o banco pode levar um minuto para se preparar. O Hmail cria as tabelas sozinho.</p>
 <p>O servidor não conseguiu baixar a imagem, ou você prefere compilar do código? Rode isto e repita o <code>docker compose up -d</code>:</p>
-<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.4 https://github.com/AprendendoLinux/hmail.git#v0.6.4
+<div class="bloco"><pre><code>docker build -t ghcr.io/aprendendolinux/hmail:0.6.5 https://github.com/AprendendoLinux/hmail.git#v0.6.5
 </code></pre></div>
 <p>Usa o Portainer? Cole o mesmo texto em uma stack, trocando <code>./</code> por <code>/srv/hmail/</code>.</p>
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"os"
 	"path"
@@ -41,6 +42,23 @@ var errSemAnexo = errors.New("anexo fora do armazenamento temporário")
 
 const ErrGrande = ErrPedido("os anexos podem somar até 25 MB")
 
+const errSemLugar = ErrPedido("o servidor está sem lugar para guardar arquivos. Avise o administrador")
+
+// conferirPasta avisa logo ao ligar se não dá para guardar anexos.
+func conferirPasta() {
+	err := os.MkdirAll(pastaAnexos, 0o700)
+	if err == nil {
+		var f *os.File
+		if f, err = os.CreateTemp(pastaAnexos, "teste-*"); err == nil {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}
+	if err != nil {
+		slog.Error("não dá para gravar em /tmp: anexos e imagens não vão funcionar. No docker-compose, acrescente ao serviço: tmpfs: [/tmp]", "erro", err)
+	}
+}
+
 func (c *Conta) dirAnexos() string { return filepath.Join(pastaAnexos, strconv.FormatInt(c.ID, 10)) }
 
 func tipoSeguro(tipo, nome string) string {
@@ -62,11 +80,13 @@ func (c *Conta) GuardarAnexo(nome, tipo string, r io.Reader) (*Anexo, error) {
 	}
 	a := &Anexo{Nome: nome, Tipo: tipoSeguro(tipo, nome)}
 	if err := os.MkdirAll(c.dirAnexos(), 0o700); err != nil {
-		return nil, err
+		slog.Error("guardando um anexo", "erro", err)
+		return nil, errSemLugar
 	}
 	f, err := os.CreateTemp(c.dirAnexos(), "novo-*")
 	if err != nil {
-		return nil, err
+		slog.Error("guardando um anexo", "erro", err)
+		return nil, errSemLugar
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()

@@ -7,6 +7,10 @@ services:
     container_name: hmail-dev
     restart: unless-stopped
     stop_grace_period: 50s # termina os envios em andamento antes de parar
+    # As mesmas proteções da produção, para os testes pegarem o que elas quebram.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "20000:8080" # Empresa A
       - "20001:8080" # Empresa B

@@ -123,7 +123,10 @@ type Conta struct {
 }
 
 // Preparar deixa o gerente pronto para uso.
-func (g *Gerente) Preparar() { g.agenda = make(chan struct{}, 1) }
+func (g *Gerente) Preparar() {
+	g.agenda = make(chan struct{}, 1)
+	conferirPasta()
+}
 
 // Conta devolve a conta em uso, ligando-a se preciso.
 func (g *Gerente) Conta(id int64, email, senha string) *Conta {

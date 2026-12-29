@@ -16,5 +16,7 @@ RUN CGO_ENABLED=0 GOFLAGS=-p=4 go build -trimpath -ldflags="-s -w" -o /hmail .
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=servidor /hmail /hmail
 EXPOSE 8080
+# Anexos e imagens de quem está escrevendo. Com o volume, dá para gravar aqui mesmo com read_only.
+VOLUME ["/tmp"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["/hmail", "saude"]
 ENTRYPOINT ["/hmail"]

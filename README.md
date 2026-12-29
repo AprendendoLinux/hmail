@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.8.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.9.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -84,7 +84,7 @@ Sem a API, somem a troca de senha e as sugestões de apelidos; sem o remetente, 
 
 ## Busca e filtros
 
-A busca entende os operadores do Gmail, em português ou inglês: `de:`, `para:`, `cc:`, `assunto:`, `tem:anexo` (ou `pdf`, `planilha`, `documento`, `imagem`), `arquivo:`, `maior:5M`, `menor:`, `depois:2026/12/01`, `antes:`, `mais_novo_que:7d`, `mais_antigo_que:`, `em:`, `marcador:`, `está:não-lida`, `lista:`, `"frase"`, `-excluir`, `OR`, `( )` e `{ }`. Cabeçalhos, nomes de anexos e o começo do texto vêm do índice; o resto do texto vem da busca do próprio mailcow.
+A busca entende os operadores do Gmail, em português ou inglês: `de:`, `para:`, `cc:`, `assunto:`, `tem:anexo` (ou `pdf`, `planilha`, `documento`, `imagem`), `arquivo:`, `maior:5M`, `menor:`, `depois:2026/12/01`, `antes:`, `mais_novo_que:7d`, `mais_antigo_que:`, `em:`, `marcador:`, `está:não-lida`, `lista:`, `"frase"`, `-excluir`, `OR`, `( )` e `{ }`. Cabeçalhos, nomes de anexos e o começo do texto vêm do índice; o resto do texto vem da busca do próprio mailcow. As sugestões que aparecem a cada letra usam só o índice, para responder na hora.
 
 Um filtro é uma busca mais o que fazer com as mensagens que chegarem. Ele vira um script Sieve chamado `hmail` na caixa da pessoa:
 
@@ -118,6 +118,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/povoar.py ana` | Enche a caixa da Ana (só se estiver vazia) |
 | `python3 teste/integracao.py` | Servidor contra o mailcow de teste. **Apaga tudo da caixa bruno@empresa-a.test** |
 | `python3 teste/filtros.py` | Busca, filtros (com entregas reais) e modo individual. **Apaga tudo da caixa dora@empresa-a.test** |
+| `python3 teste/pesquisa.py` | Sugestões a cada letra e pesquisas recentes (caixa da Ana) |
+| `teste/pesquisa.mjs MOTOR [partes]` | O mesmo pela interface. Partes: `mesa,resultados,celular` |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |

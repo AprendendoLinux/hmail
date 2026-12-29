@@ -13,8 +13,9 @@ import { Leitura } from "./Leitura";
 import { Contatos } from "./Contatos";
 import { Escrever, Janelas, useControle, type Avisar } from "./Compositor";
 import { Configuracoes } from "./Configuracoes";
-import { PainelPesquisa, type EstadoPainel } from "./Pesquisa";
-import { FUSO, linkRota, rotulo, useFora, useRota } from "./util";
+import { Busca } from "./Busca";
+import type { EstadoPainel } from "./Pesquisa";
+import { FUSO, linkRota, rotulo, useRota } from "./util";
 
 export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
 export interface Pergunta { titulo: string; texto: string; botao: string; sim: () => void }
@@ -50,12 +51,10 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const [aviso, setAviso] = useState<Aviso>();
   const [gaveta, setGaveta] = useState(false);
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem("hmail.lateral") === "recolhida");
-  const [busca, setBusca] = useState("");
   const [pref, setPref] = useState(inicial.preferencias);
   meusEnderecos(eu, pref.remetentes.map((r) => r.email));
   const [painel, setPainel] = useState<EstadoPainel>();
   const [versaoFiltros, setVersaoFiltros] = useState(0);
-  const areaBusca = useFora<HTMLDivElement>(!!painel, () => setPainel(undefined));
   const individual = !pref.agrupar;
   const pedidoLista = useRef<AbortController>(null);
 
@@ -106,7 +105,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   }, [chave, individual, avisar]); // eslint-disable-line
 
   useEffect(() => { atualizar(); }, [atualizar]);
-  useEffect(() => { setBusca(correio?.busca ?? ""); setGaveta(false); setPainel(undefined); }, [chave]); // eslint-disable-line
+  useEffect(() => { setGaveta(false); setPainel(undefined); }, [chave]); // eslint-disable-line
 
   // Avisos do servidor: junta os que chegam em sequência.
   const atual = useRef(atualizar), individualAtual = useRef(individual);
@@ -212,7 +211,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     "g i": irPara("#entrada"), "g s": irPara("#estrela"), "g t": irPara("#enviados"), "g d": irPara("#rascunhos"), "g p": irPara("#programados"), "g a": irPara("#todos"), "g c": irPara("#contatos"),
   });
 
-  const pesquisar = (q: string) => { setPainel(undefined); setBusca(q); location.hash = q ? linkRota("todos", q) : "#entrada"; };
+  const pesquisar = (q: string) => { setPainel(undefined); location.hash = q ? linkRota("todos", q) : "#entrada"; };
   // Como no Gmail: parte de quem mandou; se fui eu, de quem recebeu.
   const filtrarAssim = (cs: Conversa[]) => {
     const unicos = (es: string[]) => [...new Set(es.filter((e) => e && e !== eu && !souEu(e)))].slice(0, 20);
@@ -244,16 +243,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "")}>
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica="Menu principal" onClick={alternar} t={24} /><a href="#entrada" aria-label="Hmail, ir para a Caixa de entrada"><Marca /></a></div>
-        <div className="busca-area" ref={areaBusca}>
-          <form className={"busca" + (painel ? " aberta" : "")} role="search" onSubmit={(e) => { e.preventDefault(); pesquisar(busca.trim()); (document.activeElement as HTMLElement)?.blur(); }}>
-            <button type="button" className="redondo so-movel" aria-label="Menu principal" onClick={alternar}><Icone n="menu" t={24} /></button>
-            <button className="redondo so-mesa" aria-label="Pesquisar"><Icone n="search" t={24} /></button>
-            <input type="text" enterKeyHint="search" aria-label="Pesquisar e-mail" placeholder="Pesquisar e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
-            {busca && <Botao n="close" dica="Limpar pesquisa" t={24} onClick={() => { setBusca(""); if (correio?.busca) location.hash = "#entrada"; }} />}
-            <Botao n="tune" dica="Mostrar opções de pesquisa" t={24} className="opcoes-busca" onClick={() => setPainel(painel ? undefined : { busca: busca.trim(), passo: "criterios" })} />
-          </form>
-          {painel && <PainelPesquisa key={painel.filtro?.id ?? "novo"} estado={painel} pastas={pastas} individual={individual} mudar={setPainel} pesquisar={pesquisar} avisar={avisar} salvou={() => setVersaoFiltros((v) => v + 1)} />}
-        </div>
+        <Busca chave={chave} atual={correio?.busca ?? ""} eu={eu} pastas={pastas} individual={individual} versao={versao} painel={painel} mudarPainel={setPainel} pesquisar={pesquisar} abrirRascunho={abrirRascunho}
+          alternarMenu={alternar} avisar={avisar} salvouFiltro={() => setVersaoFiltros((v) => v + 1)} />
         <a href="#configuracoes/geral" className="redondo so-mesa engrenagem" aria-label="Configurações" data-dica="Configurações"><Icone n="settings" t={24} /></a>
         <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
           {(fechar) => (

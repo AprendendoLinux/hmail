@@ -211,6 +211,32 @@ func (a *API) Rotas() http.Handler {
 			Pagina: int(min(numero(q.Get("pagina")), 1e6)), Individual: q.Get("individual") == "1", Fuso: fuso})
 		return ou(w, x, err)
 	}))
+	m.HandleFunc("GET /api/sugestoes", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		q := r.URL.Query()
+		fuso, err := time.LoadLocation(q.Get("fuso"))
+		if err != nil {
+			fuso = time.UTC
+		}
+		x, err := p.c.Sugestoes(r.Context(), correio.Pedido{Busca: busca.Ler(q.Get("q")), Individual: q.Get("individual") == "1", Fuso: fuso})
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("GET /api/pesquisas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		x, err := p.c.Pesquisas(r.Context())
+		return ou(w, x, err)
+	}))
+	pesquisa := func(f func(*correio.Conta, context.Context, string) error) func(http.ResponseWriter, *http.Request, pedido) error {
+		return func(w http.ResponseWriter, r *http.Request, p pedido) error {
+			var e struct {
+				Texto string `json:"texto"`
+			}
+			if err := ler(w, r, &e); err != nil {
+				return err
+			}
+			return ou(w, map[string]bool{"ok": true}, f(p.c, r.Context(), e.Texto))
+		}
+	}
+	m.HandleFunc("POST /api/pesquisas", a.logado(pesquisa((*correio.Conta).LembrarPesquisa)))
+	m.HandleFunc("DELETE /api/pesquisas", a.logado(pesquisa((*correio.Conta).EsquecerPesquisa)))
 	m.HandleFunc("GET /api/conversas/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := p.c.Conversa(r.Context(), numero(r.PathValue("id")), r.URL.Query().Get("individual") == "1", r.URL.Query().Get("visao"))
 		return ou(w, x, err)
@@ -454,7 +480,9 @@ func (a *API) logado(f func(http.ResponseWriter, *http.Request, pedido) error) h
 			falhar(w, http.StatusUnauthorized, "entre na sua conta")
 			return
 		} else if err != nil {
-			erroInterno(w, err)
+			if r.Context().Err() == nil {
+				erroInterno(w, err)
+			}
 			return
 		}
 		// Uma sessão só vale no endereço do próprio domínio.

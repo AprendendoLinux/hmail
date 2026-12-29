@@ -1,0 +1,29 @@
+# Publica a imagem do site quando ele muda no ramo principal.
+name: Site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: site
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/aprendendolinux/hmail-site:latest
+            ghcr.io/aprendendolinux/hmail-site:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

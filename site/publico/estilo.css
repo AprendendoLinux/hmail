@@ -1,0 +1,81 @@
+@font-face { font-family: Outfit; src: url(/fontes/outfit.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Roboto; src: url(/fontes/roboto.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --fundo: #f6f7fc; --painel: #fff; --texto: #1f1f2a; --suave: #555a69; --linha: #dfe2ee; --realce: #3b46c4; --no-realce: #fff; --realce-forte: #2f38a6; --claro: #e6e9ff; --codigo: #eceffa; --marca: #3f4350; --coral: #ff8a62; --coral-escuro: #e85d3f; --pilar: #5a60ee; --pilar-escuro: #343ab4;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --fundo: #14151b; --painel: #1d1e26; --texto: #e4e5ec; --suave: #abafbd; --linha: #31343f; --realce: #aab2ff; --no-realce: #14194f; --realce-forte: #c0c6ff; --claro: #2a3060; --codigo: #22242e; --marca: #e4e5ec;
+} }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 17px/1.6 Roboto, Arial, sans-serif; color: var(--texto); background: var(--fundo); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: Outfit, sans-serif; font-weight: 500; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; margin: 0; }
+a { color: var(--realce); text-underline-offset: .18em; }
+img { display: block; max-width: 100%; height: auto; }
+p { margin: 0 0 1em; }
+:focus-visible { outline: 3px solid var(--realce); outline-offset: 3px; border-radius: 4px; }
+.pular { position: absolute; left: -999px; } .pular:focus { left: 16px; top: 12px; z-index: 9; background: var(--painel); padding: 8px 16px; }
+
+.topo { max-width: 1200px; margin: auto; padding: 20px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.marca { display: inline-flex; align-items: center; gap: 10px; font: 500 24px Outfit, sans-serif; color: var(--marca); text-decoration: none; letter-spacing: -.01em; }
+.topo nav { display: flex; gap: 28px; } .topo nav a { color: var(--texto); text-decoration: none; padding: 10px 0; border-bottom: 2px solid transparent; } .topo nav a:hover, .topo nav [aria-current] { border-color: var(--coral); }
+.cheio, .contorno { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 26px; border-radius: 26px; font-weight: 500; text-decoration: none; }
+.cheio { background: var(--realce); color: var(--no-realce); } .cheio:hover { background: var(--realce-forte); }
+.contorno { box-shadow: inset 0 0 0 1.5px var(--realce); } .contorno:hover { background: var(--claro); }
+.acoes { display: flex; flex-wrap: wrap; gap: 14px; }
+
+/* Capa: o logotipo em tamanho grande, com a caixa de entrada saindo do envelope */
+.capa { max-width: 1200px; margin: auto; padding: 56px 32px 0; }
+.capa h1 { font-size: clamp(38px, 6.2vw, 76px); font-weight: 600; max-width: 13em; letter-spacing: -.03em; line-height: 1.02; }
+.capa > p { font-size: clamp(18px, 1.7vw, 21px); max-width: 36em; margin: 24px 0 28px; color: var(--suave); }
+.envelope { position: relative; margin-top: 56px; padding: 0 7.5%; overflow: hidden; }
+.envelope img { width: 100%; border-radius: 14px 14px 0 0; box-shadow: 0 0 0 1px var(--linha); animation: sair 1s cubic-bezier(.2, .8, .2, 1) both; }
+.envelope svg { position: absolute; left: 4%; bottom: 0; width: 92%; height: 34%; } .bolso { fill: var(--fundo); } .aba { fill: var(--coral); }
+.envelope i { position: absolute; top: 0; bottom: 0; width: 7.5%; border-radius: 999px; background: linear-gradient(var(--pilar), var(--pilar-escuro)); } .envelope i:first-of-type { left: 0; } .envelope i:last-of-type { right: 0; }
+@keyframes sair { from { transform: translateY(22%); } }
+
+.faixa { max-width: 1200px; margin: auto; padding: 104px 32px 0; }
+.faixa h2 { font-size: clamp(28px, 3.2vw, 42px); margin-bottom: 20px; }
+.faixa p { max-width: 34em; }
+.lado { display: grid; grid-template-columns: 5fr 8fr; gap: 56px; align-items: center; }
+.lado.inverte { grid-template-columns: 8fr 5fr; } .lado.inverte > div { order: 2; }
+.lado > img { border-radius: 14px; box-shadow: 0 0 0 1px var(--linha); }
+code { font: .88em/1.5 Consolas, Menlo, "DejaVu Sans Mono", monospace; background: var(--codigo); border-radius: 5px; padding: .15em .4em; overflow-wrap: anywhere; }
+.lista { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 48px; margin: 36px 0 0; } .lista dt { font: 500 20px/1.3 Outfit, sans-serif; margin-bottom: 6px; } .lista dd { margin: 0; color: var(--suave); }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; } .duas ul { padding-left: 1.1em; margin: 0; } .duas li { margin-bottom: .7em; } li::marker { color: var(--coral-escuro); }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 11px 16px 11px 0; border-top: 1px solid var(--linha); vertical-align: top; font-weight: 400; } thead th { font-weight: 500; border: 0; }
+.fim { padding-bottom: 40px; }
+
+/* Manuais */
+.manual { max-width: 1200px; margin: auto; padding: 40px 32px 0; display: grid; grid-template-columns: 250px minmax(0, 760px); gap: 72px; }
+.manual h1 { font-size: clamp(34px, 4.4vw, 54px); font-weight: 600; letter-spacing: -.025em; margin-bottom: 18px; }
+.manual .abre { font-size: 20px; color: var(--suave); }
+.manual h2 { font-size: 30px; margin: 72px 0 16px; } .manual h3 { font-size: 21px; margin: 36px 0 10px; }
+.manual li { margin-bottom: .5em; } .manual ul, .manual ol { padding-left: 1.3em; }
+.manual figure { margin: 24px 0 32px; } .manual figure img { border-radius: 12px; box-shadow: 0 0 0 1px var(--linha); } figcaption { font-size: 15px; color: var(--suave); margin-top: 10px; }
+.indice { align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow: auto; font-size: 15.5px; } .indice summary { font: 500 17px Outfit, sans-serif; padding: 8px 0; }
+.indice ol { list-style: none; padding: 0; margin: 0; } .indice li { margin: 0; } .indice a { display: block; padding: 6px 0; color: var(--suave); text-decoration: none; } .indice a:hover { color: var(--realce); text-decoration: underline; }
+.bloco { position: relative; margin: 18px 0 24px; } .bloco > span { display: block; font-size: 14.5px; color: var(--suave); margin-bottom: 6px; }
+pre { margin: 0; background: var(--codigo); border-radius: 10px; padding: 18px 20px; overflow: auto; } pre code { background: none; padding: 0; font-size: 14.5px; line-height: 1.6; white-space: pre; overflow-wrap: normal; }
+.bloco button { position: absolute; right: 8px; bottom: 8px; font: 500 13.5px Roboto, sans-serif; color: var(--realce); background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; min-height: 32px; padding: 4px 14px; cursor: pointer; }
+.nota { background: var(--claro); border-radius: 10px; padding: 16px 20px; margin: 20px 0; } .nota > :last-child { margin: 0; }
+kbd { font: 500 14px Roboto, sans-serif; border: 1px solid var(--linha); border-bottom-width: 2px; background: var(--painel); border-radius: 5px; padding: 2px 8px; white-space: nowrap; }
+.rola { overflow-x: auto; }
+.perdida { max-width: 1200px; margin: auto; padding: 96px 32px 160px; } .perdida h1 { font-size: 46px; margin-bottom: 16px; }
+
+.rodape { max-width: 1200px; margin: 112px auto 0; padding: 28px 32px 48px; border-top: 1px solid var(--linha); font-size: 15px; } .rodape a { color: inherit; } .rodape .notas { color: var(--suave); font-size: 14px; max-width: 56em; margin: 0; }
+
+@media (max-width: 960px) {
+  .manual { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 16px; }
+  .indice { position: static; max-height: none; background: var(--painel); border-radius: 12px; padding: 6px 18px; } .indice summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; } .indice a { padding: 9px 0; }
+  .lado, .lado.inverte, .duas { grid-template-columns: minmax(0, 1fr); gap: 28px; } .lado.inverte > div { order: 0; } .lista { grid-template-columns: 1fr 1fr; }
+  .faixa { padding-top: 76px; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16.5px; } .topo { padding: 14px 20px; } .topo nav { gap: 20px; } .capa { padding: 28px 20px 0; } .faixa, .manual { padding-left: 20px; padding-right: 20px; } .rodape { padding: 24px 20px 40px; margin-top: 72px; }
+  .lista { grid-template-columns: 1fr; gap: 24px; } .envelope { margin-top: 40px; } .envelope picture { display: block; aspect-ratio: 78 / 96; overflow: hidden; } .envelope svg { height: 22%; }
+  .manual h2 { font-size: 26px; margin-top: 56px; } .bloco button { position: static; margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .envelope img { animation: none; } }
+@media print { .topo nav, .indice, .bloco button { display: none; } .manual { display: block; } }

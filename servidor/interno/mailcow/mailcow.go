@@ -5,7 +5,9 @@ package mailcow
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -92,13 +94,16 @@ func (c *Cliente) TrocarSenha(ctx context.Context, email, nova string) error {
 	if caixa.Origem != "" && caixa.Origem != "mailcow" {
 		return correio.ErrPedido("a senha desta conta é controlada por outro sistema da empresa. Fale com o administrador")
 	}
-	var r []struct {
-		Tipo string `json:"type"`
-		Msg  any    `json:"msg"`
-	}
-	if err := c.pedir(ctx, "edit/mailbox", map[string]any{"items": []string{email}, "attr": map[string]string{"password": nova, "password2": nova, "force_pw_update": "0"}}, &r); err != nil {
-		return err
-	}
+	return c.editar(ctx, email, map[string]any{"password": nova, "password2": nova, "force_pw_update": "0"})
+}
+
+type resposta []struct {
+	Tipo string `json:"type"`
+	Msg  any    `json:"msg"`
+}
+
+// conferir devolve o primeiro erro da resposta de uma alteração.
+func (r resposta) conferir() error {
 	ok := false
 	for _, x := range r {
 		m := fmt.Sprint(x.Msg)
@@ -108,13 +113,106 @@ func (c *Cliente) TrocarSenha(ctx context.Context, email, nova string) error {
 		case strings.Contains(m, "password_complexity"):
 			return ErrFraca
 		default:
-			return fmt.Errorf("o mailcow recusou a troca de senha: %s", m)
+			return fmt.Errorf("o mailcow recusou a alteração: %s", m)
 		}
 	}
 	if !ok {
-		return errors.New("o mailcow não confirmou a troca de senha")
+		return errors.New("o mailcow não confirmou a alteração")
 	}
 	return nil
+}
+
+func (c *Cliente) editar(ctx context.Context, email string, attr map[string]any) error {
+	var r resposta
+	if err := c.pedir(ctx, "edit/mailbox", map[string]any{"items": []string{email}, "attr": attr}, &r); err != nil {
+		return err
+	}
+	return r.conferir()
+}
+
+// Caixa é o que o Hmail usa de uma caixa do mailcow.
+type Caixa struct {
+	Email     string
+	Seguranca string // o "e-mail de recuperação de senha" do mailcow
+}
+
+type caixaAPI struct {
+	Usuario   string `json:"username"`
+	Origem    string `json:"authsource"`
+	Ativa     any    `json:"active"`
+	Atributos struct {
+		Recuperacao   string `json:"recovery_email"`
+		Compartilhada any    `json:"shared"`
+	} `json:"attributes"`
+}
+
+// serve: a caixa entra com senha própria, guardada no mailcow.
+func (x caixaAPI) serve() bool {
+	return fmt.Sprint(x.Ativa) == "1" && (x.Origem == "" || x.Origem == "mailcow") && fmt.Sprint(x.Atributos.Compartilhada) != "1"
+}
+
+func (x caixaAPI) caixa() Caixa {
+	return Caixa{strings.ToLower(x.Usuario), strings.ToLower(strings.TrimSpace(x.Atributos.Recuperacao))}
+}
+
+// Caixa busca uma caixa ativa.
+func (c *Cliente) Caixa(ctx context.Context, email string) (Caixa, error) {
+	var x caixaAPI
+	if err := c.pedir(ctx, "get/mailbox/"+url.PathEscape(email), nil, &x); err != nil {
+		return Caixa{}, err
+	}
+	if !strings.EqualFold(x.Usuario, email) || !x.serve() {
+		return Caixa{}, fmt.Errorf("a API do mailcow não achou a caixa")
+	}
+	return x.caixa(), nil
+}
+
+// Caixas são as caixas ativas de um domínio.
+func (c *Cliente) Caixas(ctx context.Context, dominio string) ([]Caixa, error) {
+	var bruto json.RawMessage
+	if err := c.pedir(ctx, "get/mailbox/all/"+url.PathEscape(dominio), nil, &bruto); err != nil {
+		return nil, err
+	}
+	var xs []caixaAPI
+	json.Unmarshal(bruto, &xs) // sem caixas, vem {} no lugar da lista
+	var r []Caixa
+	for _, x := range xs {
+		// Com um domínio que não conhece, o mailcow devolve as caixas de todos.
+		if k := x.caixa(); x.serve() && strings.HasSuffix(k.Email, "@"+dominio) {
+			r = append(r, k)
+		}
+	}
+	return r, nil
+}
+
+// DefinirSeguranca grava o e-mail de segurança no campo do próprio mailcow, e a recuperação de
+// senha dele também passa a usá-lo.
+func (c *Cliente) DefinirSeguranca(ctx context.Context, email, seguranca string) error {
+	return c.editar(ctx, email, map[string]any{"pw_recovery_email": seguranca})
+}
+
+// CriarCaixaDeEnvio cria a caixa que manda os e-mails do Hmail e devolve a senha dela.
+func (c *Cliente) CriarCaixaDeEnvio(ctx context.Context, email string) (string, error) {
+	b := make([]byte, 24)
+	rand.Read(b)
+	senha := "Hm1-" + base64.RawURLEncoding.EncodeToString(b) // atende às regras de senha mais comuns
+	local, dom, _ := strings.Cut(email, "@")
+	var r resposta
+	if err := c.pedir(ctx, "add/mailbox", map[string]any{"local_part": local, "domain": dom, "name": "Hmail", "quota": "50", "password": senha, "password2": senha, "active": "1",
+		"force_pw_update": "0", "force_tfa": "0", "sogo_access": "0", "protocol_access": []string{"smtp"}}, &r); err != nil {
+		return "", explicar(err)
+	}
+	for _, x := range r {
+		if m := fmt.Sprint(x.Msg); strings.Contains(m, "is_alias_or_mailbox") || strings.Contains(m, "object_exists") {
+			return "", correio.ErrPedido("o endereço " + email + " já existe no mailcow. Escolha outro, ou informe a senha dele")
+		} else if strings.Contains(m, "domain_not_found") || strings.Contains(m, "domain_invalid") {
+			return "", correio.ErrPedido("o domínio " + dom + " não existe no mailcow")
+		}
+	}
+	if err := r.conferir(); err != nil {
+		return "", correio.ErrPedido(err.Error())
+	}
+	return senha, nil
 }
 
 // Testar confere o endereço, a chave e se ela pode gravar.

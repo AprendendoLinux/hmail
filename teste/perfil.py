@@ -1,7 +1,7 @@
-"""Envio programado, remetentes e perfil: python3 teste/perfil.py programado|remetentes|conta|reinicio
+"""Envio programado, remetentes e perfil: python3 teste/perfil.py programado|remetentes|conta|recuperar|reinicio
 
-As três primeiras partes podem rodar ao mesmo tempo; "reinicio" reinicia o contêiner hmail-dev
-e roda sozinha. Usa gil, hugo, elis, fabio, joel e as caixas lia e avisos (cria se faltarem);
+As três primeiras partes podem rodar ao mesmo tempo; "recuperar" e "reinicio" reiniciam o contêiner
+hmail-dev e rodam sozinhas. Usa gil, hugo, elis, fabio, joel e as caixas lia e avisos (cria se faltarem);
 apaga o que houver nas pastas de gil, hugo e lia."""
 import http.client, json, re, subprocess, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -71,12 +71,13 @@ def mensagem(api, v, assunto):
 
 def programado():
     GIL, HUGO = "gil@empresa-a.test", "hugo@empresa-b.test"
+    ORC = f"Orçamento prog {int(time.time())}"  # o índice pode ainda mostrar, por instantes, a da rodada anterior
     mg, mh = imap(GIL), imap(HUGO)
     limpar(mg); limpar(mh)
     a = Api(20000); assert a.entrar("gil")[0] == 200
-    o = EmailMessage(); o["From"], o["To"], o["Subject"], o["Message-ID"] = HUGO, GIL, "Orçamento prog", f"<orc{time.time()}@empresa-b.test>"; o.set_content("Pode confirmar?")
+    o = EmailMessage(); o["From"], o["To"], o["Subject"], o["Message-ID"] = HUGO, GIL, ORC, f"<orc{time.time()}@empresa-b.test>"; o.set_content("Pode confirmar?")
     entregar(GIL, o)
-    orig = mensagem(a, "entrada", "Orçamento prog")
+    orig = mensagem(a, "entrada", ORC)
     ini = a("POST", "/compor", {"modo": "responder", "mensagem": orig["id"]})[1]
 
     s, r = a("POST", "/programar", comp(para=[P(HUGO)], assunto="Passado", quando=daqui(-60)))
@@ -88,7 +89,7 @@ def programado():
     quando = daqui(38)
     s, x = a("POST", "/programar", comp(ref=d["ref"], id=d["id"], para=[P(HUGO, "Hugo Lima")], cco=[P("joel@empresa-b.test")], assunto="Prog simples", html="<b>Bom dia</b>", quando=quando))
     ok("programa o envio", s == 200, x)
-    a("POST", "/programar", {**ini, "html": "<div>Confirmado</div>", "quando": daqui(38)})
+    s, r = a("POST", "/programar", {**ini, "html": "<div>Confirmado</div>", "quando": daqui(38)}); ok("programa uma resposta", s == 200, (r, ini))
     _, desiste = a("POST", "/programar", comp(para=[P(HUGO)], assunto="Prog cancelada", texto="não vai", simples=True, quando=daqui(40)))
     a("POST", "/programar", comp(para=[P(HUGO)], assunto="Prog apagada", texto="não vai", simples=True, quando=daqui(40)))
     a("POST", "/programar", comp(para=[P("ninguem@empresa-b.test")], assunto="Prog errada", texto="não existe", simples=True, quando=daqui(38)))
@@ -101,7 +102,7 @@ def programado():
     ok("no Outlook a mensagem está na pasta dos programados", ler(mg, PASTA, "Prog simples"))
     ok("não dá para criar marcador com esse nome", a("POST", "/marcadores", {"nome": PASTA, "pai": 0, "cor": ""})[0] == 400)
     achar(a, "programados", "Prog cancelada"); ap = achar(a, "programados", "Prog apagada")
-    ms = a("GET", f"/conversas/{achar(a, 'entrada', 'Orçamento prog')['id']}?visao=entrada")[1]
+    ms = a("GET", f"/conversas/{achar(a, 'entrada', ORC)['id']}?visao=entrada")[1]
     ok("a resposta programada fica na conversa", any(m.get("programada") and m.get("quando") for m in ms), ms)
     ok("busca em:programados acha", len(a("GET", "/conversas?visao=todos&q=in%3Ascheduled")[1]["conversas"]) >= 4)
 
@@ -116,10 +117,10 @@ def programado():
     ok("a data é a do envio", abs((parsedate_to_datetime(str(m["Date"])) - datetime.now(timezone.utc)).total_seconds()) < 30, m["Date"])
     ok("o corpo chega inteiro", "<b>Bom dia</b>" in m.get_body(("html",)).get_content())
     ok("o Cco recebe", chegou(imap("joel@empresa-b.test"), "Prog simples", 20))
-    chegou(mh, "Re: Orçamento prog")
+    chegou(mh, "Re: " + ORC)
     esperar(lambda: ler(mg, "Sent", "Prog simples"), 15, .5)
     ok("vai para Enviados com o Cco", "joel@" in str(ler(mg, "Sent", "Prog simples")[0][1]["Bcc"]))
-    esperar(lambda: r"\Answered" in ler(mg, "INBOX", "Orçamento prog")[0][0], 15, .5)
+    esperar(lambda: r"\Answered" in ler(mg, "INBOX", ORC)[0][0], 15, .5)
     ok("a original fica como respondida", True)
     esperar(lambda: a("GET", "/falhas")[1], 15, .5)
     fs = a("GET", "/falhas")[1]
@@ -207,8 +208,11 @@ def entra_imap(email, senha):
 
 VISTOS = set()
 def codigos(m):
-    r = [x for p in ("INBOX", "Junk") for _, x in ler(m, p, "digo") if str(x["From"]).startswith("Hmail ")]
-    return {re.search(r"código é: (\d{4} \d{4})", x.get_body().get_content())[1]: x for x in r}
+    r = [x for p in ("INBOX", "Junk") for t in ("digo do Hmail", "senha nova para") for _, x in ler(m, p, t) if str(x["From"]).startswith("Hmail ")]
+    return {re.search(r"\b(\d{4} \d{4})\b", x.get_body(("plain",)).get_content())[1]: x for x in r}
+
+
+def link(x): return re.search(r"#redefinir/(\S+)", x.get_body(("plain",)).get_content())[1]
 
 
 def codigo(m):
@@ -274,33 +278,79 @@ def conta():
 
     # recuperação
     f = Api(20000)
-    r1, r2 = f("POST", "/recuperar", {"usuario": "nao-existe"}), None
-    r2 = f("POST", "/recuperar", {"usuario": "lia"})
-    ok("a resposta não conta se a conta existe", r1 == r2 and r1[0] == 200, (r1, r2))
+    r1, r2 = f("POST", "/recuperar", {"email": "ninguem@empresa-b.test"}), None
+    r2 = f("POST", "/recuperar", {"email": JOEL})
+    ok("a resposta não conta se o endereço está cadastrado", r1 == r2 and r1[0] == 200, (r1, r2))
     cod, x = codigo(mj)
-    ok("o código de recuperação chega ao e-mail de segurança", LIA in x.get_body().get_content())
-    s, r = f("POST", "/recuperar/confirmar", {"usuario": "lia", "codigo": "1234 5678", "nova": N2})
-    s0, r0 = f("POST", "/recuperar/confirmar", {"usuario": "nao-existe", "codigo": "1234 5678", "nova": N2})
+    ok("o código de recuperação chega ao e-mail de segurança", LIA in x.get_body(("plain",)).get_content())
+    s, r = f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": "1234 5678", "nova": N2})
+    s0, r0 = f("POST", "/recuperar/confirmar", {"email": "ninguem@empresa-b.test", "codigo": "1234 5678", "nova": N2})
     ok("código errado: mesma resposta para quem existe ou não", (s, r) == (s0, r0) and s == 400, (r, r0))
     regra = mailcow("get/passwordpolicy")
     mailcow("edit/passwordpolicy", {"items": ["none"], "attr": {"numbers": "1", "lowerupper": "1"}})
-    s, r = f("POST", "/recuperar/confirmar", {"usuario": "lia", "codigo": cod, "nova": "aaaaaaaaa"})
+    s, r = f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": cod, "nova": "aaaaaaaaa"})
     mailcow("edit/passwordpolicy", {"items": ["none"], "attr": {k: str(int(regra[k])) for k in ("numbers", "lowerupper")}})
     ok("senha fora da regra do mailcow é explicada", s == 400 and "fraca" in r["erro"], r)
-    s, r = f("POST", "/recuperar/confirmar", {"usuario": "lia", "codigo": cod.replace(" ", ""), "nova": N2})
+    s, r = f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": cod.replace(" ", ""), "nova": N2})
     ok("código certo cria a senha nova", s == 200 and f.entrar("lia", N2)[0] == 200, r)
     ok("todas as sessões caem", a("GET", "/eu")[0] == 401)
-    ok("o código usado não vale mais", f("POST", "/recuperar/confirmar", {"usuario": "lia", "codigo": cod, "nova": N1})[0] == 400)
-    f("POST", "/recuperar", {"usuario": "lia"}); cod, _ = codigo(mj)
-    for i in range(5): f("POST", "/recuperar/confirmar", {"usuario": "lia", "codigo": f"0000 000{i}", "nova": N1})
-    ok("cinco erros gastam o código", f("POST", "/recuperar/confirmar", {"usuario": "lia", "codigo": cod, "nova": N1})[0] == 400)
+    ok("o código usado não vale mais", f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": cod, "nova": N1})[0] == 400)
+    f("POST", "/recuperar", {"email": JOEL}); cod, _ = codigo(mj)
+    for i in range(5): f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": f"0000 000{i}", "nova": N1})
+    ok("cinco erros gastam o código", f("POST", "/recuperar/confirmar", {"email": JOEL, "codigo": cod, "nova": N1})[0] == 400)
     m = imaplib.IMAP4_SSL("127.0.0.1", 2993, ssl_context=_ctx); m.login(LIA, N2)
     esperar(lambda: len(ler(m, "INBOX", "senha da sua conta mudou")) >= 2, 20, .5)
     ok("a pessoa é avisada das trocas", ler(m, "INBOX", "segurança da sua conta mudou"))
+    ok("o endereço fica no campo do próprio mailcow", mailcow("get/mailbox/" + LIA)["attributes"]["recovery_email"] == JOEL)
     s, r = f("POST", "/perfil/seguranca/remover", {"senha": N2})
-    ok("remove o e-mail de segurança", s == 200 and f("GET", "/eu")[1]["seguranca"] == "", r)
+    ok("remove o e-mail de segurança", s == 200 and f("GET", "/eu")[1]["seguranca"] == "" and not mailcow("get/mailbox/" + LIA)["attributes"]["recovery_email"], r)
     f("POST", "/perfil/senha", {"atual": N2, "nova": SENHA})
     ok("volta à senha de teste", Api(20000).entrar("lia")[0] == 200)
+
+
+def recuperar():
+    """Abusos e casos raros da recuperação. Reinicia o hmail-dev, para zerar os limites por hora."""
+    subprocess.run(["docker", "restart", "hmail-dev"], capture_output=True)
+    esperar(lambda: subprocess.run(["docker", "exec", "hmail-dev", "/hmail", "saude"], capture_output=True).returncode == 0, 40, .5)
+    LIA, GIL, HUGO = "lia@empresa-a.test", "gil@empresa-a.test", "hugo@empresa-b.test"
+    NOVA = f"nova{int(time.time())}@empresa-a.test"; N1 = "Recuperada-Hoje-93"
+    seg = lambda c, e: mailcow("edit/mailbox", {"items": [c], "attr": {"pw_recovery_email": e}})
+    garantir_caixa("lia"); garantir_caixa(NOVA.split("@")[0]); mh = imap(HUGO); VISTOS.update(codigos(mh))
+    a, b = Api(20000), Api(20001)
+    def pedir(email, n, api=a):
+        s, r = api("POST", "/recuperar", {"email": email}); assert s == 200, r
+        novos = {}
+        try: esperar(lambda: novos.update({k: v for k, v in codigos(mh).items() if k not in VISTOS}) or len(novos) >= max(n, 1), 25 if n else 8, .5)
+        except AssertionError: pass
+        VISTOS.update(novos)
+        return {re.search(r"para a conta (\S+@\S+?)\.\s", x.get_body(("plain",)).get_content())[1]: (k, x) for k, x in novos.items()}
+    conf = lambda api=a, **k: api("POST", "/recuperar/confirmar", k)
+    try:
+        # cadastrado direto no mailcow
+        seg(LIA, HUGO); seg(GIL, "Hugo@Empresa-B.test"); seg(NOVA, HUGO)
+        l = Api(20000); l.entrar("lia"); l("GET", "/eu")
+        esperar(lambda: l("GET", "/eu")[1]["seguranca"] == HUGO, 10, .3); ok("o que foi cadastrado no mailcow aparece no Hmail", True)
+        ok("de outra empresa, o pedido não alcança as contas", pedir(HUGO, 0, b) == {})
+        r = pedir(HUGO, 3); ok("cada conta que usa o endereço recebe o seu link", set(r) == {LIA, GIL, NOVA}, list(r))
+        x = r[LIA][1]; h = x.get_body(("html",)).get_content()
+        ok("a mensagem tem botão, link do endereço certo e código", "http://127.0.0.1:20000/#redefinir/" in h or "/#redefinir/" in h and "empresa-a" in h, h[:300]); (RAIZ / "teste/__pycache__/carta.html").write_text(h)
+        ok("cada link abre a sua conta", all(conf(link=link(r[c][1])) == (200, {"email": c}) for c in r))
+        ok("abrir o link não o gasta", conf(link=link(r[NOVA][1]))[0] == 200)
+        ok("o link não vale em outra empresa", conf(b, link=link(r[NOVA][1]), nova=N1)[0] == 400)
+        t = link(r[NOVA][1]); ok("link adulterado é recusado", conf(link=t[:-2] + ("aa" if t[-2:] != "aa" else "bb"))[0] == 400 and conf(link=link(r[GIL][1]).split(".")[0] + "." + t.split(".")[1])[0] == 400 and conf(link="x")[0] == 400)
+        s, z = conf(link=t, nova=N1); n = Api(20000); ok("quem nunca usou o Hmail cria a senha pelo link e entra", s == 200 and z["email"] == NOVA and n.entrar(NOVA, N1)[0] == 200, z)
+        ok("o link só vale uma vez, e o código junto com ele", conf(link=t, nova=N1)[0] == 400 and conf(email=HUGO, codigo=r[NOVA][0], nova=N1)[0] == 400)
+        s, z = conf(email=" Hugo@empresa-b.test ", codigo=r[LIA][0], nova=SENHA + "x"); ok("com várias contas, o código acha a dona", s == 200 and z["email"] == LIA, z)
+        ok("e só a senha dela muda", Api(20000).entrar("gil")[0] == 200 and Api(20000).entrar("lia", SENHA + "x")[0] == 200)
+        seg(GIL, "outra@fora.test"); ok("se o endereço mudou depois, o link antigo não vale", conf(link=link(r[GIL][1]), nova=N1)[0] == 400 and Api(20000).entrar("gil")[0] == 200)
+        r = pedir(NOVA, 1); ok("quem digita o próprio endereço recebe no de segurança", set(r) == {NOVA}, list(r))
+        seg(NOVA, ""); ok("sem e-mail de segurança, nada é mandado", pedir(NOVA, 0) == {})
+        for e in ("lia", "x@y", "a@b.test\r\nBcc: c@d.test", ""): assert a("POST", "/recuperar", {"email": e})[0] == 400, e
+        ok("endereço incompleto ou com truque é recusado", True)
+        ok("muitos pedidos são barrados", any(a("POST", "/recuperar", {"email": "ninguem@fora.test"})[0] == 429 for _ in range(12)))
+    finally:
+        seg(LIA, ""); seg(GIL, ""); garantir_caixa("lia"); mailcow("delete/mailbox", [NOVA])
+        subprocess.run(["docker", "restart", "hmail-dev"], capture_output=True)  # senão ele recusa por 5 min a senha que voltou
 
 
 def reinicio():

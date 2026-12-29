@@ -2,7 +2,7 @@
 # legíveis só pelo usuário do contêiner (65532).
 services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.5.0
+    image: ghcr.io/aprendendolinux/hmail:0.6.0
     container_name: hmail
     hostname: hmail
     restart: unless-stopped
@@ -27,6 +27,9 @@ services:
       # Troca de senha. No mailcow, a chave precisa liberar o IP do gateway da rede echelon.
       HMAIL_MAILCOW_API: "https://mailcow.henrique.tec.br"
       HMAIL_MAILCOW_API_CHAVE_ARQUIVO: "/segredos/mailcow_api_chave"
+      # Só envia: o link de "Esqueceu a senha?" e os avisos de segurança.
+      HMAIL_AVISOS_EMAIL: "nao-responda@aprendendolinux.com"
+      HMAIL_AVISOS_SENHA_ARQUIVO: "/segredos/avisos_senha"
       HMAIL_DOMINIOS: "webmail.aprendendolinux.com=aprendendolinux.com|Aprendendo Linux"
       # Rede do Nginx Proxy Manager e faixas da Cloudflare (cloudflare.com/ips).
       HMAIL_PROXIES_CONFIAVEIS: >-

@@ -20,7 +20,7 @@ services:
       # API do mailcow (Sistema > Configuração > Acesso à API, leitura e escrita): troca de senha e apelidos.
       HMAIL_MAILCOW_API: "https://nginx:8443"
       HMAIL_MAILCOW_API_CHAVE: "TROQUE_CHAVE_DA_API"
-      # Caixa que manda os códigos e avisos de segurança.
+      # Caixa que envia o link de "Esqueceu a senha?" e os avisos de segurança.
       HMAIL_AVISOS_EMAIL: "avisos@empresa-a.test"
       HMAIL_AVISOS_SENHA: "TROQUE_SENHA_AVISOS"
       # endereço do webmail = domínio de e-mail | nome mostrado no login

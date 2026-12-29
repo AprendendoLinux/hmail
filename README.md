@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.5.0.**
+**Versão 0.6.0.** Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -38,10 +38,10 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separadas das caixas de e-mail).
 
 - **Primeiro acesso:** o painel pede um código que só aparece no registro (log) do contêiner. No Portainer: contêiner `hmail` > *Logs*. Ele muda a cada reinício e deixa de valer quando o primeiro administrador é criado.
-- **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, caixa de avisos e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
+- **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, a conta que envia os e-mails de recuperação e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
 - **Contas:** mostra quem usa o Hmail e desconecta uma conta de todos os aparelhos. Caixas e cotas continuam no mailcow.
 - **O painel vale mais que o compose.** As variáveis `HMAIL_*` são o ponto de partida; depois do primeiro *Salvar*, mudar IMAP ou domínios no compose não tem efeito. A *Visão geral* mostra de onde vem a configuração e tem o botão para voltar à do compose.
-- **Segredos:** a chave da API e a senha da caixa de avisos ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
+- **Segredos:** a chave da API e a senha da caixa de envio ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
 - **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
 
 Só ficam no compose: `HMAIL_BANCO_DSN`, `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL_COOKIE_SEGURO` e `HMAIL_PROXIES_CONFIAVEIS`.
@@ -60,18 +60,19 @@ Só ficam no compose: `HMAIL_BANCO_DSN`, `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL
 ## Perfil, tema e atalhos
 
 - **Perfil** (*Configurações > Perfil*, ou pela foto no topo): foto, nome, endereços de envio, senha, e-mail de segurança e aparelhos conectados. A foto aparece para quem usa este Hmail; não vai junto no e-mail.
-- **Esqueceu a senha?** O código vai para o e-mail de segurança confirmado pela pessoa e vale por 15 minutos.
+- **E-mail de segurança:** o endereço de outra conta, confirmado com um código. Fica no campo de recuperação do próprio mailcow (`pw_recovery_email`), que é quem manda: o que for cadastrado ou mudado lá vale aqui, e vice-versa.
+- **Esqueceu a senha?** A pessoa digita o e-mail de segurança e recebe nele um link e um código para criar outra senha. Se várias contas usam o mesmo endereço, chega uma mensagem para cada uma. Valem por 15 minutos e uma vez só, e a tela nunca diz se o endereço está cadastrado.
 - **Trocar a senha** muda a senha da caixa no mailcow. O Dovecot guarda a senha antiga por até 5 minutos: o Hmail já a recusa na hora, mas o Outlook e o celular ainda podem entrar com ela nesse intervalo.
 - **Tema** claro, escuro ou automático. Um e-mail que traz cores próprias continua sobre fundo branco.
 - **Atalhos** iguais aos do Gmail, desligados até a pessoa ativar em *Configurações > Geral*.
 - **Imprimir** a conversa inteira ou uma mensagem só.
 
-Para ligar a troca e a recuperação de senha, no painel, em *Senhas e avisos*:
+Para ligar a troca e a recuperação de senha, no painel, em *Senhas*:
 
 1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail (se não souber qual é, o botão *Testar* mostra). Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
-2. Crie uma caixa só para avisos (ex.: `avisos@...`) e informe o endereço e a senha dela.
+2. Em *Quem envia os e-mails de recuperação*, clique em *Criar e ligar*. O Hmail cria no mailcow uma caixa que só envia, com uma senha que só ele conhece. Também dá para informar uma caixa que já existe, ali ou em `HMAIL_AVISOS_EMAIL` e `HMAIL_AVISOS_SENHA`.
 
-Sem a API, somem a troca de senha e as sugestões de apelidos; sem a caixa de avisos, some a recuperação. O resto funciona igual.
+Sem a API, somem a troca de senha e as sugestões de apelidos; sem a conta de envio, some a recuperação. O resto funciona igual.
 
 ## Busca e filtros
 
@@ -111,7 +112,7 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/filtros.py` | Busca, filtros (com entregas reais) e modo individual. **Apaga tudo da caixa dora@empresa-a.test** |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
-| `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação) e `reinicio` (reinicia o `hmail-dev`; rode sozinho). Usa elis, lia, joel e avisos |
+| `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
 | `teste/admin.mjs MOTOR [partes]` | O painel, a notificação e o som pela interface. Partes: `painel,celular,notificacao`. O início do arquivo explica o código |
@@ -119,6 +120,14 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
 A senha das contas de teste está em `dados/senha-contas-teste`.
+
+## Site
+
+Em `site/`: páginas estáticas em um nginx, com o topo e o rodapé em `site/partes/`. Para ver: `docker build -t hmail-site:dev site && docker run --rm -p 20002:8080 hmail-site:dev`.
+
+- Ao mudar algo em `site/` no ramo `main`, o GitHub Actions publica `ghcr.io/aprendendolinux/hmail-site:latest`. Em produção, atualize a stack `hmail-site` (`docker-compose.site.yml`) pelo Portainer.
+- As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`.
+- Ao publicar uma versão, troque o número no rodapé, em `site/partes/`, e no manual de instalação. A publicação confere.
 
 ## Publicar uma versão
 

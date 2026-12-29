@@ -97,6 +97,7 @@ func (a *API) Rotas() http.Handler {
 		}
 		// Se o SOGo tiver tomado o lugar do script do Hmail, os filtros voltam a valer aqui.
 		go a.sv().Filtros.Conferir(p.s.Email, p.s.Senha)
+		go a.lerSeguranca(p)
 		if pref.Nome == "" {
 			go a.nomeInicial(p)
 		}
@@ -395,12 +396,11 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		falhar(w, http.StatusBadGateway, "o servidor de e-mail não respondeu; tente de novo em instantes")
 		return
 	}
-	res, err := a.Sessoes.BD.ExecContext(r.Context(), `INSERT INTO contas (email) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`, email)
+	id, err := a.contaDoEmail(r.Context(), email)
 	if err != nil {
 		erroInterno(w, err)
 		return
 	}
-	id, _ := res.LastInsertId()
 	val := sessao.ValidadeDia
 	if e.Manter {
 		val = sessao.Validade

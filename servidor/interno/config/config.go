@@ -179,9 +179,9 @@ func (a *Ajustes) arrumar() error {
 	if a.AvisosEmail = strings.ToLower(strings.TrimSpace(a.AvisosEmail)); a.AvisosEmail == "" {
 		a.AvisosSenha = ""
 	} else if local, dom, _ := strings.Cut(a.AvisosEmail, "@"); local == "" || strings.ContainsAny(local, " \t\r\n<>") || !ehDominio.MatchString(dom) {
-		return fmt.Errorf("a caixa de avisos precisa ser um endereço de e-mail completo")
+		return fmt.Errorf("a caixa de envio precisa ser um endereço de e-mail completo")
 	} else if a.AvisosSenha == "" {
-		return fmt.Errorf("informe a senha da caixa de avisos")
+		return fmt.Errorf("informe a senha da caixa de envio")
 	}
 	vistos := map[string]bool{}
 	ds := make([]Dominio, 0, len(a.Dominios))

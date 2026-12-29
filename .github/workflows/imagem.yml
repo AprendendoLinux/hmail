@@ -12,7 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: A tag confere com a versão do código
-        run: grep -q "Versao = \"${GITHUB_REF_NAME#v}\"" servidor/main.go
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "Versao = \"$v\"" servidor/main.go
+          grep -q "Versão $v " site/partes/rodape.html
+          grep -q "hmail:$v" site/publico/instalacao/index.html
       - uses: actions/setup-go@v5
         with:
           go-version-file: servidor/go.mod

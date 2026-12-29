@@ -1,0 +1,18 @@
+# Stack do site hmail.henrique.tec.br (Portainer).
+services:
+  hmail-site:
+    image: ghcr.io/aprendendolinux/hmail-site:latest
+    container_name: hmail-site
+    hostname: hmail-site
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - echelon
+
+networks:
+  echelon:
+    external: true

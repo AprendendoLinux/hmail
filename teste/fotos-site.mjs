@@ -1,0 +1,37 @@
+// Telas do site, em site/publico/img. Antes: teste/demonstracao.py e a instalação de teste/instalacao.py.
+// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente). Etapas: painel, caixa.
+import { chromium } from "playwright";
+const [saida, etapa] = process.argv.slice(2), { URL: U, SENHA, CODIGO, CHAVE } = process.env, PAINEL = "demonstracao-2026";
+const b = await chromium.launch({ args: ["--host-resolver-rules=MAP webmail.atelie.test 127.0.0.1"] });
+const pagina = async (w, h, op = {}) => { const c = await b.newContext({ locale: "pt-BR", timezoneId: "America/Sao_Paulo", viewport: { width: w, height: h }, deviceScaleFactor: 2, ignoreHTTPSErrors: true, ...op }), p = await c.newPage(); p.setDefaultTimeout(15000); p.foto = async (n) => { await p.waitForTimeout(700); await p.screenshot({ path: `${saida}/${n}.png` }); console.log(n); }; return p; };
+const M = [1000, 590];
+
+if (etapa === "painel") {
+  const p = await pagina(1000, 720); await p.goto(U + "/admin"); await p.getByLabel("Código do primeiro acesso").waitFor(); await p.foto("painel-codigo");
+  await p.getByLabel("Código do primeiro acesso").fill(CODIGO); await p.getByLabel("Usuário").fill("admin"); await p.getByLabel(/^Senha/).first().fill(PAINEL); await p.getByLabel("Repita a senha").fill(PAINEL); await p.getByRole("button", { name: "Criar e entrar" }).click(); await p.locator(".topo, .numeros").first().waitFor().catch(async (e) => { console.log(await p.locator("body").innerText()); throw e; }); await p.setViewportSize({ width: M[0], height: M[1] }); await p.waitForTimeout(800);
+  const api = (m, c, d) => p.evaluate(([m, c, d]) => fetch("/api/admin" + c, { method: m, headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: d && JSON.stringify(d) }).then(async (r) => [r.status, await r.json()]), [m, c, d]);
+  const a = (await api("GET", "/ajustes"))[1].ajustes;
+  const r = await api("PUT", "/ajustes", { ...a, imap: "dovecot:993", smtp: "postfix:465", sieve: "dovecot:4190", inseguro: true, dav: "https://nginx:8443/SOGo/dav", davInseguro: true, mailcow: "https://nginx:8443", mailcowChave: CHAVE, dominios: [{ host: "webmail.atelie.test:8443", dominio: "atelie.test", nome: "Ateliê Jacarandá" }, { host: "webmail.atelie.test", dominio: "atelie.test", nome: "Ateliê Jacarandá" }, { host: "127.0.0.1:8090", dominio: "atelie.test", nome: "Ateliê Jacarandá" }] });
+  if (r[0] !== 200) throw new Error(JSON.stringify(r));
+  // Só na foto: os nomes internos do ambiente de teste viram o endereço do exemplo do manual.
+  const limpa = () => p.evaluate(() => { const t = (s) => s.replaceAll("https://nginx:8443", "https://mail.empresa.com.br").replaceAll("dovecot:", "mail.empresa.com.br:").replaceAll("postfix:", "mail.empresa.com.br:").replaceAll("atelie.test", "empresa.com.br");
+    for (const i of document.querySelectorAll("input:not([type=checkbox]):not([type=password])")) i.value = t(i.value); const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) w.currentNode.data = t(w.currentNode.data); });
+  await p.goto(U + "/admin#servidor"); await p.reload(); await p.getByRole("button", { name: "Testar Mensagens (IMAP)" }).waitFor();
+  for (const n of ["Mensagens (IMAP)", "Envio (SMTP)", "Filtros (Sieve)", "Contatos (CardDAV)"]) { const x = p.getByRole("button", { name: "Testar " + n }); if (await x.count()) { await x.click(); await p.waitForTimeout(900); } }
+  await p.setViewportSize({ width: M[0], height: 900 }); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector("#a-imap, .linha-teste")?.scrollIntoView({ block: "center" })); await limpa(); await p.setViewportSize({ width: M[0], height: M[1] }); await p.foto("painel-servidor");
+  await p.goto(U + "/admin#mailcow"); await p.reload(); await p.getByLabel("Criar uma caixa para o Hmail").waitFor(); await p.getByRole("heading", { name: /^2\. Quem envia/ }).evaluate((x) => x.scrollIntoView({ block: "start" })); await limpa(); await p.foto("painel-senhas");
+  const c = await api("POST", "/criar-envio", { email: "nao-responda@atelie.test" }); if (c[0] !== 200 && !/já existe/.test(c[1].erro)) throw new Error(JSON.stringify(c));
+}
+
+if (etapa === "caixa") {
+  const entrar = async (p) => { await p.goto(U); await p.getByLabel("Usuário").fill("helena"); await p.getByLabel("Senha", { exact: true }).fill(SENHA); await p.getByRole("button", { name: "Entrar" }).click(); await p.locator(".linha").first().waitFor(); await p.waitForTimeout(1500); };
+  const p = await pagina(1200, 750); await entrar(p); await p.mouse.move(600, 5); await p.foto("entrada"); await p.setViewportSize({ width: M[0], height: M[1] });
+  await p.locator(".linha", { hasText: "Mesa de jantar" }).locator(".linha-link").click(); await p.locator(".mensagem").nth(2).waitFor(); await p.waitForTimeout(1500); await p.foto("conversa");
+  await p.goto(U + "/#entrada"); await p.locator(".linha").first().waitFor(); await p.getByRole("button", { name: "Mostrar opções de pesquisa" }).click(); await p.getByLabel("De", { exact: true }).fill("contabilaurora.test"); await p.getByRole("button", { name: "Criar filtro" }).click(); await p.getByText("Quando chegar uma mensagem").waitFor();
+  await p.getByLabel("Aplicar o marcador").first().check(); await p.locator(".pesquisa select, form select").first().selectOption({ label: "Financeiro" }); await p.getByLabel("Marcar com estrela").check(); await p.foto("filtro"); await p.keyboard.press("Escape");
+  await p.goto(U + "/#entrada"); await p.reload(); await p.locator(".linha").first().waitFor(); await p.getByRole("button", { name: "Escrever" }).first().click(); const j = p.locator(".janela"); await j.waitFor(); await p.keyboard.type("bia.lopes@exemplo.test"); await p.keyboard.press("Enter"); await j.getByPlaceholder("Assunto").fill("Cadeiras para a sala");
+  await j.locator(".editor iframe").contentFrame().locator("body").click(); await p.keyboard.type("Oi, Bia!\n\nQue bom que a estante coube certinho. As cadeiras ficam prontas na semana que vem.\n\nUm abraço,\nHelena"); await p.waitForTimeout(2500); await j.getByRole("button", { name: "Mais opções de envio" }).click(); await p.foto("escrever"); await p.keyboard.press("Escape"); await j.getByRole("button", { name: /Descartar/ }).click(); await p.waitForTimeout(800);
+  await p.goto(U + "/#configuracoes/perfil"); await p.reload(); await p.locator(".perfil").waitFor(); await p.waitForTimeout(900); await p.getByRole("heading", { name: "Segurança" }).evaluate((x) => x.scrollIntoView({ block: "center" })); await p.foto("perfil");
+  const c = await pagina(390, 750, { hasTouch: true, isMobile: true }); await entrar(c); await c.foto("celular");
+}
+await b.close();

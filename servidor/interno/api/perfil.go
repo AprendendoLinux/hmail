@@ -6,7 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"hmail/interno/banco"
+	"hmail/interno/config"
 	"hmail/interno/correio"
 	"hmail/interno/mailcow"
 )
@@ -135,9 +136,9 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
-		e.Email = strings.ToLower(strings.TrimSpace(e.Email))
-		if x, err := mail.ParseAddress(e.Email); err != nil || x.Address != e.Email || len(e.Email) > 254 || !strings.Contains(e.Email[strings.LastIndex(e.Email, "@"):], ".") || !ascii(e.Email) {
-			return erroStatus{http.StatusBadRequest, "o endereço não está completo"}
+		var err error
+		if e.Email, err = emailCompleto(e.Email); err != nil {
+			return err
 		}
 		if contem(p.c.Enderecos(r.Context()), e.Email) {
 			return erroStatus{http.StatusBadRequest, "use um endereço de outra conta: sem a senha, você não conseguiria abrir este para ler o código"}
@@ -152,7 +153,8 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		if err := a.sv().Avisos.Enviar(e.Email, "Código do Hmail: "+cod, fmt.Sprintf("Olá!\n\nVocê está cadastrando este endereço como e-mail de segurança da conta %s no Hmail.\n\nSeu código é: %s\n\nEle vale por 15 minutos. Se não foi você, ignore esta mensagem.", p.s.Email, cod)); err != nil {
+		if err := a.sv().Avisos.Enviar(e.Email, correio.Carta{Assunto: "Código do Hmail: " + cod, Texto: "Olá!\n\nVocê está cadastrando este endereço como e-mail de segurança da conta " + p.s.Email + ". Para confirmar, digite este código no Hmail:", Codigo: cod,
+			Fim: "Ele vale por 15 minutos. Se não foi você, ignore esta mensagem."}); err != nil {
 			return err
 		}
 		return responder(w, ok)
@@ -167,11 +169,11 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 			return err
 		}
 		antes := a.emailSeguranca(r.Context(), p.s.ContaID)
-		if _, err := a.Sessoes.BD.ExecContext(r.Context(), `UPDATE contas SET email_seguranca = ? WHERE id = ?`, destino, p.s.ContaID); err != nil {
+		if err := a.definirSeguranca(r.Context(), p, destino); err != nil {
 			return err
 		}
 		a.gastarCodigo(r.Context(), p.s.ContaID, usoSeguranca)
-		a.gastarCodigo(r.Context(), p.s.ContaID, usoSenha) // um código já mandado ao endereço antigo
+		a.gastarRecuperacao(r.Context(), p.s.ContaID) // um código já mandado ao endereço antigo
 		a.avisarSeguranca(p.s.Email, antes, "O e-mail de segurança da sua conta mudou", "O e-mail de segurança da conta "+p.s.Email+" agora é "+disfarcar(destino)+".")
 		p.c.AvisarPerfil()
 		return responder(w, map[string]string{"email": destino})
@@ -185,10 +187,10 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 			return err
 		}
 		antes := a.emailSeguranca(r.Context(), p.s.ContaID)
-		if _, err := a.Sessoes.BD.ExecContext(r.Context(), `UPDATE contas SET email_seguranca = '' WHERE id = ?`, p.s.ContaID); err != nil {
+		if err := a.definirSeguranca(r.Context(), p, ""); err != nil {
 			return err
 		}
-		a.gastarCodigo(r.Context(), p.s.ContaID, usoSenha)
+		a.gastarRecuperacao(r.Context(), p.s.ContaID)
 		a.avisarSeguranca(p.s.Email, antes, "O e-mail de segurança da sua conta foi removido", "A conta "+p.s.Email+" não tem mais e-mail de segurança.")
 		p.c.AvisarPerfil()
 		return responder(w, ok)
@@ -233,35 +235,43 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 
 // --- Recuperação pela tela de entrada ------------------------------------------
 
-// contaDoPedido lê o usuário digitado; existe diz se ele tem conta no Hmail.
-func (a *API) contaDoPedido(r *http.Request, usuario string) (id int64, email string, err error) {
+const (
+	usoLink      = "link" // o mesmo pedido da senha nova, pelo link do e-mail
+	maxPorPedido = 10     // contas com o mesmo e-mail de segurança
+)
+
+func (a *API) dominioParaRecuperar(r *http.Request) (config.Dominio, error) {
 	d, ok := a.sv().Cfg.DominioDoHost(r.Host)
 	if !ok {
-		return 0, "", erroStatus{http.StatusForbidden, "este endereço não está cadastrado no Hmail"}
+		return d, erroStatus{http.StatusForbidden, "este endereço não está cadastrado no Hmail"}
 	}
 	if !a.sv().Cfg.RecuperaSenha() {
-		return 0, "", erroStatus{http.StatusNotImplemented, "a recuperação de senha não está ligada. Fale com o administrador"}
+		return d, erroStatus{http.StatusNotImplemented, "a recuperação de senha não está ligada. Fale com o administrador"}
 	}
-	if email, err = d.EnderecoDoUsuario(usuario); err != nil {
-		return 0, "", erroStatus{http.StatusBadRequest, err.Error()}
-	}
-	err = a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT id FROM contas WHERE email = ?`, email).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = nil
-	}
-	return
+	return d, nil
 }
 
-// recuperar manda o código para o e-mail de segurança. A resposta é sempre a mesma: não
-// conta a quem pergunta se a conta existe nem se tem e-mail de segurança.
+func emailCompleto(e string) (string, error) {
+	e = strings.ToLower(strings.TrimSpace(e))
+	if x, err := mail.ParseAddress(e); err != nil || x.Address != e || len(e) > 254 || !strings.Contains(e[strings.LastIndex(e, "@"):], ".") || !ascii(e) {
+		return "", erroStatus{http.StatusBadRequest, "o endereço não está completo"}
+	}
+	return e, nil
+}
+
+// recuperar recebe o e-mail de segurança e manda a ele um link e um código para cada conta que o
+// usa. A resposta é sempre a mesma: não conta a quem pergunta se o endereço está cadastrado.
 func (a *API) recuperar(w http.ResponseWriter, r *http.Request) {
 	a.semLogin(w, r, func() error {
-		var e struct{ Usuario string }
+		var e struct{ Email string }
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
-		id, email, err := a.contaDoPedido(r, e.Usuario)
+		d, err := a.dominioParaRecuperar(r)
 		if err != nil {
+			return err
+		}
+		if e.Email, err = emailCompleto(e.Email); err != nil {
 			return err
 		}
 		if !a.porPedido.tentar(a.ip(r)) {
@@ -269,65 +279,168 @@ func (a *API) recuperar(w http.ResponseWriter, r *http.Request) {
 		}
 		// Fora do pedido, para o tempo de resposta também não contar nada.
 		go func() {
-			ctx, cancela := context.WithTimeout(context.Background(), time.Minute)
+			ctx, cancela := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancela()
-			destino := a.emailSeguranca(ctx, id)
-			if destino == "" || !a.porCodigo.tentar(usoSenha+email) {
+			cs, err := a.sv().Mailcow.Caixas(ctx, d.Dominio)
+			if err != nil {
+				slog.Error("procurando o e-mail de segurança", "erro", err)
 				return
 			}
-			cod, err := a.novoCodigo(ctx, id, usoSenha, destino)
-			if err == nil {
-				err = a.sv().Avisos.Enviar(destino, "Código para criar uma nova senha: "+cod, fmt.Sprintf("Olá!\n\nRecebemos um pedido para criar uma nova senha para a conta %s no Hmail.\n\nSeu código é: %s\n\nEle vale por 15 minutos. Ninguém da equipe vai pedir esse código a você.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma.", email, cod))
-			}
-			if err != nil {
-				slog.Error("mandando o código de recuperação", "conta", id, "erro", err)
+			n := 0
+			for _, c := range cs {
+				// Quem se confunde e digita o próprio endereço também recebe, mas sempre no de segurança.
+				if c.Seguranca == "" || (c.Seguranca != e.Email && c.Email != e.Email) || !a.porCodigo.tentar(usoSenha+c.Email) {
+					continue
+				}
+				if err := a.mandarRecuperacao(ctx, d, c); err != nil {
+					slog.Error("mandando a recuperação de senha", "erro", err)
+				}
+				if n++; n == maxPorPedido {
+					break
+				}
 			}
 		}()
 		return responder(w, map[string]bool{"ok": true})
 	})
 }
 
+func (a *API) mandarRecuperacao(ctx context.Context, d config.Dominio, c mailcow.Caixa) error {
+	id, err := a.contaDoEmail(ctx, c.Email) // a pessoa pode ainda não ter usado o Hmail
+	if err != nil {
+		return err
+	}
+	cod, err := a.novoCodigo(ctx, id, usoSenha, c.Seguranca)
+	if err != nil {
+		return err
+	}
+	b := make([]byte, 32)
+	rand.Read(b)
+	token := base64.RawURLEncoding.EncodeToString(b)
+	if err := a.guardarCodigo(ctx, id, usoLink, c.Seguranca, token); err != nil {
+		return err
+	}
+	esquema := "https://"
+	if !a.sv().Cfg.CookieSeguro {
+		esquema = "http://"
+	}
+	// O endereço é o cadastrado, e não o que veio no pedido. O que fica depois do # não vai para registros.
+	return a.sv().Avisos.Enviar(c.Seguranca, correio.Carta{Assunto: "Crie uma senha nova para " + c.Email,
+		Texto: "Olá!\n\nRecebemos um pedido para criar uma senha nova para a conta " + c.Email + ".",
+		Botao: "Criar senha nova", Link: fmt.Sprintf("%s%s/#redefinir/%d.%s", esquema, d.Host, id, token), Codigo: cod,
+		Fim: "O link e o código valem por 15 minutos e só podem ser usados uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma. Ninguém da equipe vai pedir esse código."})
+}
+
+// contaDoEmail acha ou cria a conta no índice do Hmail.
+func (a *API) contaDoEmail(ctx context.Context, email string) (int64, error) {
+	res, err := a.Sessoes.BD.ExecContext(ctx, `INSERT INTO contas (email) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`, email)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// porLink confere o link do e-mail, sem gastá-lo. O segredo é longo demais para ser adivinhado,
+// então erros não contam: senão qualquer um inutilizaria o link dos outros.
+func (a *API) porLink(ctx context.Context, d config.Dominio, link string) (id int64, email, destino string, err error) {
+	n, token, _ := strings.Cut(link, ".")
+	id = numero(n)
+	var certo []byte
+	if a.Sessoes.BD.QueryRowContext(ctx, `SELECT k.codigo, k.destino, c.email FROM codigos k JOIN contas c ON c.id = k.conta_id WHERE k.conta_id = ? AND k.uso = ? AND k.expira_em > UTC_TIMESTAMP()`, id, usoLink).Scan(&certo, &destino, &email) != nil ||
+		!hmac.Equal(certo, a.resumoCodigo(id, usoLink, token)) || !strings.HasSuffix(email, "@"+d.Dominio) {
+		return 0, "", "", correio.ErrPedido("este link venceu ou já foi usado. Peça outro")
+	}
+	return
+}
+
+// porCodigoDigitado procura, entre as contas do endereço digitado, a dona do código.
+func (a *API) porCodigoDigitado(ctx context.Context, d config.Dominio, digitado, codigo string) (int64, string, string, error) {
+	rs, err := a.Sessoes.BD.QueryContext(ctx, `SELECT c.id, c.email FROM codigos k JOIN contas c ON c.id = k.conta_id WHERE k.uso = ? AND (k.destino = ? OR c.email = ?) LIMIT 50`, usoSenha, digitado, digitado)
+	if err != nil {
+		return 0, "", "", err
+	}
+	defer rs.Close()
+	type conta struct {
+		id    int64
+		email string
+	}
+	var cs []conta
+	for rs.Next() {
+		var c conta
+		if err := rs.Scan(&c.id, &c.email); err != nil {
+			return 0, "", "", err
+		}
+		if strings.HasSuffix(c.email, "@"+d.Dominio) {
+			cs = append(cs, c)
+		}
+	}
+	if err := rs.Err(); err != nil {
+		return 0, "", "", err
+	}
+	for _, c := range cs {
+		if destino, err := a.conferirCodigo(ctx, c.id, usoSenha, codigo); err == nil {
+			return c.id, c.email, destino, nil
+		}
+	}
+	return 0, "", "", errCodigo
+}
+
 func (a *API) recuperarConfirmar(w http.ResponseWriter, r *http.Request) {
 	a.semLogin(w, r, func() error {
-		var e struct{ Usuario, Codigo, Nova string }
+		// Sem senha nova, o link só diz de que conta ele é.
+		var e struct{ Link, Email, Codigo, Nova string }
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
-		id, email, err := a.contaDoPedido(r, e.Usuario)
+		d, err := a.dominioParaRecuperar(r)
 		if err != nil {
 			return err
 		}
-		if err := senhaAceita(e.Nova); err != nil {
-			return err
+		if e.Link == "" || e.Nova != "" {
+			if err := senhaAceita(e.Nova); err != nil {
+				return err
+			}
 		}
 		ip := a.ip(r)
 		if !a.porIP.tentar(ip) {
 			return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
 		}
-		destino, err := a.conferirCodigo(r.Context(), id, usoSenha, e.Codigo)
+		var id int64
+		var email, destino string
+		if e.Link != "" {
+			id, email, destino, err = a.porLink(r.Context(), d, e.Link)
+		} else {
+			id, email, destino, err = a.porCodigoDigitado(r.Context(), d, strings.ToLower(strings.TrimSpace(e.Email)), e.Codigo)
+		}
 		if err != nil {
-			slog.Warn("código de recuperação recusado", "ip", ip)
+			slog.Warn("recuperação de senha recusada", "ip", ip)
 			return err
 		}
 		a.porIP.perdoar(ip)
-		// O código só vale para o endereço que ainda é o de segurança.
-		if a.emailSeguranca(r.Context(), id) != destino {
-			return errCodigo
+		if e.Nova == "" {
+			return responder(w, map[string]string{"email": email})
 		}
 		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 		defer cancela()
+		// Só vale para o endereço que ainda é o de segurança, mesmo que tenha mudado no mailcow.
+		c, err := a.sv().Mailcow.Caixa(ctx, email)
+		if err != nil {
+			return err
+		}
+		if c.Seguranca != destino {
+			return errCodigo
+		}
 		if err := a.trocarSenha(ctx, id, email, e.Nova); err != nil {
-			if errors.Is(err, mailcow.ErrFraca) {
+			if errors.Is(err, mailcow.ErrFraca) && e.Link == "" {
 				a.devolverTentativa(ctx, id, usoSenha) // o código estava certo; é só escolher outra senha
 			}
 			return err
 		}
-		a.gastarCodigo(ctx, id, usoSenha)
+		a.gastarRecuperacao(ctx, id)
 		if err := a.Sessoes.EncerrarDaConta(ctx, id); err != nil {
 			slog.Error("encerrando as sessões", "erro", err)
 		}
-		a.avisarSeguranca(email, destino, "A senha da sua conta mudou", "Uma nova senha foi criada para a conta "+email+" com o código mandado ao e-mail de segurança. Todos os aparelhos precisam entrar de novo.")
-		return responder(w, map[string]bool{"ok": true})
+		a.avisarSeguranca(email, destino, "A senha da sua conta mudou", "Uma senha nova foi criada para a conta "+email+", a partir do e-mail de segurança. Todos os aparelhos precisam entrar de novo.")
+		return responder(w, map[string]string{"email": email})
 	})
 }
 
@@ -430,18 +543,55 @@ func (a *API) emailSeguranca(ctx context.Context, id int64) (e string) {
 	return
 }
 
+// definirSeguranca grava no mailcow, que é quem manda; o Hmail guarda uma cópia para mostrar.
+func (a *API) definirSeguranca(ctx context.Context, p pedido, e string) error {
+	if mc := a.sv().Mailcow; mc != nil {
+		if err := mc.DefinirSeguranca(ctx, p.s.Email, e); err != nil {
+			return err
+		}
+	}
+	_, err := a.Sessoes.BD.ExecContext(ctx, `UPDATE contas SET email_seguranca = ? WHERE id = ?`, e, p.s.ContaID)
+	return err
+}
+
+// lerSeguranca atualiza a cópia, porque a pessoa pode ter mudado o endereço no mailcow.
+func (a *API) lerSeguranca(p pedido) {
+	mc := a.sv().Mailcow
+	if mc == nil {
+		return
+	}
+	ctx, cancela := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancela()
+	c, err := mc.Caixa(ctx, p.s.Email)
+	if err != nil {
+		slog.Warn("lendo o e-mail de segurança", "conta", p.s.ContaID, "erro", err)
+		return
+	}
+	if !ascii(c.Seguranca) || c.Seguranca == a.emailSeguranca(ctx, p.s.ContaID) {
+		return
+	}
+	if _, err := a.Sessoes.BD.ExecContext(ctx, `UPDATE contas SET email_seguranca = ? WHERE id = ?`, c.Seguranca, p.s.ContaID); err == nil {
+		p.c.AvisarPerfil()
+	}
+}
+
+func (a *API) gastarRecuperacao(ctx context.Context, id int64) {
+	a.gastarCodigo(ctx, id, usoSenha)
+	a.gastarCodigo(ctx, id, usoLink)
+}
+
 // avisarSeguranca conta à pessoa, na caixa e no e-mail de segurança, o que mudou.
 func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
 	if !a.sv().Cfg.RecuperaSenha() {
 		return
 	}
-	texto = "Olá!\n\n" + texto + "\n\nSe não foi você, fale agora com o administrador do e-mail da sua empresa."
+	carta := correio.Carta{Assunto: assunto, Texto: "Olá!\n\n" + texto, Fim: "Se não foi você, fale agora com o administrador do e-mail da sua empresa."}
 	go func() {
 		for _, para := range []string{email, seguranca} {
 			if para == "" {
 				continue
 			}
-			if err := a.sv().Avisos.Enviar(para, assunto, texto); err != nil {
+			if err := a.sv().Avisos.Enviar(para, carta); err != nil {
 				slog.Error("mandando o aviso de segurança", "erro", err)
 			}
 		}
@@ -463,9 +613,13 @@ func (a *API) novoCodigo(ctx context.Context, id int64, uso, destino string) (st
 		return "", err
 	}
 	c := fmt.Sprintf("%08d", n)
-	_, err = a.Sessoes.BD.ExecContext(ctx, `REPLACE INTO codigos (conta_id, uso, codigo, destino, expira_em) VALUES (?,?,?,?,?)`,
+	return c[:4] + " " + c[4:], a.guardarCodigo(ctx, id, uso, destino, c)
+}
+
+func (a *API) guardarCodigo(ctx context.Context, id int64, uso, destino, c string) error {
+	_, err := a.Sessoes.BD.ExecContext(ctx, `REPLACE INTO codigos (conta_id, uso, codigo, destino, expira_em) VALUES (?,?,?,?,?)`,
 		id, uso, a.resumoCodigo(id, uso, c), destino, time.Now().UTC().Add(validadeCodigo))
-	return c[:4] + " " + c[4:], err
+	return err
 }
 
 // conferirCodigo conta a tentativa antes de comparar: pedidos simultâneos não passam do limite.

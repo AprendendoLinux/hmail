@@ -2,7 +2,7 @@
 
 Uso: python3 teste/instalacao.py subir|apagar. Usa /srv/hmail e a imagem local marcada com a versão do manual.
 Troca só o que é do teste: a pasta do mailcow, a porta HTTPS dele e o nome webmail.empresa.com.br."""
-import html, pathlib, re, subprocess, sys, time
+import html, pathlib, re, secrets, subprocess, sys, time
 from comum import RAIZ, esperar
 
 PAG = (RAIZ / "site/publico/instalacao/index.html").read_text()
@@ -15,10 +15,12 @@ def sh(c, **k):
 
 def subir():
     assert not PASTA.exists(), "já existe /srv/hmail"
-    sh(bloco("openssl rand"))
-    print(sh("ls -ln /srv/hmail/segredos"))
-    (PASTA / "docker-compose.yml").write_text(bloco("image: mysql"))
-    t = time.time(); up, saude = bloco("api/saude").strip().split("\n"); sh(up + " 2>&1", cwd=PASTA)
+    sh(bloco("mkdir -p").replace("nano docker-compose.yml\n", ""))
+    y = bloco("image: mysql"); assert y.count("TROQUE_A_SENHA") == 2 and y.count("TROQUE_O_SEGREDO") == 1
+    (PASTA / "docker-compose.yml").write_text(y.replace("TROQUE_A_SENHA", "Senha" + secrets.token_hex(12)))
+    t = time.time(); *up, saude = bloco("api/saude").strip().split("\n"); sh("\n".join(up) + " 2>&1", cwd=PASTA); time.sleep(3)
+    assert "HMAIL_SEGREDO" in sh("docker logs hmail 2>&1"), "sem trocar o segredo, devia recusar"; print("sem trocar o segredo, o Hmail não inicia e diz por quê")
+    y = (PASTA / "docker-compose.yml").read_text().replace("TROQUE_O_SEGREDO", secrets.token_hex(32)); (PASTA / "docker-compose.yml").write_text(y); sh("\n".join(up) + " 2>&1", cwd=PASTA); print(sh("ls -l /srv/hmail/docker-compose.yml"))
     esperar(lambda: subprocess.run(["bash", "-c", saude], capture_output=True, text=True).stdout.strip() == 'ok', 90, 1); print("no ar em", round(time.time() - t), "s")
     # proxy pelo mailcow: junta o acréscimo como a pessoa faria
     y = (PASTA / "docker-compose.yml").read_text(); extra = bloco("mailcowdockerized_mailcow-network")

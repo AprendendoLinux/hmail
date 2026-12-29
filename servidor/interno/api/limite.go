@@ -10,6 +10,7 @@ import (
 type limite struct {
 	mu     sync.Mutex
 	max    int
+	vale   func() int // se houver, manda no lugar de max; 0 desliga
 	janela time.Duration
 	falhas map[string][]time.Time
 }
@@ -37,7 +38,14 @@ func (l *limite) recentes(k string) []time.Time {
 func (l *limite) tentar(k string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.recentes(k)) >= l.max {
+	max := l.max
+	if l.vale != nil {
+		if max = l.vale(); max == 0 {
+			delete(l.falhas, k)
+			return true
+		}
+	}
+	if len(l.recentes(k)) >= max {
 		return false
 	}
 	if len(l.falhas) > 50000 {

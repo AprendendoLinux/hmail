@@ -161,12 +161,17 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		// Só muda o que veio no pedido.
 		em := a.sv().Cfg.Ajustes
 		e := ajustesDaTela{Ajustes: em}
-		e.Dominios = nil
+		e.Dominios, e.Redes = nil, nil
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
 		if e.Dominios == nil {
 			e.Dominios = em.Dominios
+		}
+		if e.Redes == nil {
+			e.Redes = em.Redes
+		} else if err := config.ConferirRedes(e.Redes, em.Redes); err != nil {
+			return correio.ErrPedido(err.Error())
 		}
 		aj, err := e.juntar(em)
 		if err != nil {
@@ -183,6 +188,9 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 			return err
 		}
 		a.Aplicar(cfg)
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+		defer cancela()
+		a.RenovarCloudflare(ctx)
 		slog.Info("painel: ajustes salvos", "admin", x.Usuario)
 		return responder(w, a.telaAjustes(r.Context()))
 	}))
@@ -250,7 +258,7 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 			Que  string `json:"que"`
 			Para string `json:"para"`
 		}{ajustesDaTela: ajustesDaTela{Ajustes: em}}
-		e.Dominios = nil
+		e.Dominios, e.Redes = nil, nil
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
@@ -283,6 +291,15 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		}
 		ds, err := mc.Dominios(r.Context())
 		return ou(w, ds, err)
+	}))
+	// Como este acesso chegou até aqui, para achar o proxy sem ninguém precisar saber a rede dele.
+	m.HandleFunc("GET /api/admin/rede", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
+		n, quando := config.Nuvem()
+		return responder(w, struct {
+			config.Achado
+			Faixas     int        `json:"faixas"`
+			Conferidas *time.Time `json:"conferidas"`
+		}{a.sv().Cfg.Detectar(r.RemoteAddr, r.Header, config.Placas()), n, quando})
 	}))
 	m.HandleFunc("GET /api/admin/resumo", a.soAdmin(a.resumo))
 	m.HandleFunc("GET /api/admin/contas", a.soAdmin(a.contasAdmin))
@@ -404,7 +421,8 @@ func (a *API) resumo(w http.ResponseWriter, r *http.Request, _ *admin.Admin) err
 		}
 	}
 	wg.Wait()
-	return responder(w, map[string]any{"numeros": n, "servicos": s, "dominios": len(c.Dominios), "avisos": c.AvisosEmail != "", "versao": a.Versao})
+	return responder(w, map[string]any{"numeros": n, "servicos": s, "dominios": len(c.Dominios), "avisos": c.AvisosEmail != "", "versao": a.Versao,
+		"redeCerta": c.Detectar(r.RemoteAddr, r.Header, config.Placas()).Certo})
 }
 
 func (a *API) contasAdmin(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {

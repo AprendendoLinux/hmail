@@ -9,10 +9,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"mime"
-	"net"
 	"net/http"
 	"net/mail"
-	"net/netip"
 	"net/url"
 	"path"
 	"slices"
@@ -41,7 +39,8 @@ type API struct {
 
 	servicos atomic.Pointer[Servicos]
 
-	porIP, porConta      *limite // tentativas de senha e de código
+	porIP, porConta      *limite // erros de senha ao entrar; o administrador ajusta
+	palpites, daSessao   *limite // de códigos, e da senha atual de quem já entrou; sempre ligados
 	porPedido, porCodigo *limite // pedidos de código
 	recentes             senhasRecentes
 }
@@ -77,8 +76,18 @@ type pedido struct {
 }
 
 func (a *API) Rotas() http.Handler {
-	a.porIP = novoLimite(20, 15*time.Minute)
-	a.porConta = novoLimite(8, 15*time.Minute)
+	a.porIP, a.porConta = novoLimite(0, 15*time.Minute), novoLimite(0, 15*time.Minute)
+	quando := func(n func(*config.Config) int) func() int {
+		return func() int {
+			if c := a.sv().Cfg; !c.SemBloqueio {
+				return n(c)
+			}
+			return 0
+		}
+	}
+	a.porIP.vale = quando(func(c *config.Config) int { return c.ErrosIP })
+	a.porConta.vale = quando(func(c *config.Config) int { return c.ErrosConta })
+	a.palpites, a.daSessao = novoLimite(20, 15*time.Minute), novoLimite(8, 15*time.Minute)
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/saude", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.Sessoes.BD.PingContext(r.Context()); err != nil {
@@ -339,32 +348,17 @@ func (a *API) config(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) ip(r *http.Request) string {
-	h, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	return a.sv().Cfg.Cliente(r.RemoteAddr, r.Header.Values("X-Forwarded-For"))
+}
+
+// RenovarCloudflare mantém em dia a lista de endereços dela, se estiver em uso.
+func (a *API) RenovarCloudflare(ctx context.Context) {
+	if !a.sv().Cfg.Cloudflare {
+		return
 	}
-	ip, err := netip.ParseAddr(h)
-	if err != nil {
-		return h
+	if err := config.RenovarNuvem(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		slog.Warn("não deu para conferir a lista de endereços da Cloudflare; vale a última", "erro", err)
 	}
-	confiavel := func(ip netip.Addr) bool {
-		for _, p := range a.sv().Cfg.ProxiesConfiaveis {
-			if p.Contains(ip.Unmap()) {
-				return true
-			}
-		}
-		return false
-	}
-	// Da direita para a esquerda: o primeiro que não é proxy nosso é o cliente.
-	saltos := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-	for i := len(saltos) - 1; i >= 0 && confiavel(ip); i-- {
-		x, err := netip.ParseAddr(strings.TrimSpace(saltos[i]))
-		if err != nil {
-			break
-		}
-		ip = x
-	}
-	return ip.Unmap().String()
 }
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) {

@@ -29,7 +29,7 @@ s, r = p("POST", "/criar", {"codigo": cod, "usuario": "chefe", "senha": "curta"}
 s, r = p("POST", "/criar", {"codigo": cod.lower().replace("-", " "), "usuario": " Chefe ", "senha": FORTE}); ok("código certo cria e entra", s == 200 and r["usuario"] == "chefe", r)
 k = p.cabecalhos.get("Set-Cookie"); ok("cookie só do painel e só deste site", "Path=/api/admin" in k and "SameSite=Strict" in k and "HttpOnly" in k, k)
 ok("o código não serve de novo", Painel()("POST", "/criar", {"codigo": cod, "usuario": "outro", "senha": FORTE})[0] == 400)
-ok("de fora, nada abre", all(Painel()(m, c, {} if m != "GET" else None)[0] == 401 for m, c in [("GET", "/ajustes"), ("PUT", "/ajustes"), ("DELETE", "/ajustes"), ("POST", "/testar"), ("GET", "/resumo"), ("GET", "/contas"), ("DELETE", "/contas/1/sessoes"), ("GET", "/dominios"), ("GET", "/admins"), ("POST", "/admins"), ("DELETE", "/admins/1"), ("POST", "/senha")]))
+ok("de fora, nada abre", all(Painel()(m, c, {} if m != "GET" else None)[0] == 401 for m, c in [("GET", "/ajustes"), ("PUT", "/ajustes"), ("DELETE", "/ajustes"), ("POST", "/testar"), ("GET", "/resumo"), ("GET", "/contas"), ("DELETE", "/contas/1/sessoes"), ("GET", "/dominios"), ("GET", "/rede"), ("GET", "/admins"), ("POST", "/admins"), ("DELETE", "/admins/1"), ("POST", "/senha")]))
 lia = Api(); lia.entrar("lia"); x = Painel(); x.cookie = lia.cookie + "; hmail_admin=" + lia.cookie.split("=")[1]
 ok("quem entrou no e-mail não entra no painel", x("GET", "/ajustes")[0] == 401)
 y = Api(); y.cookie = p.cookie; ok("nem o administrador lê e-mail", y("GET", "/pastas")[0] == 401)
@@ -133,6 +133,31 @@ ok("quem já estava dentro continua", lia("GET", "/pastas")[0] == 200)
 s, r = p("PUT", "/ajustes", {"mailcow": ""}); ok("desligar a API some com a troca de senha", s == 200 and lia("GET", "/eu")[1]["trocaSenha"] is False and not r["temChave"])
 s, r = p("PUT", "/ajustes", {"mailcow": aj["mailcow"], "mailcowChave": CHAVE}); ok("religar com a chave", s == 200 and lia("GET", "/eu")[1]["trocaSenha"] is True, r)
 s, ds = p("GET", "/dominios"); ok("sugere os domínios do mailcow", {"empresa-a.test", "empresa-b.test"} <= set(ds), ds)
+
+print("Segurança: proxy, Cloudflare e bloqueio")
+def como(ips, **x): return {"X-Forwarded-For": ips, **x}
+FORA = como("203.0.113.9, 162.158.1.1", **{"Cf-Ray": "x"})
+def rede(**x): return p("GET", "/rede", None, **x)[1]
+def errar(quem, ip, senha="errada"): return Api().__class__.__call__(Api(), "POST", "/login", {"usuario": quem, "senha": senha, "manter": False}, **como(ip))[0]
+r = rede(); ok("sem proxy na frente, nada a sugerir", not r["proxy"] and r["certo"] and r["redes"] == [] and r["faixas"] > 20, r)
+r = rede(**FORA); achou = r["redes"]; ok("atrás do proxy, acha a rede dele e a Cloudflare", r["proxy"] and not r["certo"] and achou and r["cloudflare"] and "203.0" not in str(achou) and "0.0.0.0/0" not in achou, r)
+ok("e o resumo avisa", p("GET", "/resumo", None, **FORA)[1]["redeCerta"] is False)
+s, r = p("PUT", "/ajustes", {"redes": achou, "cloudflare": True}); ok("salva o que achou", s == 200 and r["ajustes"]["redes"] == achou and r["ajustes"]["cloudflare"], r)
+r = rede(**FORA); ok("e passa a ver o endereço de verdade", r["certo"] and r["ip"] == "203.0.113.9" and r["redes"] == [], r)
+ok("um endereço inventado pela pessoa não engana", rede(**como("8.8.8.8, 203.0.113.9, 162.158.1.1"))["ip"] == "203.0.113.9")
+r = []; esperar(lambda: r.append(rede()) or r[-1]["conferidas"], 20, .5); ok("a lista da Cloudflare é baixada, sem chave", r[-1]["conferidas"] and r[-1]["faixas"] > 10, r[-1])
+for x in ("0.0.0.0/0", "::/0", "casa"): s, r = p("PUT", "/ajustes", {"redes": achou + [x]}); ok(f"a rede {x} é recusada e explicada", s == 400 and "rede" in r["erro"], r)
+ok("salvar outra coisa não mexe nas redes", p("PUT", "/ajustes", {"sieve": aj["sieve"]})[1]["ajustes"]["redes"] == achou)
+U = str(time.time_ns())[-7:]
+s, r = p("PUT", "/ajustes", {"errosConta": 2, "errosIP": 4}); ok("muda a quantidade de erros", s == 200 and (r["ajustes"]["errosConta"], r["ajustes"]["errosIP"]) == (2, 4), r)
+v = [errar("ninguem" + U, f"203.0.113.{i}") for i in (21, 22, 23)]; ok("a conta bloqueia no limite escolhido", v == [401, 401, 429], v)
+v = [errar(f"n{i}{U}", "203.0.113.30") for i in range(5)]; ok("o endereço também", v == [401] * 4 + [429], v)
+ok("e só ele: outra pessoa entra", errar("lia", "203.0.113.31", SENHA) == 200 and errar("lia", "203.0.113.30", SENHA) == 429)
+p("PUT", "/ajustes", {"semBloqueio": True}); v = [errar("ninguem" + U, "203.0.113.30") for _ in range(6)]; ok("desligado, ninguém é bloqueado", v == [401] * 6 and errar("lia", "203.0.113.30", SENHA) == 200, v)
+v = [Painel()("POST", "/entrar", {"usuario": "x" + U, "senha": "errada-errada"}, **como("203.0.113.40"))[0] for _ in range(11)]; ok("mas a entrada do painel continua protegida", v == [401] * 10 + [429], v)
+p("PUT", "/ajustes", {"semBloqueio": False}); v = [errar("ninguem" + U, "203.0.113.50") for _ in range(3)]; ok("religado, volta a contar", v == [401, 401, 429], v)
+for x in (-1, 1001): ok(f"quantidade {x} é recusada", p("PUT", "/ajustes", {"errosConta": x})[0] == 400)
+p("PUT", "/ajustes", {k: aj[k] for k in ("redes", "cloudflare", "semBloqueio", "errosConta", "errosIP")})
 
 print("Caixa sem permissão de contatos no mailcow")
 LIGADOS = ["imap", "pop3", "smtp", "sieve", "eas", "dav"]

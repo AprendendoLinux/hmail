@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ler, quandoSair, type Config, type Eu } from "./api";
 import { aplicarTema } from "./tema";
-import { Login } from "./Login";
+import { linkDeSenha, Login, Redefinir } from "./Login";
 import { Caixa } from "./Caixa";
 
 // O painel é outra página: quem usa o e-mail não o baixa.
@@ -23,8 +23,11 @@ function App() {
     } catch (e) { setErro((e as Error).message); }
   }, []);
   useEffect(() => { quandoSair(() => setEu(null)); carregar(); }, [carregar]);
+  const [link, setLink] = useState(linkDeSenha); // veio do e-mail de recuperação
+  useEffect(() => { const f = () => linkDeSenha() && setLink(linkDeSenha()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>Tentar de novo</button></div>;
   if (!cfg || eu === undefined) return <div className="cheia"><img src="/hmail.svg" alt="Abrindo o Hmail" width="72" className="pulsa" /></div>;
+  if (link) return <Redefinir cfg={cfg} link={link} sair={async () => { history.replaceState(null, "", "/"); await carregar(); setLink(""); }} />;
   if (!eu) return <Login cfg={cfg} entrou={carregar} />;
   return <Caixa cfg={cfg} inicial={eu} saiu={() => setEu(null)} />;
 }

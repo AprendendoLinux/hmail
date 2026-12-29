@@ -15,7 +15,7 @@ interface Conta { id: number; email: string; nome: string; desde: string; visto:
 interface Admin { id: number; usuario: string; criado: string; visto: string | null }
 interface Base { tela: Tela; salvar: (d: Partial<Ajustes> & Segredos, texto: string) => Promise<void>; avisar: (t: string) => void }
 
-const ABAS = [["resumo", "Visão geral", "dashboard"], ["dominios", "Domínios", "language"], ["servidor", "Servidor de e-mail", "dns"], ["mailcow", "Senhas e avisos", "key"], ["contas", "Contas", "group"], ["admins", "Administradores", "admin_panel_settings"]] as const;
+const ABAS = [["resumo", "Visão geral", "dashboard"], ["dominios", "Domínios", "language"], ["servidor", "Servidor de e-mail", "dns"], ["mailcow", "Senhas", "key"], ["contas", "Contas", "group"], ["admins", "Administradores", "admin_panel_settings"]] as const;
 type Aba = (typeof ABAS)[number][0];
 const abaAtual = (): Aba => ABAS.find(([a]) => "#" + a === location.hash)?.[0] ?? "resumo";
 const SERVICOS: Record<string, [string, string]> = { imap: ["Mensagens (IMAP)", "mail"], smtp: ["Envio (SMTP)", "send"], sieve: ["Filtros (Sieve)", "filter_alt"], dav: ["Contatos (CardDAV)", "contacts"], api: ["API do mailcow", "api"] };
@@ -82,7 +82,7 @@ function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => 
         <div className="config">
           <h1>{ABAS.find(([a]) => a === aba)![1]}</h1>
           {erro ? <div className="vazio"><p>{erro}</p><button className="contorno" onClick={carregar}>Tentar de novo</button></div> : !base ? <p>Carregando...</p>
-            : aba === "resumo" ? <VisaoGeral {...base} atualizar={setTela} /> : aba === "dominios" ? <Dominios {...base} /> : aba === "servidor" ? <Servidor key={tela.alterado} {...base} /> : aba === "mailcow" ? <Mailcow key={tela.alterado} {...base} /> : aba === "contas" ? <Contas avisar={setAviso} /> : <Admins eu={eu} avisar={setAviso} />}
+            : aba === "resumo" ? <VisaoGeral {...base} atualizar={setTela} /> : aba === "dominios" ? <Dominios {...base} /> : aba === "servidor" ? <Servidor key={tela.alterado} {...base} /> : aba === "mailcow" ? <Mailcow key={tela.alterado} {...base} criou={(t) => { setTela(t); setAviso("Caixa criada. A recuperação de senha está ligada."); }} /> : aba === "contas" ? <Contas avisar={setAviso} /> : <Admins eu={eu} avisar={setAviso} />}
         </div>
         <Rodape versao={versao} />
       </main>
@@ -121,7 +121,7 @@ function VisaoGeral({ tela, atualizar, avisar }: Base & { atualizar: (t: Tela) =
         {tela.alterado && tela.temInicial && <> <button type="button" className="texto" onClick={() => setVolta(true)}>Voltar à do docker-compose</button></>}</p>
       {volta && (
         <Formulario titulo="Voltar à configuração do docker-compose?" botao="Voltar" fechar={() => setVolta(false)} enviar={async () => { atualizar(await api<Tela>("DELETE", "/admin/ajustes")); setVolta(false); avisar("Valendo a configuração do docker-compose."); }}>
-          <p>O que foi salvo neste painel será apagado: servidores, domínios, chave da API e caixa de avisos. As contas e as mensagens não mudam.</p>
+          <p>O que foi salvo neste painel será apagado: servidores, domínios, chave da API e a conta que envia os e-mails. As contas e as mensagens não mudam.</p>
         </Formulario>
       )}
     </>
@@ -202,19 +202,35 @@ function Servidor({ tela, salvar }: Base) {
   );
 }
 
-function Mailcow({ tela, salvar }: Base) {
+/** O Hmail cria no mailcow a caixa que manda os e-mails dele. */
+function CriarEnvio({ dominio, criou }: { dominio: string; criou: (t: Tela) => void }) {
+  const [email, setEmail] = useState(dominio && "nao-responda@" + dominio), [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
+  const criar = async () => { setErro(""); setIndo(true); try { criou(await api<Tela>("POST", "/admin/criar-envio", { email })); } catch (e) { setErro((e as Error).message); setIndo(false); } };
+  return (
+    <div className="preencher"><label htmlFor="a-criar">Criar uma caixa para o Hmail</label>
+      <div className="linha-teste"><div className="campo"><input id="a-criar" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" spellCheck={false} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); criar(); } }} /></div>
+        <button type="button" className="contorno" disabled={indo || !email} onClick={criar}>{indo ? "Criando..." : "Criar e ligar"}</button></div>
+      {erro ? <p className="erro" role="alert">{erro}</p> : <p className="explica">O Hmail cria a caixa no mailcow, com uma senha forte que só ele conhece, e já liga a recuperação.</p>}</div>
+  );
+}
+
+function Mailcow({ tela, salvar, criou }: Base & { criou: (t: Tela) => void }) {
   const a = tela.ajustes, [url, setUrl] = useState(a.mailcow), [chave, setChave] = useState(""), [avisos, setAvisos] = useState(a.avisos), [senha, setSenha] = useState(""), [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
   const [para, setPara] = useState(""), [r, setR] = useState<{ ok: boolean; t: string }>(), mudou = url !== a.mailcow || avisos !== a.avisos || !!chave || !!senha;
   const dados = () => ({ mailcow: url, mailcowChave: chave, avisos, avisosSenha: senha });
   const desfazer = () => { setUrl(a.mailcow); setChave(""); setAvisos(a.avisos); setSenha(""); setErro(""); };
   return (
     <form autoComplete="off" onSubmit={async (e) => { e.preventDefault(); setErro(""); setIndo(true); try { await salvar(dados(), "Salvo. Já está valendo."); } catch (x) { setErro((x as Error).message); } setIndo(false); }}>
-      <section className="opcoes"><h2>API do mailcow</h2>
-        <p className="explica">Permite que cada pessoa troque a própria senha no Hmail e sugere os apelidos dela. No mailcow, abra <b>Sistema &gt; Configuração &gt; Acesso à API</b>, crie uma chave de <b>leitura e escrita</b> e libere o IP do Hmail. Se não souber qual é, clique em Testar: o mailcow responde com o IP que ele viu.</p>
+      <section className="opcoes"><h2>1. Ligação com o mailcow (API)</h2>
+        <p className="explica">Permite que cada pessoa troque e recupere a própria senha no Hmail e sugere os apelidos dela. No mailcow, abra <b>Sistema &gt; Configuração &gt; Acesso à API</b>, crie uma chave de <b>leitura e escrita</b> e libere o IP do Hmail. Se não souber qual é, clique em Testar: o mailcow responde com o IP que ele viu.</p>
         <label htmlFor="a-chave">Chave da API</label><div className="campo"><input id="a-chave" type="password" value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="new-password" placeholder={tela.temChave ? "Guardada. Deixe vazio para manter" : "XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX"} /></div>
         <Campo que="api" rotulo="Endereço do mailcow" exemplo="https://mail.empresa.com.br" valor={url} mudar={setUrl} dados={dados} explica="Vazio: ninguém troca a senha pelo Hmail." /></section>
-      <section className="opcoes"><h2>Caixa de avisos</h2>
-        <p className="explica">Manda os códigos de “Esqueceu a senha?” e os avisos de segurança. Crie no mailcow uma caixa só para isso, como avisos@empresa.com.br.</p>
+      <section className="opcoes"><h2>2. Quem envia os e-mails de recuperação</h2>
+        <p className="explica">Quando alguém clica em “Esqueceu a senha?”, o Hmail manda um link para o e-mail de segurança que a pessoa cadastrou. Para isso ele precisa de uma conta de e-mail própria, que aparece como remetente. É uma só para todos os domínios, e ninguém precisa abri-la.</p>
+        <p className="explica">{tela.temSenha && a.mailcow ? <>Ligado: o link “Esqueceu a senha?” aparece na tela de entrada, e os e-mails saem de <b>{a.avisos}</b>.</> : "Desligado: o link “Esqueceu a senha?” não aparece na tela de entrada."}</p>
+        {!tela.temSenha && tela.temChave && <CriarEnvio dominio={a.dominios[0]?.dominio ?? ""} criou={criou} />}
+        {!tela.temSenha && !tela.temChave && <p className="explica">Salve antes a ligação com o mailcow, acima: com ela, o Hmail cria essa conta sozinho.</p>}
+        {!tela.temSenha && <h3>Ou use uma caixa que já existe</h3>}
         <label htmlFor="a-avisos">E-mail da caixa</label><div className="campo"><input id="a-avisos" type="email" value={avisos} onChange={(e) => setAvisos(e.target.value)} autoComplete="off" placeholder="avisos@empresa.com.br" /></div>
         <label htmlFor="a-senha">Senha da caixa</label><div className="campo"><input id="a-senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" placeholder={tela.temSenha ? "Guardada. Deixe vazio para manter" : ""} /></div>
         {avisos && <><label htmlFor="a-para">Mandar uma mensagem de teste para</label>

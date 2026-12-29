@@ -60,7 +60,14 @@ except TimeoutError: ok("nada bateu no servidor falso", True)
 isca.close()
 s, r = p("PUT", "/ajustes", {"avisos": "outra@empresa-a.test"}); ok("outra caixa de avisos pede a senha dela", s == 400 and "senha" in r["erro"], r)
 
+CX = f"envio{int(time.time())}@empresa-a.test"
+for e in ("sem-arroba", "x@nao-existe.test", "lia@empresa-a.test"): s, r = p("POST", "/criar-envio", {"email": e}); ok(f"criar a caixa de envio em {e} é recusado e explicado", s == 400, r)
+ok("e nada muda", p("GET", "/ajustes")[1]["ajustes"]["avisos"] == aj["avisos"])
+s, r = p("POST", "/criar-envio", {"email": CX}); ok("cria a caixa de envio com um clique", s == 200 and r["ajustes"]["avisos"] == CX and r["temSenha"], r)
+k = mailcow("get/mailbox/" + CX)["attributes"]; ok("ela só serve para enviar", (k["smtp_access"], k["imap_access"], k["dav_access"], k["sogo_access"]) == ("1", "0", "0", "0"), k)
 m = imap("lia@empresa-a.test"); limpar(m)
+s, r = t("avisos", para="lia@empresa-a.test"); ok("e já manda e-mails", s == 200, r); esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30)
+p("PUT", "/ajustes", {"avisos": aj["avisos"], "avisosSenha": SENHA}); mailcow("delete/mailbox", [CX]); limpar(m)
 s, r = t("avisos", para="lia@empresa-a.test"); ok("mensagem de teste sai", s == 200, r)
 esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30); ok("e chega", True)
 

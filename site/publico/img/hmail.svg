@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hmail">
+  <defs>
+    <linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a60ee"/><stop offset="1" stop-color="#343ab4"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e85d3f"/><stop offset=".28" stop-color="#ff7d58"/><stop offset=".5" stop-color="#ff9468"/><stop offset=".72" stop-color="#ff7d58"/><stop offset="1" stop-color="#e85d3f"/></linearGradient>
+  </defs>
+  <path d="M15 19.500 32 33.500 49 19.500v14L35.200 45a5 5 0 0 1-6.400 0L15 33.500z" fill="url(#a)"/>
+  <rect x="6" y="5" width="15" height="54" rx="7.500" fill="url(#h)"/>
+  <rect x="43" y="5" width="15" height="54" rx="7.500" fill="url(#h)"/>
+</svg>

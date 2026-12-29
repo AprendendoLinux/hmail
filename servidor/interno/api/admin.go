@@ -40,7 +40,7 @@ func (e ajustesDaTela) juntar(em config.Ajustes) (config.Ajustes, error) {
 	}
 	if a.AvisosSenha = e.Senha; a.AvisosSenha == "" && a.AvisosEmail != "" && em.AvisosSenha != "" {
 		if !strings.EqualFold(strings.TrimSpace(a.AvisosEmail), em.AvisosEmail) {
-			return a, correio.ErrPedido("a caixa de avisos mudou; digite a senha dela")
+			return a, correio.ErrPedido("a caixa de envio mudou; digite a senha dela")
 		}
 		a.AvisosSenha = em.AvisosSenha
 	}
@@ -183,6 +183,43 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		slog.Info("painel: ajustes salvos", "admin", x.Usuario)
 		return responder(w, a.telaAjustes(r.Context()))
 	}))
+	// O caminho fácil: o Hmail cria no mailcow a caixa que manda os e-mails dele, com uma senha que ninguém precisa ver.
+	m.HandleFunc("POST /api/admin/criar-envio", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		var e struct{ Email string }
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		salvando.Lock()
+		defer salvando.Unlock()
+		email, err := emailCompleto(e.Email)
+		if err != nil {
+			return err
+		}
+		sv := a.sv()
+		if sv.Mailcow == nil {
+			return correio.ErrPedido("configure e salve antes a API do mailcow")
+		}
+		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
+		defer cancela()
+		aj := sv.Cfg.Ajustes
+		aj.AvisosEmail, aj.AvisosSenha = email, "x"
+		if _, err := sv.Cfg.Com(aj); err != nil { // antes de criar algo no mailcow
+			return correio.ErrPedido(err.Error())
+		}
+		if aj.AvisosSenha, err = sv.Mailcow.CriarCaixaDeEnvio(ctx, email); err != nil {
+			return err
+		}
+		cfg, err := sv.Cfg.Com(aj)
+		if err != nil {
+			return err
+		}
+		if err := a.Admin.Gravar(ctx, x.Usuario, cfg.Ajustes); err != nil {
+			return err
+		}
+		a.Aplicar(cfg)
+		slog.Info("painel: caixa de envio criada", "admin", x.Usuario, "caixa", email)
+		return responder(w, a.telaAjustes(ctx))
+	}))
 	m.HandleFunc("DELETE /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		salvando.Lock()
 		defer salvando.Unlock()
@@ -303,15 +340,15 @@ func testar(ctx context.Context, c *config.Config, que, para string) (string, er
 		return mailcow.Novo(c.MailcowURL, c.MailcowChave, c.Inseguro).Testar(ctx)
 	case "avisos":
 		if c.AvisosEmail == "" {
-			return "", correio.ErrPedido("informe a caixa de avisos")
+			return "", correio.ErrPedido("informe a caixa de envio")
 		}
 		if !strings.Contains(para, "@") || strings.ContainsAny(para, " \r\n<>,") {
 			return "", correio.ErrPedido("informe um e-mail para receber o teste")
 		}
 		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha}
-		if err := av.Enviar(para, "Teste do Hmail", "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a caixa de avisos está funcionando."); err != nil {
+		if err := av.Enviar(para, correio.Carta{Assunto: "Teste do Hmail", Texto: "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a recuperação de senha já consegue mandar e-mails."}); err != nil {
 			if errors.Is(err, correio.ErrSenhaEnvio) {
-				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de avisos")
+				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de envio")
 			}
 			return "", correio.ErrPedido(err.Error())
 		}

@@ -260,3 +260,6 @@ img.avatar { object-fit: cover; background: var(--cinza); } .conteudo-email.pape
 @media (max-width: 480px) { .admin-topo .marca > span { display: none; } .preencher .linha-teste { flex-wrap: wrap; } .preencher .linha-teste .contorno { margin: 0 0 6px; } }
 .texto:has(> .icone) { display: inline-flex; align-items: center; gap: 8px; } .config > .contorno + .explica { margin-top: 18px; }
 @media (max-width: 860px) { .admin .itens li > button.texto { margin-left: 26px; } }
+
+/* 0.6.0 */
+.opcoes h3 { font-size: 14px; font-weight: 500; margin: 22px 0 10px; } .opcoes .explica + .preencher { margin-top: 16px; } .login .aviso .cheio { margin-top: 12px; }

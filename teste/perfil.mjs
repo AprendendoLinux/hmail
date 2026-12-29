@@ -90,7 +90,7 @@ async function extras() {
   const d = p.locator("dialog"); await d.getByLabel("Endereço de e-mail").fill(B + "@empresa-b.test"); await d.getByRole("button", { name: "Adicionar", exact: true }).click(); await d.locator("[role=alert]").waitFor();
   ok("endereço dos outros é recusado com explicação", /administrador/.test(await d.locator("[role=alert]").innerText())); await p.foto("rem-recusado");
   await d.locator(".atalho", { hasText: APELIDO }).click(); await d.getByLabel("Nome que aparece").fill("Vendas"); await d.getByRole("button", { name: "Adicionar", exact: true }).click(); await d.waitFor({ state: "detached" });
-  ok("o apelido entra na lista", (await p.locator(".itens li", { hasText: APELIDO }).count()) === 1); await conferir(p, "claro perfil"); await p.foto("perfil");
+  ok("o apelido entra na lista", await p.locator(".itens li", { hasText: APELIDO }).waitFor().then(() => true, () => false)); await conferir(p, "claro perfil"); await p.foto("perfil");
 
   // tema
   await p.goto(p.url().split("#")[0] + "#configuracoes/geral"); await p.getByLabel("Escuro").check(); ok("tema escuro na hora", (await html(p).getAttribute("data-tema")) === "escuro"); await p.foto("escuro-config"); await conferir(p, "escuro config");
@@ -128,6 +128,7 @@ async function extras() {
     const pdf = await q.pdf({ path: FOTOS && FOTOS + "/folha.pdf", format: "A4", preferCSSPageSize: true }); const n = (pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length;
     ok("uma mensagem longa continua na página seguinte", n >= 2 && (await q.locator("[data-corpo]").first().innerText()).includes("Fim da proposta"), n); await q.close();
   }
+  if (motor !== "webkit") await p.locator("iframe.folha").waitFor({ state: "detached" }); // enquanto imprime, o navegador fica com o teclado
   await p.locator(".topo-marca a").focus(); await tecla("e"); ok("e arquiva", await aviso(p, "arquivada")); await tecla("z"); ok("z desfaz", await aviso(p, "desfeita"));
   await p.api("PUT", "/preferencias", { ...PADRAO, tema: "auto" }); await p.waitForTimeout(400); await p.emulateMedia({ colorScheme: "dark" }); await p.waitForFunction(() => document.documentElement.dataset.tema === "escuro"); await p.emulateMedia({ colorScheme: "light" }); await p.waitForFunction(() => document.documentElement.dataset.tema === "claro"); ok("o automático segue o sistema", true);
   await p.api("PUT", "/preferencias", PADRAO);
@@ -135,10 +136,19 @@ async function extras() {
   ok("sem erros no console", !p.erros.length, p.erros); await p.context().close();
 }
 
+/** Outra pessoa sem abrir outra página: poupa memória, que falta ao WebKit. */
+async function pelaApi(usuario, porta) {
+  const o = { method: "POST", headers: { "X-Hmail": "1", "Content-Type": "application/json" } }, u = `http://127.0.0.1:${porta}/api`;
+  const r = await fetch(u + "/login", { ...o, body: JSON.stringify({ usuario, senha: process.env.SENHA, manter: false }) }), cookie = r.headers.get("set-cookie").split(";")[0];
+  return { api: async (method, c, d) => { const x = await fetch(u + c, { method, headers: { ...o.headers, cookie }, body: d && JSON.stringify(d) }); return [x.status, await x.json().catch(() => null)]; } };
+}
+
 async function perfil() {
   const JOEL = "joel@empresa-b.test", S1 = "Nova-Senha-" + U, S0 = process.env.SENHA;
-  const jo = await entrar("joel", 20001), codigos = async () => { const [, l] = await jo.api("GET", "/conversas?visao=todos&q=" + encodeURIComponent("de:avisos@empresa-a.test")); return l.conversas.flatMap((c) => c.assunto.match(/\d{4} \d{4}/) ?? []); };
-  const pegar = async (antes) => { for (let i = 0; i < 60; i++) { const n = (await codigos()).find((c) => !antes.includes(c)); if (n) return n; await jo.waitForTimeout(400); } throw new Error("o código não chegou"); };
+  const jo = await pelaApi("joel", 20001), codigos = async () => { const [, l] = await jo.api("GET", "/conversas?visao=todos&q=" + encodeURIComponent("de:avisos@empresa-a.test")); return l.conversas.flatMap((c) => c.assunto.match(/\d{4} \d{4}/) ?? []); };
+  // O link vem no corpo do e-mail de recuperação.
+  const links = async () => { const [, l] = await jo.api("GET", "/conversas?visao=todos&q=" + encodeURIComponent("de:avisos@empresa-a.test assunto:nova")); const r = []; for (const c of l.conversas.slice(0, 1)) for (const m of (await jo.api("GET", "/conversas/" + c.id))[1]) { const [, k] = await jo.api("GET", `/mensagens/${m.id}/corpo`); const t = JSON.stringify(k).match(/#redefinir\/[\w.-]+/); if (t) r.push(t[0]); } return r; };
+  const pegar = async (antes) => { for (let i = 0; i < 60; i++) { const n = (await codigos()).find((c) => !antes.includes(c)); if (n) return n; await p.waitForTimeout(400); } throw new Error("o código não chegou"); };
   const p = await entrar("lia", 20000); await p.api("PUT", "/preferencias", { ...PADRAO, nome: "Lia" }); await p.api("DELETE", "/perfil/avatar"); await p.api("POST", "/perfil/seguranca/remover", { senha: S0 }); await p.reload(); await p.locator(".lateral").waitFor();
   await p.locator("button.conta").click(); await p.foto("conta"); await p.getByRole("link", { name: "Gerenciar seu perfil" }).click();
   await p.locator(".perfil .foto-grande").click(); const d = p.locator("dialog"); await d.waitFor();
@@ -159,10 +169,13 @@ async function perfil() {
   await d.getByLabel("Repita a senha nova").fill(S1); await d.getByRole("button", { name: "Trocar senha" }).click(); ok("troca a senha e continua dentro", await aviso(p, "Senha trocada") && (await p.api("GET", "/pastas"))[0] === 200);
   await p.locator("button.conta").click(); await p.getByRole("button", { name: "Sair" }).click();
 
-  antes = await codigos(); await p.getByLabel("Usuário").fill("lia"); await p.getByRole("button", { name: "Esqueceu a senha?" }).click(); await p.foto("recuperar"); ok("a recuperação já traz o usuário", (await p.getByLabel("Usuário").inputValue()) === "lia");
-  await p.getByRole("button", { name: "Enviar código" }).click(); await p.getByLabel("Código").fill(await pegar(antes)); await p.getByLabel(/^Senha nova/).fill(S0); await p.getByLabel("Repita a senha nova").fill(S0); await p.foto("recuperar-codigo");
-  await p.getByRole("button", { name: "Salvar e entrar" }).click(); await p.locator(".painel").waitFor({ timeout: 15000 }); ok("cria outra senha e entra", (await p.locator(".conta img.avatar").count()) === 1);
-  await jo.context().close();
+  antes = await links(); await p.getByRole("button", { name: "Esqueceu a senha?" }).click(); await p.getByLabel("E-mail de segurança").fill(JOEL); await p.foto("recuperar");
+  await p.getByRole("button", { name: "Enviar link" }).click(); await p.getByRole("heading", { name: "Confira o seu e-mail" }).waitFor(); await p.foto("recuperar-codigo");
+  let l; for (let i = 0; i < 60 && !l; i++) { l = (await links()).find((x) => !antes.includes(x)); if (!l) await p.waitForTimeout(400); }
+  await p.evaluate((h) => { location.hash = h; }, l); await p.getByRole("heading", { name: "Criar uma senha nova" }).waitFor(); ok("o link mostra de que conta é", /lia@empresa-a\.test/.test(await p.locator(".login form").innerText())); await p.foto("redefinir");
+  await p.getByLabel(/^Senha nova/).fill(S0); await p.getByLabel("Repita a senha nova").fill(S0); await p.getByRole("button", { name: "Salvar e entrar" }).click(); await p.locator(".painel").waitFor({ timeout: 15000 });
+  ok("cria outra senha pelo link e entra", (await p.locator(".conta img.avatar").count()) === 1 && !p.url().includes("redefinir"));
+  const q = await abrir(20000); await q.goto("http://127.0.0.1:20000/" + l); await q.getByText("venceu ou já foi usado").waitFor(); await q.foto("link-usado"); await q.getByRole("button", { name: "Ir para a entrada" }).click(); await q.getByLabel("Usuário").waitFor(); ok("link usado é explicado e leva à entrada", true); await q.context().close();
   await p.api("POST", "/perfil/seguranca/remover", { senha: S0 });
   ok("sem erros no console", !p.erros.length, p.erros); await p.context().close();
 }

@@ -26,7 +26,7 @@ export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
         <ul className="itens">
           <li><Icone n="key" /><div><strong>Senha</strong><p>{eu.trocaSenha ? "A mesma do Outlook e do celular. Ao trocar aqui, atualize-a neles também." : "Para trocar a senha, fale com o administrador do e-mail."}</p></div>
             {eu.trocaSenha && <button type="button" className="contorno" onClick={() => setSenha(true)}>Trocar senha</button>}</li>
-          <li><Icone n="shield" /><div><strong>E-mail de segurança</strong><p>{eu.seguranca ? <>Se você esquecer a senha, o código vai para <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? "Cadastre um endereço de outra conta. Se você esquecer a senha, é para lá que vai o código para criar outra." : "O administrador ainda não ligou a recuperação de senha."}</p></div>
+          <li><Icone n="shield" /><div><strong>E-mail de segurança</strong><p>{eu.seguranca ? <>Se você esquecer a senha, o link para criar outra vai para <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? "Cadastre o endereço de outra conta, como o seu Gmail. Se você esquecer a senha, é para lá que vai o link para criar outra." : "O administrador ainda não ligou a recuperação de senha."}</p></div>
             {eu.recuperaSenha && <span className="botoes"><button type="button" className="contorno" onClick={() => setSeg(true)}>{eu.seguranca ? "Mudar" : "Cadastrar"}</button>{eu.seguranca && <button type="button" className="texto" onClick={() => setTiraSeg(true)}>Remover</button>}</span>}</li>
         </ul>
       </section>

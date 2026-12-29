@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, type Config } from "./api";
 import { Icone, Marca, Rodape } from "./pecas";
 import { conferirNovas, Senha } from "./Perfil";
@@ -29,7 +29,7 @@ export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void
     <div className="login">
       <main>
         <Marca grande />
-        {cfg.cadastrado && recuperar ? <Recuperar cfg={cfg} inicial={usuario} voltar={() => { setRecuperar(false); setSenha(""); }} entrou={entrou} /> : cfg.cadastrado ? (
+        {cfg.cadastrado && recuperar ? <Recuperar voltar={() => { setRecuperar(false); setSenha(""); }} entrou={entrou} /> : cfg.cadastrado ? (
           <form onSubmit={enviar}>
             <h1>{cfg.nome}</h1>
             <p>Entre com a sua conta de e-mail</p>
@@ -61,9 +61,9 @@ export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void
   );
 }
 
-/** Pede o código, mandado ao e-mail de segurança, e cria outra senha. */
-function Recuperar({ cfg, inicial, voltar, entrou }: { cfg: Config; inicial: string; voltar: () => void; entrou: () => Promise<void> }) {
-  const [usuario, setUsuario] = useState(inicial), [pediu, setPediu] = useState(false), [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
+/** Roda o envio de um formulário, cuidando do erro e do "aguarde". */
+function useEnviar() {
+  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
   const fazer = (f: (d: FormData) => Promise<void>) => async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
@@ -71,37 +71,72 @@ function Recuperar({ cfg, inicial, voltar, entrou }: { cfg: Config; inicial: str
     try { await f(d); } catch (x) { setErro((x as Error).message); }
     setIndo(false);
   };
+  return { erro, setErro, indo, fazer };
+}
+
+const SenhasNovas = () => <><Senha nome="nova" rotulo="Senha nova (8 caracteres ou mais)" completar="new-password" /><Senha nome="repete" rotulo="Repita a senha nova" completar="new-password" /></>;
+
+async function criarSenha(d: FormData, prova: object) {
+  const nova = conferirNovas(d);
+  const { email } = await api<{ email: string }>("POST", "/recuperar/confirmar", { ...prova, nova });
+  await api("POST", "/login", { usuario: email, senha: nova, manter: true });
+}
+
+/** Pede o e-mail de segurança, que recebe um link e um código para criar outra senha. */
+function Recuperar({ voltar, entrou }: { voltar: () => void; entrou: () => Promise<void> }) {
+  const [email, setEmail] = useState(""), [pediu, setPediu] = useState(false), { erro, setErro, indo, fazer } = useEnviar();
   if (!pediu) {
     return (
-      <form key="pedir" onSubmit={fazer(async () => { await api("POST", "/recuperar", { usuario }); setPediu(true); })}>
+      <form key="pedir" onSubmit={fazer(async () => { await api("POST", "/recuperar", { email }); setPediu(true); })}>
         <h1>Recuperar a senha</h1>
-        <p>Mandamos um código para o e-mail de segurança que você cadastrou no seu perfil.</p>
-        <label htmlFor="usuario">Usuário</label>
-        <div className="campo"><input id="usuario" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required />
-          {!usuario.includes("@") && <span className="sufixo">@{cfg.dominio}</span>}</div>
+        <p>Digite o seu e-mail de segurança: o endereço de outra conta (Gmail, por exemplo) que você cadastrou no seu perfil. Mandamos para ele um link para criar uma senha nova.</p>
+        <label htmlFor="seguranca">E-mail de segurança</label>
+        <div className="campo"><input id="seguranca" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required /></div>
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <button className="cheio" disabled={indo}>{indo ? "Enviando…" : "Enviar código"}</button>
+        <button className="cheio" disabled={indo}>{indo ? "Enviando…" : "Enviar link"}</button>
         <button type="button" className="texto esqueceu" onClick={voltar}>Voltar</button>
+        <p className="explica">Não cadastrou um e-mail de segurança? Peça uma senha nova ao administrador do e-mail da sua empresa.</p>
       </form>
     );
   }
   return (
-    <form key="criar" onSubmit={fazer(async (d) => {
-      const nova = conferirNovas(d);
-      await api("POST", "/recuperar/confirmar", { usuario, codigo: d.get("codigo"), nova });
-      await api("POST", "/login", { usuario, senha: nova, manter: true });
-      await entrou();
-    })}>
-      <h1>Criar uma senha nova</h1>
-      <p>Se a conta <strong>{usuario}</strong> tiver um e-mail de segurança, o código chega nele em instantes. Ele vale por 15 minutos.</p>
+    <form key="criar" onSubmit={fazer(async (d) => { await criarSenha(d, { email, codigo: d.get("codigo") }); await entrou(); })}>
+      <h1>Confira o seu e-mail</h1>
+      <p>Se <strong>{email}</strong> for o e-mail de segurança de uma conta, a mensagem chega em instantes. <strong>Abra o link que está nela</strong> ou digite aqui o código. Os dois valem por 15 minutos.</p>
       <label htmlFor="codigo">Código</label>
       <div className="campo"><input id="codigo" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={12} autoFocus required /></div>
-      <Senha nome="nova" rotulo="Senha nova (8 caracteres ou mais)" completar="new-password" />
-      <Senha nome="repete" rotulo="Repita a senha nova" completar="new-password" />
+      <SenhasNovas />
       {erro && <p className="erro" role="alert">{erro}</p>}
       <button className="cheio" disabled={indo}>{indo ? "Aguarde…" : "Salvar e entrar"}</button>
-      <button type="button" className="texto esqueceu" onClick={() => { setErro(""); setPediu(false); }}>Não recebeu? Pedir outro código</button>
-      <p className="explica">Sem e-mail de segurança cadastrado, fale com o administrador do e-mail da empresa.</p>
+      <button type="button" className="texto esqueceu" onClick={() => { setErro(""); setPediu(false); }}>Não recebeu? Tentar de novo</button>
+      <p className="explica">Olhe também a caixa de spam.</p>
     </form>
+  );
+}
+
+export const linkDeSenha = () => location.hash.match(/^#redefinir\/(.+)$/)?.[1] ?? "";
+
+/** A página que o link do e-mail abre. */
+export function Redefinir({ cfg, link, sair }: { cfg: Config; link: string; sair: () => Promise<void> }) {
+  const [conta, setConta] = useState(""), [ruim, setRuim] = useState(""), { erro, indo, fazer } = useEnviar();
+  useEffect(() => { api<{ email: string }>("POST", "/recuperar/confirmar", { link }).then((x) => setConta(x.email), (e) => setRuim(e.message)); }, [link]);
+  return (
+    <div className="login">
+      <main>
+        <Marca grande />
+        {ruim ? <div className="aviso"><h1>Não foi possível abrir o link</h1><p role="alert">{ruim}</p><button type="button" className="cheio" onClick={sair}>Ir para a entrada</button></div>
+          : !conta ? <div className="aviso"><p>Conferindo o link...</p></div> : (
+            <form onSubmit={fazer(async (d) => { await criarSenha(d, { link }); await sair(); })}>
+              <h1>Criar uma senha nova</h1>
+              <p>Para a conta <strong>{conta}</strong></p>
+              <input type="text" name="u" autoComplete="username" value={conta} readOnly hidden />
+              <SenhasNovas />
+              {erro && <p className="erro" role="alert">{erro}</p>}
+              <button className="cheio" disabled={indo}>{indo ? "Aguarde…" : "Salvar e entrar"}</button>
+            </form>
+          )}
+      </main>
+      <Rodape versao={cfg.versao} />
+    </div>
   );
 }

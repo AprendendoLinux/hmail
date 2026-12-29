@@ -1,0 +1,97 @@
+<!--#set var="titulo" value="Hmail: o webmail para mailcow que a sua equipe já sabe usar" --><!--#set var="resumo" value="Conversas, marcadores, busca e atalhos no estilo do Gmail, para quem tem o e-mail no próprio servidor mailcow." --><!--#set var="caminho" value="/" --><!--#set var="pagina" value="inicio" -->
+<!--#include virtual="/partes/topo.html" -->
+<main id="conteudo">
+  <section class="capa">
+    <h1>O webmail que a sua equipe já sabe usar</h1>
+    <p>O Hmail leva para o seu servidor mailcow o jeito do Gmail: conversas, marcadores, busca e atalhos. As mensagens continuam onde sempre estiveram, no seu servidor.</p>
+    <p class="acoes"><a class="cheio" href="/instalacao/">Instalar no meu servidor</a><a class="contorno" href="/uso/">Ver como se usa</a></p>
+    <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
+    <div class="envelope">
+      <picture>
+        <source media="(max-width: 640px)" srcset="/img/celular.webp" width="780" height="1500">
+        <img src="/img/entrada.webp" width="2400" height="1500" alt="Caixa de entrada do Hmail, com marcadores coloridos, anexos e conversas agrupadas" fetchpriority="high">
+      </picture>
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path class="bolso" d="M0 60 600 250 1200 60V300H0z"/><path class="aba" d="M0 0 600 190 1200 0V78L600 268 0 78z"/></svg>
+      <i></i><i></i>
+    </div>
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Marcador é pasta de verdade</h2>
+      <p>Cada marcador do Hmail é uma pasta do mailcow. O que a pessoa organiza no navegador aparece igual no Outlook, no Thunderbird e no celular, e vice-versa.</p>
+      <p>Uma mensagem pode ter vários marcadores. Arquivar nunca apaga: a última cópia vai para o arquivo.</p>
+    </div>
+    <img src="/img/conversa.webp" width="2000" height="1180" loading="lazy" alt="Conversa aberta no Hmail, com o marcador Clientes e um anexo">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Uma busca vira um filtro</h2>
+      <p>Procure com os mesmos termos do Gmail, em português ou inglês: <code>de:</code>, <code>tem:anexo</code>, <code>mais_antigo_que:1y</code>. Gostou do resultado? Um clique cria o filtro.</p>
+      <p>Quem executa as regras é o próprio mailcow, então elas valem mesmo com o navegador fechado.</p>
+    </div>
+    <img src="/img/filtro.webp" width="2000" height="1180" loading="lazy" alt="Criação de um filtro: aplicar o marcador Financeiro às mensagens da contabilidade">
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Mandou errado? Dá tempo de voltar</h2>
+      <p>O envio espera de 5 a 30 segundos antes de sair. Também dá para programar a mensagem para amanhã cedo: ela sai na hora certa com o computador desligado.</p>
+      <p>Assinaturas, imagens no texto, resposta dentro da conversa e rascunhos que continuam em outro aparelho.</p>
+    </div>
+    <img src="/img/escrever.webp" width="2000" height="1180" loading="lazy" alt="Janela de escrita do Hmail com o menu de programar envio aberto">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Senha esquecida não vira chamado</h2>
+      <p>Cada pessoa cadastra um e-mail de segurança. Se esquecer a senha, recebe nele um link para criar outra, sem depender de ninguém.</p>
+      <p>O endereço fica no campo do próprio mailcow. O que já estava cadastrado lá passa a valer aqui.</p>
+    </div>
+    <img src="/img/recuperar.webp" width="2000" height="1180" loading="lazy" alt="E-mail do Hmail com o botão Criar senha nova e um código">
+  </section>
+
+  <section class="faixa">
+    <h2>O que mais vem junto</h2>
+    <dl class="lista">
+      <div><dt>Um endereço por empresa</dt><dd>Em <code>webmail.empresa.com.br</code> cada pessoa entra só com o usuário. Um Hmail atende vários domínios.</dd></div>
+      <div><dt>Painel do administrador</dt><dd>Domínios, servidor e senhas em uma tela, com um botão para testar cada item antes de salvar.</dd></div>
+      <div><dt>Aviso na hora</dt><dd>A mensagem nova aparece sozinha, com notificação na área de trabalho e som para quem quiser.</dd></div>
+      <div><dt>Contatos do mailcow</dt><dd>Os mesmos do SOGo e do celular, com sugestões ao escrever.</dd></div>
+      <div><dt>Tema claro e escuro</dt><dd>Ou automático, seguindo o aparelho.</dd></div>
+      <div><dt>Privacidade nas mensagens</dt><dd>Imagens de fora só carregam com permissão, e nunca revelam o endereço de quem abriu.</dd></div>
+    </dl>
+  </section>
+
+  <section class="faixa duas">
+    <div>
+      <h2>Não mexe no seu mailcow</h2>
+      <p>O Hmail roda em um contêiner à parte e fala com o mailcow como qualquer programa de e-mail. Se um dia você desligar o Hmail, o correio segue funcionando, e o SOGo continua lá.</p>
+      <table>
+        <tr><th scope="row">Ler e organizar</th><td>IMAP</td></tr>
+        <tr><th scope="row">Enviar</th><td>SMTP</td></tr>
+        <tr><th scope="row">Filtros</th><td>ManageSieve</td></tr>
+        <tr><th scope="row">Contatos</th><td>CardDAV</td></tr>
+        <tr><th scope="row">Senhas</th><td>API do mailcow</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>O que ele não faz</h2>
+      <ul>
+        <li>Não tem agenda. Para calendário, siga com o SOGo ou o seu aplicativo.</li>
+        <li>Não é aplicativo de celular: abre bem no navegador do telefone.</li>
+        <li>As notificações dependem do Hmail aberto em uma aba e não aparecem no Android.</li>
+        <li>Não tem modo confidencial, Google Drive nem recursos de inteligência artificial.</li>
+        <li>A busca lê o nome dos anexos, mas não o conteúdo deles.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa fim">
+    <h2>Precisa de um mailcow, um domínio e o Docker</h2>
+    <p>O manual vai do servidor vazio até a primeira pessoa entrar.</p>
+    <p class="acoes"><a class="cheio" href="/instalacao/">Abrir o manual de instalação</a></p>
+  </section>
+</main>
+<!--#include virtual="/partes/rodape.html" -->

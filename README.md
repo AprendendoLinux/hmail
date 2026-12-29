@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.6.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.6.2.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -44,7 +44,7 @@ Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separada
 - **Segredos:** a chave da API e a senha da caixa de envio ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
 - **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
 
-Só ficam no compose: `HMAIL_BANCO_DSN`, `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL_COOKIE_SEGURO` e `HMAIL_PROXIES_CONFIAVEIS`.
+Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER` e `DBPASSWD`), `HMAIL_SEGREDO`, `HMAIL_ESCUTA`, `HMAIL_COOKIE_SEGURO` e `HMAIL_PROXIES_CONFIAVEIS`. A forma antiga dos dados do banco, `HMAIL_BANCO_DSN`, continua valendo.
 
 ## Escrever
 

@@ -11,7 +11,11 @@ services:
       - "20000:8080" # Empresa A
       - "20001:8080" # Empresa B
     environment:
-      HMAIL_BANCO_DSN: "hmail_dev:TROQUE_SENHA_BANCO@tcp(SERVIDOR_MYSQL:3306)/hmail_dev"
+      DBSERVER: "SERVIDOR_MYSQL"
+      DBPORT: "3306"
+      DBNAME: "hmail_dev"
+      DBUSER: "hmail_dev"
+      DBPASSWD: "TROQUE_SENHA_BANCO"
       # Protege as senhas das sessões. Gere com: openssl rand -hex 32
       HMAIL_SEGREDO: "TROQUE_SEGREDO"
       HMAIL_IMAP: "dovecot:993"

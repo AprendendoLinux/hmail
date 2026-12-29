@@ -88,7 +88,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
     u: () => { location.hash = voltar; }, j: () => ir(i + 1), k: () => ir(i - 1), n: () => focar(1), p: () => focar(-1), o: () => { if (prontas[foco]) alternarUma(prontas[foco].id); }, Enter: () => { if (prontas[foco]) alternarUma(prontas[foco].id); },
     ";": () => setAbertas(new Set(prontas.map((m) => m.id))), ":": () => setAbertas(new Set(ultima ? [ultima.id] : [])),
     r: ultima && !descarte ? () => c.responder("responder", ultima, id) : undefined, a: ultima && !descarte ? () => c.responder(temOutros(ultima) ? "responder-todos" : "responder", ultima, id) : undefined, f: ultima && !descarte ? () => c.responder("encaminhar", ultima, id) : undefined,
-    e: naEntrada && !descarte ? () => fazer("arquivar") : undefined, "#": () => fazer(visao === "lixeira" ? "definitivo" : "lixeira"), v: () => apertar("Mover para"), "!": !descarte ? () => fazer("spam") : undefined, s: () => fazer(conversa?.estrela ? "sem-estrela" : "estrela"),
+    e: naEntrada && !descarte ? () => fazer("arquivar") : undefined, "#": () => fazer(descarte ? "definitivo" : "lixeira"), v: () => apertar("Mover para"), "!": !descarte ? () => fazer("spam") : undefined, s: () => fazer(conversa?.estrela ? "sem-estrela" : "estrela"),
     I: () => fazer("lida"), U: () => fazer("nao-lida"), l: () => apertar("Marcadores"), ".": () => apertar("Mais"), "[": naEntrada ? arquivarE(1) : undefined, "]": naEntrada ? arquivarE(-1) : undefined,
   });
   if (erro) return <div className="vazio"><p>{erro}</p><a href={voltar}>Voltar para a lista</a></div>;
@@ -116,7 +116,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
           </button>
         ) : <Fragment key={m.id}><UmaMensagem m={m} focada={prontas[foco]?.id === m.id} imprimir={() => papel([m])} cancelar={() => { c.cancelarProgramada(m.id).then(() => { if (prontas.length === 1) location.hash = voltar; }); }} eu={eu} spam={visao === "spam"} aberta={abertas?.has(m.id) ?? false} todos={temOutros(m)} responder={(modo) => c.responder(modo, m, id)}
           estrela={() => api("POST", "/acoes", { conversas: [m.id], individual: true, acao: m.estrela ? "sem-estrela" : "estrela", visao, marcador: 0 }).catch(() => {})}
-          lixeira={visao === "lixeira"} acao={(a) => {
+          lixeira={descarte} acao={(a) => {
             const mandar = () => { api("POST", "/acoes", { conversas: [m.id], individual: true, acao: a, visao, marcador: 0 }).then(() => { if (a === "nao-lida" || (a === "definitivo" && ms.length === 1)) location.hash = voltar; }, (e) => setErro(e.message)); };
             if (a === "definitivo") perguntar({ titulo: "Excluir definitivamente", botao: "Excluir", texto: `Excluir a mensagem de ${nomeDe(m.de, eu)}? Não dá para desfazer.`, sim: mandar }); else mandar();
           }} filtrar={() => conversa && filtrar([{ ...conversa, participantes: [{ ...m.de, naoLida: false }], para: m.para }])}

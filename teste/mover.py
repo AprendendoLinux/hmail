@@ -135,9 +135,15 @@ b = Api(20001); b.entrar("ana"); t = a("GET", f"/conversas/{c}?visao=lixeira")[1
 ok("ninguém mexe na caixa de outra pessoa pelo desfazer", b("POST", "/acoes/desfazer", {"antes": [{"id": t, "pastas": [M["Obras"]]}]})[0] == 200 and onde(x + "1") == ["Trash"])
 for i in range(3): por(out, "Trash", msg(FORA, EU, f"Lixo {i}", "f", 1, f"{x}l{i}"))
 por(out, "INBOX", msg(FORA, EU, "Fica", "g", 1, f"{x}6")); esperar(lambda: achar("Lixo 2", "lixeira") and achar("Fica"))
-s, r = a("POST", "/lixeira/esvaziar"); out.select("Trash")
+s, r = a("POST", "/esvaziar/lixeira"); out.select("Trash")
 ok("esvaziar apaga tudo da lixeira", s == 200 and r["excluidas"] >= 5 and out.uid("SEARCH", None, "ALL")[1][0] in (b"", None) and lista("lixeira") == [], (s, r))
 ok("e não toca em mais nada", onde(x + "6") == ["INBOX"] and onde(x + "3") == ["Obras", "Sent"] and onde(x + "4") == ["Drafts"], (onde(x + "6"), onde(x + "3"), onde(x + "4")))
-ok("esvaziar de novo não dá erro", a("POST", "/lixeira/esvaziar") == (200, {"excluidas": 0}))
+ok("esvaziar de novo não dá erro", a("POST", "/esvaziar/lixeira") == (200, {"excluidas": 0}))
+
+for i in range(3): por(out, "Junk", msg(FORA, EU, f"Golpe {i}", "h", 24 * 90, f"{x}g{i}"))
+esperar(lambda: len(lista("spam")) == 3); g = achar("Golpe 0", "spam")["id"]; acao("definitivo", [g], "spam")
+ok("no spam também dá para excluir uma só", onde(x + "g0") == [] and onde(x + "g1") == ["Junk"] and len(lista("spam")) == 2)
+s, r = a("POST", "/esvaziar/spam"); ok("e excluir todo o spam", r == {"excluidas": 2} and lista("spam") == [] and onde(x + "g1") == [], r)
+ok("nenhuma outra pasta pode ser esvaziada", a("POST", "/esvaziar/entrada")[0] == 400 and a("POST", "/esvaziar/marcador:1")[0] == 400 and onde(x + "6") == ["INBOX"])
 
 print(f"\n{sum(rel)} de {len(rel)} passaram"); sys.exit(not all(rel))

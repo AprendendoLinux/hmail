@@ -117,7 +117,7 @@ type Conta struct {
 	textos    cacheTextos
 	avisos    atomic.Int64 // quantos avisos a escuta já recebeu
 	escuta    atomic.Pointer[imapclient.Client]
-	limpeza   int                      // hora da última limpeza de anexos temporários
+	limpeza   int                      // hora da última limpeza: anexos temporários e o que venceu na lixeira e no spam
 	enderecos atomic.Pointer[[]string] // os da própria pessoa; ver Enderecos
 	lote      atomic.Bool              // há um filtro sendo aplicado às mensagens antigas
 }
@@ -255,6 +255,7 @@ func (c *Conta) rodar(ctx context.Context) {
 
 	espera := time.Second
 	pedida := true
+	c.limpeza = -1
 	for {
 		avisos, geracao := c.avisos.Load(), c.geracao.Load()
 		err := c.rodada(ctx)
@@ -312,6 +313,7 @@ func (c *Conta) rodar(ctx context.Context) {
 		if horas := time.Now().Hour(); horas != c.limpeza {
 			c.limpeza = horas
 			limparAnexos()
+			c.excluirVencidas(ctx)
 		}
 		if c.ociosa() {
 			c.log.Info("conta ociosa; desconectando")

@@ -54,7 +54,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
   const abrir = () => { document.querySelector<HTMLElement>(`#linha-${cursor} .linha-link`)?.click(); };
   useAtalhos(!ativa ? {} : {
     j: () => andar(1), k: () => andar(-1), ArrowDown: () => andar(1), ArrowUp: () => andar(-1), o: abrir, Enter: abrir, x: () => { if (onde >= 0) marcar(onde, false); },
-    s: () => { if (alvo.length) agir(alvo, alvo.every((c) => c.estrela) ? "sem-estrela" : "estrela"); }, e: visao === "entrada" ? noAlvo("arquivar") : undefined, "#": visao === "lixeira" ? () => { if (alvo.length) agir(alvo, "definitivo"); } : noAlvo("lixeira"), "!": ["spam", "lixeira"].includes(visao) ? undefined : noAlvo("spam"),
+    s: () => { if (alvo.length) agir(alvo, alvo.every((c) => c.estrela) ? "sem-estrela" : "estrela"); }, e: visao === "entrada" ? noAlvo("arquivar") : undefined, "#": visao === "lixeira" || visao === "spam" ? () => { if (alvo.length) agir(alvo, "definitivo"); } : noAlvo("lixeira"), "!": ["spam", "lixeira"].includes(visao) ? undefined : noAlvo("spam"),
     I: noAlvo("lida"), U: noAlvo("nao-lida"), l: () => { if (!marcadas.length && onde >= 0) marcar(onde, false); setTimeout(() => apertar("Marcadores")); }, v: () => { if (!marcadas.length && onde >= 0) marcar(onde, false); setTimeout(() => apertar("Mover para")); }, ".": () => apertar("Mais"),
     "* a": () => escolher(() => true), "* n": () => escolher(() => false), "* r": () => escolher((c) => !c.naoLida), "* u": () => escolher((c) => c.naoLida), "* s": () => escolher((c) => c.estrela), "* t": () => escolher((c) => !c.estrela),
   });
@@ -88,7 +88,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
         )}
       </div>
       {sinc && <div className="sinc" role="status"><span>Trazendo suas mensagens: {sinc.feito?.toLocaleString("pt-BR")} de {sinc.total?.toLocaleString("pt-BR")}</span><progress value={sinc.feito} max={sinc.total} /></div>}
-      {visao === "lixeira" && !busca && total > 0 && <div className="faixa-lixeira"><span>As mensagens ficam na Lixeira até você excluí-las.</span><button type="button" className="texto" onClick={esvaziar}>Esvaziar a lixeira agora</button></div>}
+      {(visao === "lixeira" || visao === "spam") && !busca && total > 0 && <div className="faixa-lixeira"><span>As mensagens que ficarem na pasta “{visao === "spam" ? "Spam" : "Lixeira"}” por mais de 30 dias serão excluídas automaticamente.</span><button type="button" className="texto" onClick={esvaziar}>{visao === "spam" ? "Excluir todas as mensagens de spam agora" : "Esvaziar a lixeira agora"}</button></div>}
       <h1 className={visao === "entrada" && !busca ? "titulo-visao so-movel" : "titulo-visao"}>{titulo}</h1>
       {busca && (
         <div className="atalhos" role="group" aria-label="Refinar a busca">
@@ -171,7 +171,7 @@ export function AcoesConversa({ visao, conversas, pastas, fazer, levar, filtrar 
       <span className="grupo">
         {!descarte && naEntrada && <Botao n="archive" dica="Arquivar" onClick={() => fazer("arquivar")} />}
         {visao === "spam" ? <button type="button" className="texto" onClick={() => fazer("nao-spam")}>Não é spam</button> : visao !== "lixeira" && <Botao n="report" dica="Denunciar spam" onClick={() => fazer("spam")} />}
-        {visao === "lixeira" ? <button type="button" className="texto" onClick={() => fazer("definitivo")}>Excluir definitivamente</button> : <Botao n="delete" dica="Excluir" onClick={() => fazer("lixeira")} />}
+        {descarte ? <button type="button" className="texto" onClick={() => fazer("definitivo")}>Excluir definitivamente</button> : <Botao n="delete" dica="Excluir" onClick={() => fazer("lixeira")} />}
       </span>
       <span className="grupo">
         <Botao n={naoLida ? "mark_email_read" : "mark_email_unread"} dica={naoLida ? "Marcar como lida" : "Marcar como não lida"} onClick={() => fazer(naoLida ? "lida" : "nao-lida")} />

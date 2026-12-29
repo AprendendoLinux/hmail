@@ -238,10 +238,10 @@ func (a *API) Rotas() http.Handler {
 		defer cancela()
 		return ou(w, map[string]bool{"ok": true}, p.c.Desfazer(ctx, e.Antes))
 	}))
-	m.HandleFunc("POST /api/lixeira/esvaziar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+	m.HandleFunc("POST /api/esvaziar/{visao}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		ctx, cancela := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute)
 		defer cancela()
-		n, err := p.c.EsvaziarLixeira(ctx)
+		n, err := p.c.Esvaziar(ctx, r.PathValue("visao"))
 		return ou(w, map[string]int{"excluidas": n}, err)
 	}))
 	m.HandleFunc("GET /api/mensagens/{id}/corpo", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {

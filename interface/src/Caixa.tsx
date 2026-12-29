@@ -191,11 +191,11 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     agir(cs, destino);
   };
   const esvaziar = () => {
-    const n = lista?.total ?? 0;
-    setPergunta({ titulo: "Esvaziar a lixeira", botao: "Esvaziar", texto: `${n === 1 ? `A única ${o1} da Lixeira será excluída` : `As ${n.toLocaleString("pt-BR")} ${oN} da Lixeira serão excluídas`} definitivamente. Não dá para desfazer.`,
+    const n = lista?.total ?? 0, visao = correio?.visao, spam = visao === "spam", onde = spam ? "do Spam" : "da Lixeira";
+    setPergunta({ titulo: spam ? "Excluir todo o spam" : "Esvaziar a lixeira", botao: spam ? "Excluir" : "Esvaziar", texto: `${n === 1 ? `A única ${o1} ${onde} será excluída` : `As ${n.toLocaleString("pt-BR")} ${oN} ${onde} serão excluídas`} definitivamente. Não dá para desfazer.`,
       sim: async () => {
-        avisar("Esvaziando a lixeira...", undefined, { ms: 300000 });
-        try { await api("POST", "/lixeira/esvaziar"); avisar("A lixeira foi esvaziada."); } catch (e) { avisar((e as Error).message); }
+        avisar(spam ? "Excluindo o spam..." : "Esvaziando a lixeira...", undefined, { ms: 300000 });
+        try { await api("POST", "/esvaziar/" + visao); avisar(spam ? "Todo o spam foi excluído." : "A lixeira foi esvaziada."); } catch (e) { avisar((e as Error).message); }
         atual.current();
       } });
   };

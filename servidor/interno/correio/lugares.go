@@ -379,9 +379,9 @@ func (c *Conta) Desfazer(ctx context.Context, antes []Antes) error {
 	return err
 }
 
-// apagarDeVez exclui as cópias da lixeira. Não tem volta.
-func (o *operacao) apagarDeVez(alvos []*alvo) error {
-	if err := o.apagarCopias(porPasta(alvos, func(_ *alvo, k copiaDe) bool { return k.pasta.papel == Lixeira })); err != nil {
+// apagarDeVez exclui as cópias da lixeira ou do spam. Não tem volta.
+func (o *operacao) apagarDeVez(alvos []*alvo, papel string) error {
+	if err := o.apagarCopias(porPasta(alvos, func(_ *alvo, k copiaDe) bool { return k.pasta.papel == papel })); err != nil {
 		return err
 	}
 	ids := make([]int64, len(alvos))
@@ -404,27 +404,29 @@ func (c *Conta) esquecerSemCopia(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-// EsvaziarLixeira exclui de vez o que a pessoa vê na Lixeira. O que chegar lá enquanto isso fica.
-func (c *Conta) EsvaziarLixeira(ctx context.Context) (n int, err error) {
+// Esvaziar exclui de vez o que a pessoa vê na Lixeira ou no Spam. O que chegar lá enquanto
+// isso fica.
+func (c *Conta) Esvaziar(ctx context.Context, papel string) (n int, err error) {
+	if papel != Lixeira && papel != Spam {
+		return 0, ErrPedido("só a Lixeira e o Spam podem ser esvaziados")
+	}
 	err = c.operar(ctx, func(o *operacao) error {
 		for _, p := range o.pastas {
-			if p.papel != Lixeira {
+			if p.papel != papel {
 				continue
 			}
-			rs, err := c.g.BD.QueryContext(ctx, `SELECT uid, mensagem_id FROM copias WHERE pasta_id = ? ORDER BY uid`, p.id)
+			rs, err := c.g.BD.QueryContext(ctx, `SELECT uid FROM copias WHERE pasta_id = ? ORDER BY uid`, p.id)
 			if err != nil {
 				return err
 			}
 			var uids []imap.UID
-			var ids []int64
 			for rs.Next() {
 				var u imap.UID
-				var id int64
-				if err := rs.Scan(&u, &id); err != nil {
+				if err := rs.Scan(&u); err != nil {
 					rs.Close()
 					return err
 				}
-				uids, ids = append(uids, u), append(ids, id)
+				uids = append(uids, u)
 			}
 			rs.Close()
 			if err := rs.Err(); err != nil {
@@ -433,26 +435,10 @@ func (c *Conta) EsvaziarLixeira(ctx context.Context) (n int, err error) {
 			if len(uids) == 0 {
 				continue
 			}
-			sel, err := o.s.selecionar(p.caminho)
+			k, err := o.excluirDe(p, uids, p.uidvalidity)
+			n += k
 			if err != nil {
 				return err
-			}
-			// Numa pasta recriada por fora, os mesmos números podem ser de outras mensagens.
-			if p.uidvalidity != 0 && p.uidvalidity != sel.UIDValidity {
-				return ErrPedido("a Lixeira mudou agora há pouco; atualize a página e tente de novo")
-			}
-			for i := 0; i < len(uids); i += 500 {
-				f := min(i+500, len(uids))
-				if err := o.s.expurgar(uids[i:f]); err != nil {
-					return err
-				}
-				if err := o.esquecer(p, uids[i:f], nil); err != nil {
-					return err
-				}
-				if err := c.esquecerSemCopia(ctx, ids[i:f]); err != nil {
-					return err
-				}
-				n += f - i
 			}
 		}
 		return nil

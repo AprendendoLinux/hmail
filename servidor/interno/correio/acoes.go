@@ -253,10 +253,10 @@ func (o *operacao) executar(alvos []*alvo, acao, visao string, marcadorID int64)
 		}
 		return o.mudarDe(alvos, visao, p)
 	case "definitivo":
-		if visao != Lixeira {
-			return ErrPedido("só o que está na Lixeira pode ser excluído definitivamente")
+		if visao != Lixeira && visao != Spam {
+			return ErrPedido("só o que está na Lixeira ou no Spam pode ser excluído definitivamente")
 		}
-		return o.apagarDeVez(alvos)
+		return o.apagarDeVez(alvos, visao)
 	}
 	return ErrPedido("ação desconhecida")
 }

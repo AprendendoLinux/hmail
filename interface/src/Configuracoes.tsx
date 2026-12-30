@@ -25,6 +25,7 @@ export function Configuracoes({ aba, conta, verAtalhos, pref, mudarPref, pastas,
 }
 
 function Geral({ verAtalhos, pref, mudarPref, avisar }: Pick<Props, "verAtalhos" | "pref" | "mudarPref" | "avisar">) {
+  const [tempo, setTempo] = useState(5); // o que volta ao religar
   const opcoes = <T extends string | boolean>(grupo: string, titulo: string, lista: [T, string, string][], atual: T, mudar: (v: T) => void) => (
     <fieldset className="opcoes">
       <legend>{titulo}</legend>
@@ -36,7 +37,9 @@ function Geral({ verAtalhos, pref, mudarPref, avisar }: Pick<Props, "verAtalhos"
       {opcoes<Tema>("tema", "Tema", [["claro", "Claro", ""], ["escuro", "Escuro", ""], ["auto", "Automático", "Segue o tema do computador ou do celular."]], pref.tema, (v) => { aplicarTema(v); mudarPref({ tema: v }); })}
       <section className="opcoes">
         <h2>Cancelar envio</h2>
-        <label className="em-frase">Tempo para desfazer o envio: <select value={pref.desfazer} onChange={(e) => mudarPref({ desfazer: Number(e.target.value) })}>{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}{pref.desfazer === 0 && <option>0</option>}</select> segundos</label>
+        <label className="opcao"><input type="checkbox" checked={pref.desfazer > 0} onChange={(e) => { if (!e.target.checked) setTempo(pref.desfazer); mudarPref({ desfazer: e.target.checked ? tempo : 0 }); }} />
+          <span><strong>Dar um tempo para desfazer o envio</strong><small>{pref.desfazer > 0 ? "A mensagem espera alguns segundos antes de sair, e o aviso mostra o botão Desfazer." : "Desativado: a mensagem sai na hora, e não dá para desfazer."}</small></span></label>
+        {pref.desfazer > 0 && <label className="em-frase dentro">Tempo para desfazer o envio: <select value={pref.desfazer} onChange={(e) => mudarPref({ desfazer: Number(e.target.value) })}>{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}</select> segundos</label>}
       </section>
       {opcoes("resposta", "Resposta padrão", [[false, "Responder", "O botão de resposta responde só para quem enviou."], [true, "Responder a todos", "O botão de resposta inclui todos os destinatários."]], pref.responderTodos, (v) => mudarPref({ responderTodos: v }))}
       {opcoes("imagens", "Imagens", [[true, "Sempre exibir imagens externas", "Quem enviou pode saber que você abriu a mensagem, mas não vê seu endereço IP: quem busca as imagens é o servidor do Hmail. No spam, elas continuam bloqueadas."], [false, "Perguntar antes de exibir imagens externas", "Cada mensagem mostra os botões “Exibir agora” e “Sempre exibir” para aquele remetente."]], pref.imagens, (v) => mudarPref({ imagens: v }))}

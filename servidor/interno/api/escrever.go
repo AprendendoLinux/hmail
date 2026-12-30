@@ -88,17 +88,19 @@ func (a *API) rotasEscrever(m *http.ServeMux) {
 		return ou(w, map[string]int64{"id": id}, err)
 	}))
 	m.HandleFunc("GET /api/mensagens/{id}/original", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		b, err := p.c.Original(r.Context(), numero(r.PathValue("id")))
+		id := numero(r.PathValue("id"))
+		if r.URL.Query().Get("baixar") == "" {
+			x, err := p.c.ResumoOriginal(r.Context(), id)
+			return ou(w, x, err)
+		}
+		b, err := p.c.Original(r.Context(), id)
 		if err != nil {
 			return err
 		}
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-		h.Set("Content-Type", "text/plain; charset=utf-8")
-		if r.URL.Query().Get("baixar") != "" {
-			h.Set("Content-Type", "message/rfc822")
-			h.Set("Content-Disposition", `attachment; filename="mensagem.eml"`)
-		}
+		h.Set("Content-Type", "message/rfc822")
+		h.Set("Content-Disposition", `attachment; filename="mensagem.eml"`)
 		w.Write(b)
 		return nil
 	}))

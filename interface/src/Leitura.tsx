@@ -174,7 +174,7 @@ function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unic
               const it = (n: string, t: string, f: () => void) => <button key={t} type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); f(); }}><Icone n={n} />{t}</button>;
               return <>{!m.programada && <>{it("reply", "Responder", () => responder("responder"))}{todos && it("reply_all", "Responder a todos", () => responder("responder-todos"))}{it("forward", "Encaminhar", () => responder("encaminhar"))}<hr />
                 {it("filter_alt", "Filtrar mensagens assim", filtrar)}</>}{it("print", "Imprimir", imprimir)}{lixeira ? it("delete_forever", "Excluir definitivamente", () => acao("definitivo")) : it("delete", "Excluir esta mensagem", () => acao("lixeira"))}{it("mark_email_unread", "Marcar como não lida", () => acao("nao-lida"))}<hr />
-                <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original`} target="_blank" rel="noreferrer" onClick={fechar}><Icone n="code" />Mostrar original</a>
+                <a role="menuitem" className="menu-item" href={`/original/${m.id}`} target="_blank" rel="noreferrer" onClick={fechar}><Icone n="code" />Mostrar original</a>
                 <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original?baixar=1`} download onClick={fechar}><Icone n="download" />Baixar mensagem</a></>;
             }}
           </Menu>

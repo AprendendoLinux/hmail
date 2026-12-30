@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.11.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.12.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -58,7 +58,7 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 
 - Janela no canto (até três lado a lado, minimizar, tela cheia), resposta dentro da conversa, encaminhar com anexos, formatação, links, emojis, imagens no texto, assinaturas e sugestões de destinatários.
 - **Rascunhos** são gravados sozinhos na pasta de rascunhos do mailcow e podem ser continuados no Outlook ou no celular, e vice-versa.
-- **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
+- **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe, ou desativa e ela sai na hora) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
 - **Se o servidor recusar**, a mensagem volta para os rascunhos e a pessoa vê o motivo em português.
 - **Programar envio:** na seta ao lado de Enviar. A mensagem fica em *Programados* (pasta `Envios programados` do mailcow) e sai na hora marcada, mesmo com o Hmail fechado no navegador. Para isso a senha fica cifrada no banco com o `HMAIL_SEGREDO` até o envio, e é apagada em seguida. Se a senha mudar antes, a mensagem volta para os rascunhos com um aviso.
 - **Remetente (De):** cada pessoa cadastra em *Configurações > Perfil* os outros endereços que pode usar. Quem decide se pode é o Postfix: no apelido do mailcow, marque a permissão de enviar como ele.
@@ -129,6 +129,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/pesquisa.mjs MOTOR [partes]` | O mesmo pela interface. Partes: `mesa,resultados,celular` |
 | `python3 teste/anexos.py` | Entrega na caixa da Ana mensagens com vários tipos de anexo, inclusive hostis, e confere como o servidor os entrega |
 | `teste/anexos.mjs MOTOR [partes]` | Miniaturas e visualizador. Partes: `pdf,outros,hostis,celular` (antes: `anexos.py`) |
+| `python3 teste/original.py` | Prepara as mensagens de "Mostrar original" na caixa da Ana |
+| `teste/original.mjs MOTOR [partes]` | "Mostrar original" (quadro, SPF, DKIM e DMARC, copiar, baixar) e desativar o desfazer envio. Partes: `pagina,casos,grande,celular,desfazer` |
 | `python3 teste/imagens.py` | Prepara as mensagens com imagem de fora na caixa da Ana |
 | `teste/imagens.mjs MOTOR [partes]` | Imagens de fora e imagem no texto (tamanho, alças, texto alternativo). Partes: `fora,texto,resposta,assinatura,celular` |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |

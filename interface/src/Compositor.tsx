@@ -33,6 +33,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
   const lista = useRef(escritas);
   lista.current = escritas;
   const enviando = useRef(new Map<string, Escrita>());
+  const foram = useRef(new Set<string>()); // saíram antes de a resposta do envio chegar
   const mudar = (f: (es: Escrita[]) => Escrita[]) => { lista.current = f(lista.current); setEscritas(lista.current); };
   const tirar = (e: Escrita) => mudar((es) => es.filter((x) => x !== e));
 
@@ -106,6 +107,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
     try {
       const r = await e.enviar();
       enviando.current.set(r.envio, e);
+      if (foram.current.delete(r.envio)) enviada(r.envio);
       esquecerPessoas();
       if (r.segundos > 0) avisar("Mensagem enviada", async () => {
         await api("POST", `/enviar/${r.envio}/desfazer`);
@@ -139,7 +141,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
   };
   const enviada = (envio: string) => {
     const e = enviando.current.get(envio);
-    if (!e) return;
+    if (!e) { foram.current.add(envio); return; }
     enviando.current.delete(envio);
     const ir = async () => {
       // A cópia em Enviados leva um instante para entrar na lista.

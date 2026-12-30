@@ -92,7 +92,7 @@ async function filtros() {
   // Sobras de uma execução interrompida: volta ao modo agrupado.
   await p.evaluate(() => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1" }, body: '{"agrupar":true}' })); await p.reload(); await papo.first().waitFor();
   ok("agrupadas: a conversa é uma linha", (await papo.count()) === 1);
-  await p.getByRole("link", { name: "Configurações" }).click(); await p.getByLabel("Mensagens individuais").check(); await p.getByText("uma por linha").waitFor(); await p.foto("geral");
+  await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Mensagens individuais").check(); await p.getByText("uma por linha").waitFor(); await p.foto("geral");
   await p.locator(".item", { hasText: "Caixa de entrada" }).first().click(); await papo.nth(1).waitFor(); await p.foto("individuais");
   const antes = await papo.count(); ok("individuais: uma linha por mensagem", antes > 1, String(antes));
   await papo.first().locator("a").click(); await p.locator(".conteudo-email").waitFor(); ok("a leitura mostra só a mensagem", (await p.locator(".mensagem").count()) === 1); await p.goBack();
@@ -114,7 +114,7 @@ async function filtros() {
 
   await linha(p, "Orçamento do site").getByRole("checkbox").click(); await p.getByRole("button", { name: "Mais", exact: true }).click(); await p.getByRole("menuitem", { name: "Filtrar mensagens assim" }).click();
   ok("filtrar mensagens assim preenche o remetente", (await painel.getByLabel("De", { exact: true }).inputValue()) === "ana@x.test"); await p.keyboard.press("Escape"); await painel.waitFor({ state: "detached" });
-  await p.getByRole("link", { name: "Configurações" }).click(); await p.getByRole("link", { name: "Filtros" }).click(); const li = p.locator(".filtros li", { hasText: nome }); await li.waitFor(); await p.foto("filtros");
+  await p.goto(URL_A + "#configuracoes/geral"); await p.getByRole("link", { name: "Filtros" }).click(); const li = p.locator(".filtros li", { hasText: nome }); await li.waitFor(); await p.foto("filtros");
   await li.getByRole("button", { name: "Editar" }).click(); await painel.getByLabel("Assunto").fill("proposta"); await painel.getByRole("button", { name: "Continuar" }).click(); ok("editar mantém as ações", await painel.getByLabel("Pular a entrada").isChecked()); await painel.getByLabel("Marcar com estrela").check();
   await painel.getByRole("button", { name: "Atualizar filtro" }).click(); await li.getByText(/assunto:proposta/).waitFor(); ok("altera", await li.getByText(/Marcar com estrela/).isVisible());
   await li.getByRole("button", { name: "Excluir" }).click(); await p.getByRole("button", { name: "Excluir filtro" }).click(); await li.waitFor({ state: "detached" }); ok("exclui", true);

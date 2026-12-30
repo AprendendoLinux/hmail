@@ -210,7 +210,8 @@ func (a *API) Rotas() http.Handler {
 			fuso = time.UTC
 		}
 		x, err := p.c.Conversas(r.Context(), correio.Pedido{Visao: q.Get("visao"), Busca: busca.Ler(q.Get("q")),
-			Pagina: int(min(numero(q.Get("pagina")), 1e6)), Individual: q.Get("individual") == "1", Fuso: fuso})
+			Pagina: int(min(numero(q.Get("pagina")), 1e6)), Individual: q.Get("individual") == "1", Fuso: fuso,
+			Por: int(min(numero(q.Get("por")), 1e6)), Secao: q.Get("secao"), Fora: strings.Split(q.Get("fora"), ",")})
 		return ou(w, x, err)
 	}))
 	m.HandleFunc("GET /api/sugestoes", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {

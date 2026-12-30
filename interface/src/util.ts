@@ -54,17 +54,17 @@ export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];
 
 export type Rota = { tela: "correio"; visao: string; busca: string; pagina: number; conversa: number } | { tela: "contatos" } | { tela: "configuracoes"; aba: Aba };
-export type Aba = "geral" | "perfil" | "filtros";
+export type Aba = "geral" | "caixa" | "perfil" | "filtros";
 
 export function lerRota(): Rota {
   const [caminho, q] = location.hash.slice(1).split("?");
   const p = caminho.split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   if (p[0] === "contatos") return { tela: "contatos" };
-  if (p[0] === "configuracoes") return { tela: "configuracoes", aba: p[1] === "filtros" || p[1] === "perfil" ? p[1] : "geral" };
+  if (p[0] === "configuracoes") return { tela: "configuracoes", aba: p[1] === "filtros" || p[1] === "perfil" || p[1] === "caixa" ? p[1] : "geral" };
   const pagina = Math.max(1, Number(new URLSearchParams(q).get("p")) || 1);
   if (p[0] === "marcador") return { tela: "correio", visao: "marcador:" + p[1], busca: "", pagina, conversa: Number(p[2]) || 0 };
   if (p[0] === "busca") return { tela: "correio", visao: incluiDescarte(p[1] ?? "") ? "qualquer" : "todos", busca: p[1] ?? "", pagina, conversa: Number(p[2]) || 0 };
-  const v = ["entrada", "estrela", "enviados", "rascunhos", "programados", "todos", "spam", "lixeira"].includes(p[0]) ? p[0] : "entrada";
+  const v = ["entrada", "estrela", "importante", "enviados", "rascunhos", "programados", "todos", "spam", "lixeira"].includes(p[0]) ? p[0] : "entrada";
   return { tela: "correio", visao: v, busca: "", pagina, conversa: Number(p[1]) || 0 };
 }
 export function linkRota(visao: string, busca = "", pagina = 1, conversa = 0) {

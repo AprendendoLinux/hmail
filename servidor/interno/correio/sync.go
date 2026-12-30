@@ -165,6 +165,9 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 		if pendentes > loteMensagens {
 			c.avisar(Evento{Tipo: "pronto"})
 		}
+		if err := c.classificar(ctx); err != nil { // sem isso, só as seções de importantes ficam incompletas
+			c.log.Error("classificando as mensagens", "erro", err)
+		}
 		if mudou {
 			c.mudou()
 		}

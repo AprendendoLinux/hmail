@@ -94,7 +94,7 @@ export function partes(q: string) {
 /** O que cada operador aceita, para completar enquanto a pessoa digita. */
 export const COMPLETAR: Record<string, [string, string][]> = {
   em: [["entrada", "Caixa de entrada"], ["enviados", "Enviados"], ["rascunhos", "Rascunhos"], ["programados", "Programados"], ["spam", "Spam"], ["lixeira", "Lixeira"], ["qualquer-lugar", "Todos os e-mails, com spam e lixeira"]],
-  está: [["não-lida", "Não lidas"], ["lida", "Lidas"], ["com-estrela", "Com estrela"]],
+  está: [["não-lida", "Não lidas"], ["lida", "Lidas"], ["com-estrela", "Com estrela"], ["importante", "Importantes"]],
   tem: [["anexo", "Com anexo"], ["pdf", "PDFs"], ["documento", "Documentos"], ["planilha", "Planilhas"], ["apresentação", "Apresentações"], ["imagem", "Imagens"]],
 };
 export const IGUAIS: Record<string, string> = { in: "em", is: "está", esta: "está", é: "está", has: "tem", label: "marcador", from: "de", to: "para", cco: "cco", bcc: "cco", cc: "cc" };

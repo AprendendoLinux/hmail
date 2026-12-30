@@ -118,6 +118,19 @@ CREATE TABLE IF NOT EXISTS copias (
   CONSTRAINT copias_pasta FOREIGN KEY (pasta_id) REFERENCES pastas(id) ON DELETE CASCADE,
   CONSTRAINT copias_mensagem FOREIGN KEY (mensagem_id) REFERENCES mensagens(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS importancia (
+  mensagem_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  sim BOOL NOT NULL,
+  CONSTRAINT importancia_mensagem FOREIGN KEY (mensagem_id) REFERENCES mensagens(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS importancia_de (
+  conta_id BIGINT UNSIGNED NOT NULL,
+  email VARCHAR(320) NOT NULL,
+  sim BOOL NOT NULL,
+  desde DATETIME NOT NULL,
+  PRIMARY KEY (conta_id, email),
+  CONSTRAINT importancia_de_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS lembradas (
   mensagem_id BIGINT UNSIGNED NOT NULL,
   pasta_id BIGINT UNSIGNED NOT NULL,

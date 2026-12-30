@@ -90,6 +90,11 @@ func (c *Conta) Agir(ctx context.Context, ids []int64, individual bool, acao, vi
 	if len(ids) > 200 {
 		return nil, ErrPedido("selecione no máximo 200 por vez")
 	}
+	if acao == "importante" || acao == "nao-importante" { // só existe aqui; o servidor de e-mail não muda
+		err := c.marcarImportancia(ctx, ids, individual, acao == "importante")
+		c.mudou()
+		return nil, err
+	}
 	antes, err := c.agir(ctx, ids, individual, acao, visao, marcadorID)
 	c.mudou()
 	c.Sincronizar()

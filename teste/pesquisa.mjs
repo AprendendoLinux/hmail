@@ -79,7 +79,7 @@ const partes = {
     await p.goto(URL_A + "#busca/a"); await at.waitFor(); await p.locator(".linha").first().waitFor();
     ok("filtros na ordem do Gmail", (await at.getByRole("button").allInnerTexts()).map((x) => x.trim()).join() === "De,Qualquer período,Com anexo,Para,Não lidas,Pesquisa avançada", (await at.getByRole("button").allInnerTexts()).join());
     const f = (n) => at.locator(".ficha-filtro").nth(n);
-    await f(0).getByRole("button").click(); await f(0).getByLabel("Nome ou endereço").fill("jul"); await f(0).getByRole("checkbox").first().check(); await f(0).getByLabel("Nome ou endereço").fill("banco"); await f(0).getByRole("checkbox").nth(1).check(); await p.foto("de");
+    await f(0).getByRole("button").click(); await f(0).getByLabel("Nome ou endereço").fill("jul"); await f(0).getByRole("checkbox").first().check(); await f(0).getByLabel("Nome ou endereço").fill("bancohorizonte"); await f(0).getByRole("checkbox").nth(1).check(); await p.foto("de");
     await f(0).getByRole("button", { name: "Aplicar" }).click(); await chegar(p, "#busca/a de:(julio@padariacentral.test OR avisos@bancohorizonte.test)"); await f(0).getByRole("button", { name: "De: Júlio Martins +1", exact: true }).waitFor(); await p.locator(".linha").first().waitFor(); ok("De, com duas pessoas", (await p.locator(".linha").count()) >= 2, await f(0).innerText());
     await f(0).getByRole("button", { name: /Tirar/ }).click(); await chegar(p, "#busca/a"); ok("o X tira o filtro", true);
     await f(1).getByRole("button").click(); await p.foto("data"); await f(1).getByRole("menuitemradio", { name: "Mais antigas que uma semana" }).click(); await chegar(p, "#busca/a mais_antigo_que:7d"); await p.locator(".linha", { hasText: "Contrato assinado" }).waitFor(); ok("data", (await p.locator(".linha", { hasText: "Seu extrato" }).count()) === 0);
@@ -104,6 +104,6 @@ const partes = {
     ok("sem erros no console", !p.erros.length, p.erros.join("|"));
   },
 };
-for (const k of quais.split(",")) { console.log(k); try { await partes[k](); } catch (e) { ok(k, false, e.message.slice(0, 600)); } }
+for (const k of quais.split(",")) { console.log(k); try { await partes[k](); } catch (e) { ok(k, false, (e.stack ?? e.message).slice(0, 900)); } }
 await b.close();
 console.log("falhas:", falhas); process.exit(falhas ? 1 : 0);

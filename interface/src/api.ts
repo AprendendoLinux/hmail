@@ -2,14 +2,20 @@ export interface Pasta { id: number; nome: string; papel: string; cor: string; n
 export interface Etiqueta { id: number; nome: string; papel: string; cor: string }
 export interface Pessoa { nome: string; email: string }
 export interface Conversa {
-  id: number; assunto: string; previa: string; data: string; naoLida: boolean; estrela: boolean; anexos: boolean; arquivos: { mensagem: number; nome: string }[]; rascunhos: number;
+  id: number; assunto: string; previa: string; data: string; naoLida: boolean; estrela: boolean; importante: boolean; anexos: boolean; arquivos: { mensagem: number; nome: string }[]; rascunhos: number;
   quantas: number; participantes: (Pessoa & { naoLida: boolean })[]; para: Pessoa[]; etiquetas: Etiqueta[]; quando?: string;
 }
 /** Onde uma mensagem estava antes de uma ação; volta para o servidor no Desfazer. */
 export interface Antes { id: number; pastas: number[]; lembrar?: number[] }
 export interface Lista { conversas: Conversa[]; total: number; pagina: number; parcial: boolean }
 export interface Assinatura { id: string; nome: string; html: string }
+export interface Secao { tipo: string; max: number; ocultar: boolean }
+export interface CaixaEntrada {
+  tipo: "padrao" | "importantes" | "nao-lidas" | "estrela" | "prioritaria" | "varias"; secoes: Record<string, Secao[]>;
+  paineis: { nome: string; busca: string }[]; max: number; lugar: "direita" | "acima" | "abaixo";
+}
 export interface Preferencias {
+  densidade: "padrao" | "normal" | "compacta"; leitura: "sem" | "direita" | "abaixo"; caixa: CaixaEntrada;
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;
   tema: "claro" | "escuro" | "auto"; atalhos: boolean; imagens: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
@@ -26,7 +32,7 @@ export interface Eu { email: string; preferencias: Preferencias; avatar: string;
 export interface AcoesFiltro { arquivar: boolean; lida: boolean; estrela: boolean; marcador: string; excluir: boolean; nuncaSpam: boolean; encaminhar: string }
 export interface Filtro { id: string; busca: string; acoes: AcoesFiltro }
 export interface Mensagem {
-  id: number; assunto: string; de: Pessoa; para: Pessoa[]; cc: Pessoa[]; data: string; lida: boolean; estrela: boolean;
+  id: number; assunto: string; de: Pessoa; para: Pessoa[]; cc: Pessoa[]; data: string; lida: boolean; estrela: boolean; importante: boolean;
   anexos: number; nomes: string[]; rascunho?: string; previa: string; etiquetas: Etiqueta[]; programada?: boolean; quando?: string;
 }
 export interface Parte { n: number; nome: string; tipo: string; tamanho: number; cid?: string; embutida: boolean }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useEscuro } from "./tema";
 import { corPessoa, rotulo, useFora } from "./util";
 import { useFoto } from "./avatares";
@@ -31,6 +31,8 @@ export const TemaLocal = createContext<"" | "claro">("");
 export function Menu({ botao, children, alinhar = "esquerda" }: { botao: (abrir: () => void, aberto: boolean) => ReactNode; children: (fechar: () => void) => ReactNode; alinhar?: string }) {
   const [aberto, setAberto] = useState(false);
   const ref = useFora<HTMLDivElement>(aberto, () => setAberto(false)), local = useContext(TemaLocal), escuro = useEscuro();
+  // No menu lateral, que rola, a caixa aberta perto do fim ficaria cortada.
+  useEffect(() => { if (aberto) ref.current?.closest(".lateral") && ref.current.querySelector(".menu-caixa")?.scrollIntoView({ block: "nearest" }); }, [aberto, ref]);
   return (
     <div className="menu" ref={ref}>
       {botao(() => setAberto((x) => !x), aberto)}

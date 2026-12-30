@@ -8,12 +8,13 @@ import { Perfil } from "./Perfil";
 import { TemaAtual } from "./Temas";
 import { aceitaNotificar, avisos, mudarAvisos, tocar } from "./notificar";
 import { ConfigCaixa } from "./ConfigCaixa";
+import { ConfigMarcadores } from "./ConfigMarcadores";
 import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
 import { ingles, tr } from "./idioma";
 
 interface Props { aba: Aba; conta: Eu; rodape: ReactNode; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void; feriasSalvas: (f: Ferias) => void }
-const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["filtros", tr("Filtros")], ["temas", tr("Temas")]];
+const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["filtros", tr("Filtros")], ["temas", tr("Temas")]];
 
 /** O título acompanha o tema; as abas e as opções ficam sempre em fundo claro, como a mensagem aberta. */
 export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao, escolherTema, feriasSalvas }: Props) {
@@ -25,7 +26,7 @@ export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref,
       </nav></div>
       <div className="ajustes-rolagem" key={aba}>
         <div className="ajustes-corpo" data-tema="claro">
-          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
         </div>
         {rodape}
       </div>

@@ -1,7 +1,7 @@
 // As opções da conta e os idiomas, no navegador.
-// node teste/opcoes.mjs [chromium|firefox|webkit] [opcoes,salvar,envio,ferias,idioma,busca,celular]. Usa ana, e envia para elis.
+// node teste/opcoes.mjs [chromium|firefox|webkit] [opcoes,salvar,envio,ferias,marcadores,idioma,busca,celular]. Usa ana, e envia para elis.
 import * as pw from "playwright";
-const [nav = "chromium", quais = "opcoes,salvar,envio,ferias,idioma,busca,celular"] = process.argv.slice(2);
+const [nav = "chromium", quais = "opcoes,salvar,envio,ferias,marcadores,idioma,busca,celular"] = process.argv.slice(2);
 const URL_A = "http://127.0.0.1:20000/", FOTOS = process.env.FOTOS, FERIAS = { ativa: false, inicio: "", fim: "", assunto: "", html: "", texto: "", simples: false, soContatos: false, fuso: "America/Sao_Paulo" };
 const PADRAO = { idioma: "", pagina: 50, enviarArquivar: false, marcarLida: 3, botoesTexto: false, guardarContatos: true, leitura: "sem", desfazer: 5, agrupar: true, atalhos: false };
 let falhas = 0; const ok = (n, c, x = "") => { if (!c) falhas++; console.log(`${c ? "  ok   " : "  FALHOU "}${n} ${c ? "" : x}`); };
@@ -27,6 +27,41 @@ const sobrou = (p) => p.evaluate(() => {
   return [...new Set(r)];
 });
 const partes = {
+  async marcadores() {
+    const p = await entrar("marcadores"), N = "Mv" + Date.now().toString(36), lateral = p.locator(".lateral"), item = (t) => lateral.locator(".item", { hasText: t }), mais = lateral.locator(".abre-mais").first();
+    const padrao = (await pref(p)).lista, li = (t) => p.locator(".marcadores-config tr", { has: p.getByRole("rowheader", { name: t }) }), nomes = () => lateral.locator(".item:not(.marcador, .so-movel) .nome").allInnerTexts();
+    const c = (await p.api("GET", "/conversas?visao=entrada&pagina=1&por=5")).conversas[1];
+    try {
+      ok("à vista, só o principal", (await nomes()).filter((x) => x !== "Programados").join() === "Caixa de entrada,Com estrela,Enviados,Rascunhos,Mais", await nomes());
+      await mais.click(); ok("Mais abre o resto", (await nomes()).filter((x) => x !== "Programados").join() === "Caixa de entrada,Com estrela,Enviados,Rascunhos,Menos,Importante,Todos os e-mails,Spam,Lixeira,Gerenciar marcadores,Criar novo marcador", await nomes()); await p.foto("mais");
+      await p.reload(); await mais.waitFor(); ok("e continua aberto depois de recarregar", await item("Lixeira").isVisible()); await mais.click(); ok("Menos recolhe", !(await item("Lixeira").count()));
+      await p.goto(URL_A + "#lixeira"); await item("Lixeira").waitFor(); ok("o que está aberto na tela aparece mesmo oculto", true); await p.goto(URL_A + "#entrada");
+      await mais.click(); await lateral.getByRole("button", { name: "Criar novo marcador" }).last().click(); await p.getByLabel("Nome do marcador").fill(N); await p.getByRole("button", { name: "Criar", exact: true }).click(); await item(N).waitFor(); ok("Criar novo marcador, em Mais", true);
+      const id = (await p.api("GET", "/pastas")).find((x) => x.nome === N).id; await p.api("POST", "/acoes", { conversas: [c.id], individual: false, acao: "marcar", visao: "entrada", marcador: id }); const chip = p.locator("#linha-" + c.id + " .chip", { hasText: N }); await chip.waitFor();
+      await lateral.getByRole("link", { name: "Gerenciar marcadores" }).click(); await li(N).waitFor(); await p.foto("aba"); ok("Gerenciar marcadores abre a aba", /marcadores$/.test(p.url())); await p.getByText("1 conversa").first().waitFor();
+      const na = (t, q) => li(t).getByRole("group", { name: `Exibir ${t} na lista de ${q}` });
+      await na("Spam", "marcadores").getByRole("button", { name: "mostrar", exact: true }).click(); await mais.click(); await item("Spam").waitFor(); ok("sistema: mostrar traz para a frente, na hora", true);
+      await na("Enviados", "marcadores").getByRole("button", { name: "ocultar" }).click(); await item("Enviados").waitFor({ state: "detached" }); ok("sistema: ocultar manda para Mais", true);
+      ok("as pastas do servidor têm a caixinha fixa", await li("Lixeira").getByRole("checkbox").isDisabled() && await li("Lixeira").getByRole("checkbox").isChecked() && !(await li("Todos os e-mails").getByRole("checkbox").count()));
+      await na(N, "marcadores").getByRole("button", { name: "ocultar" }).click(); await item(N).waitFor({ state: "detached" }); const m2 = lateral.locator(".mais-marcadores"); await m2.click(); await item(N).waitFor(); ok("marcador oculto fica no Mais dos marcadores", true); await m2.click();
+      await p.api("POST", "/acoes", { conversas: [c.id], individual: false, acao: "lida", visao: "entrada", marcador: 0 }); await na(N, "marcadores").getByRole("button", { name: "mostrar em conversas não lidas" }).click(); await pausa(p, 700); ok("não lidas: sem nenhuma, fica oculto", !(await item(N).count()));
+      await p.api("POST", "/acoes", { conversas: [c.id], individual: false, acao: "nao-lida", visao: "entrada", marcador: 0 }); await item(N).waitFor(); ok("não lidas: com uma, aparece", true);
+      await na(N, "mensagens").getByRole("button", { name: "ocultar" }).click(); await na(N, "mensagens").getByRole("button", { name: "ocultar", pressed: true }).waitFor(); await li(N).getByRole("checkbox").click(); await pausa(p, 600); ok("Mostrar no IMAP desmarca", !(await li(N).getByRole("checkbox").isChecked()) && !(await p.api("GET", "/pastas")).find((x) => x.nome === N).noImap); await p.foto("mudada");
+      await p.goto(URL_A + "#entrada"); await p.locator("#linha-" + c.id).waitFor(); ok("a etiqueta some da lista de mensagens", !(await chip.count()));
+      await item(N).hover(); await item(N).getByRole("button", { name: /Opções/ }).click(); await pausa(p, 200); const cx = p.locator(".lateral .menu-caixa"), r = await cx.evaluate((x) => { const y = x.getBoundingClientRect(); return y.bottom <= innerHeight + 1; }); ok("o menu do marcador cabe na tela", r); await p.foto("menu");
+      ok("o menu mostra a escolha", await cx.getByRole("group", { name: "Na lista de marcadores" }).getByRole("menuitemradio", { name: "Mostrar se não lidas", checked: true }).count() === 1); await cx.getByRole("group", { name: "Na lista de mensagens" }).getByRole("menuitemradio", { name: "Mostrar" }).click(); await chip.waitFor(); ok("e devolve a etiqueta à lista", true);
+      // Arrastar: parado sobre Mais, o resto da lista abre.
+      const l = await p.locator("#linha-" + c.id).boundingBox(), q = await mais.boundingBox(); await p.mouse.move(l.x + 420, l.y + 12); await p.mouse.down(); await p.mouse.move(l.x + 390, l.y + 18, { steps: 3 }); await p.mouse.move(q.x + 60, q.y + 16, { steps: 8 }); await item("Lixeira").waitFor(); ok("arrastando, parar sobre Mais abre a lista", true); await p.keyboard.press("Escape"); await p.mouse.up();
+      await p.goto(URL_A + "#configuracoes/marcadores"); await li(N).getByRole("button", { name: "Editar o marcador " + N }).click(); await p.getByLabel("Nome do marcador").fill(N + "x"); await p.getByRole("button", { name: "Salvar", exact: true }).click(); await li(N + "x").waitFor(); ok("editar pela aba", true);
+      await li(N + "x").getByRole("button", { name: /Remover/ }).click(); await p.getByRole("button", { name: "Excluir", exact: true }).click(); await p.locator(".marcadores-config tbody", { hasText: N }).waitFor({ state: "detached" }); ok("remover pela aba, sem sair dela", /marcadores$/.test(p.url()));
+      ok("a mensagem continua na entrada", (await p.api("GET", "/conversas?visao=entrada&pagina=1&por=5")).conversas.some((x) => x.id === c.id));
+      await p.setViewportSize({ width: 390, height: 780 }); await pausa(p); ok("no celular, a aba cabe na largura", await p.locator(".ajustes-rolagem").evaluate((x) => x.scrollWidth <= x.clientWidth)); await p.foto("cel");
+    } finally {
+      for (const x of (await p.api("GET", "/pastas")).filter((x) => x.nome.startsWith(N))) await p.api("DELETE", "/marcadores/" + x.id); await p.api("PUT", "/preferencias", { lista: padrao });
+      if (!c.naoLida) await p.api("POST", "/acoes", { conversas: [c.id], individual: false, acao: "lida", visao: "entrada", marcador: 0 });
+    }
+    await p.fim();
+  },
   async opcoes() {
     const p = await entrar("opcoes"); await p.ir("#configuracoes/geral"); await p.getByRole("heading", { name: "Idioma" }).waitFor(); await p.foto("1");
     const s = (t) => p.getByRole("group", { name: t + ":", exact: true });

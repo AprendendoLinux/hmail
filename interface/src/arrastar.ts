@@ -2,7 +2,7 @@ import type { PointerEvent } from "react";
 
 /** Destinos que valem para quem é arrastado (ou movido) da lista aberta. */
 export function aceita(visao: string, destino: string) {
-  if (!destino || destino === visao) return false;
+  if (!destino || destino === visao || destino === "mais") return false;
   if (visao === "rascunhos" || visao === "programados") return destino === "lixeira";
   if (destino === "estrela") return visao !== "lixeira" && visao !== "spam";
   if (destino === "spam") return visao !== "lixeira" && visao !== "enviados";
@@ -45,8 +45,8 @@ export function arrastar(e: PointerEvent<HTMLElement>, o: Arrasto) {
       destino = el && o.aceita(el.dataset.solta!) ? el.dataset.solta! : "";
       if (destino) el!.classList.add("alvo-arrasto");
     }
-    // Parado sobre um marcador recolhido, abre os submarcadores.
-    if (sobre && performance.now() - desde > 700) { desde = Infinity; sobre.querySelector<HTMLElement>(".seta:not(.aberta)")?.click(); }
+    // Parado sobre um marcador recolhido, abre os submarcadores; sobre "Mais", o resto da lista.
+    if (sobre && performance.now() - desde > 700) { desde = Infinity; (sobre.matches("[data-solta=mais][aria-expanded=false]") ? sobre : sobre.querySelector<HTMLElement>(".seta:not(.aberta)"))?.click(); }
     placa.querySelector("span")!.textContent = o.texto(destino);
     placa.style.translate = `${Math.min(x + 6, innerWidth - placa.offsetWidth - 8)}px ${Math.min(y + 14, innerHeight - placa.offsetHeight - 8)}px`;
     veu!.classList.toggle("nao-aceita", !destino && !!baixo?.closest(".lateral .item"));

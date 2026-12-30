@@ -75,7 +75,9 @@ func (c *Conta) RenomearMarcador(ctx context.Context, id int64, nome string) (an
 		for _, x := range todos {
 			novo := depois + strings.TrimPrefix(x.caminho, antes)
 			s.Unsubscribe(x.caminho).Wait()
-			s.Subscribe(novo).Wait()
+			if x.inscrita {
+				s.Subscribe(novo).Wait()
+			}
 			if _, err := c.g.BD.ExecContext(ctx, `UPDATE pastas SET caminho = ? WHERE id = ?`, novo, x.id); err != nil {
 				return err
 			}
@@ -87,6 +89,57 @@ func (c *Conta) RenomearMarcador(ctx context.Context, id int64, nome string) (an
 		c.Sincronizar()
 	}
 	return
+}
+
+// Exibicao diz onde um marcador aparece. Só muda o que não é nil.
+type Exibicao struct {
+	NaLista      *string `json:"naLista"`
+	NasMensagens *bool   `json:"nasMensagens"`
+	NoIMAP       *bool   `json:"noImap"`
+}
+
+var naLista = map[string]bool{"mostrar": true, "ocultar": true, "naolidas": true}
+
+// ExibirMarcador muda onde o marcador aparece. Nos outros programas, quem decide é a inscrição
+// da pasta; as do sistema o mailcow mantém sempre inscritas, menos a dos programados, que é nossa.
+func (c *Conta) ExibirMarcador(ctx context.Context, id int64, e Exibicao) error {
+	if e.NaLista != nil && !naLista[*e.NaLista] {
+		return ErrPedido("opção desconhecida")
+	}
+	// Na conexão da sincronização: nenhuma rodada em curso grava por cima com a lista antiga.
+	err := c.sinc.usar(ctx, func(s *sessaoIMAP) error {
+		ps, err := c.lerPastas(ctx)
+		if err != nil {
+			return err
+		}
+		var p *pasta
+		for _, x := range ps {
+			if x.id == id && (x.papel == Marcador || x.papel == Programados && e.NaLista == nil && e.NasMensagens == nil) {
+				p = x
+			}
+		}
+		if p == nil {
+			return ErrPedido("marcador não encontrado")
+		}
+		if e.NoIMAP != nil {
+			cmd := s.Unsubscribe
+			if *e.NoIMAP {
+				cmd = s.Subscribe
+			}
+			if err := cmd(p.caminho).Wait(); err != nil {
+				return err
+			}
+		}
+		c.bdmu.Lock()
+		defer c.bdmu.Unlock()
+		_, err = c.g.BD.ExecContext(ctx, `UPDATE pastas SET na_lista = COALESCE(?, na_lista), nas_mensagens = COALESCE(?, nas_mensagens), inscrita = COALESCE(?, inscrita) WHERE id = ?`,
+			e.NaLista, e.NasMensagens, e.NoIMAP, id)
+		return err
+	})
+	if err == nil {
+		c.mudou()
+	}
+	return err
 }
 
 // ApagarMarcador remove o marcador e os submarcadores, nunca as mensagens: as que só

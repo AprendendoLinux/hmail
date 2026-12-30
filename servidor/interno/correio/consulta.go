@@ -37,12 +37,16 @@ type Pasta struct {
 	Cor      string `json:"cor"`
 	NaoLidas int    `json:"naoLidas"` // conversas com algo não lido
 	Total    int    `json:"total"`
+	// O que a pessoa escolheu ver de cada marcador.
+	NaLista      string `json:"naLista"` // mostrar | ocultar | naolidas
+	NasMensagens bool   `json:"nasMensagens"`
+	NoIMAP       bool   `json:"noImap"` // nos outros programas
 }
 
 // Pastas lista os itens do menu lateral, contando conversas ou mensagens.
 func (c *Conta) Pastas(ctx context.Context, individual bool) ([]Pasta, error) {
 	col := colunaLista(individual)
-	rs, err := c.g.BD.QueryContext(ctx, `SELECT p.id, p.caminho, p.papel, p.principal, p.cor,
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT p.id, p.caminho, p.papel, p.principal, p.cor, p.na_lista, p.nas_mensagens, p.inscrita,
 		COUNT(DISTINCT IF(c.lida, NULL, `+col+`)), COUNT(DISTINCT `+col+`)
 		FROM pastas p LEFT JOIN copias c ON c.pasta_id = p.id WHERE p.conta_id = ? GROUP BY p.id ORDER BY p.caminho COLLATE utf8mb4_0900_ai_ci`, c.ID)
 	if err != nil {
@@ -54,7 +58,7 @@ func (c *Conta) Pastas(ctx context.Context, individual bool) ([]Pasta, error) {
 	for rs.Next() {
 		var p Pasta
 		var principal bool
-		if err := rs.Scan(&p.ID, &p.Nome, &p.Papel, &principal, &p.Cor, &p.NaoLidas, &p.Total); err != nil {
+		if err := rs.Scan(&p.ID, &p.Nome, &p.Papel, &principal, &p.Cor, &p.NaLista, &p.NasMensagens, &p.NoIMAP, &p.NaoLidas, &p.Total); err != nil {
 			return nil, err
 		}
 		if p.Papel != Marcador { // "Trash" e "Lixeira" viram um item só

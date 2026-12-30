@@ -171,6 +171,7 @@ func (a *API) Rotas() http.Handler {
 		var e struct {
 			Cor  *string `json:"cor"`
 			Nome *string `json:"nome"`
+			correio.Exibicao
 		}
 		if err := ler(w, r, &e); err != nil {
 			return err
@@ -192,6 +193,11 @@ func (a *API) Rotas() http.Handler {
 		}
 		if e.Cor != nil {
 			if err := p.c.ColorirMarcador(r.Context(), id, *e.Cor); err != nil {
+				return err
+			}
+		}
+		if e.Exibicao != (correio.Exibicao{}) {
+			if err := p.c.ExibirMarcador(r.Context(), id, e.Exibicao); err != nil {
 				return err
 			}
 		}

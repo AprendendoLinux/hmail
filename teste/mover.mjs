@@ -4,7 +4,7 @@ import * as pw from "playwright";
 const motor = process.argv[2] ?? "chromium", FOTOS = process.env.FOTOS, URL = "http://127.0.0.1:20000/";
 let n = 0, bons = 0;
 const ok = (t, c, x = "") => { n++; bons += !!c; console.log(`${c ? "  ok   " : "  FALHOU "}[${motor}] ${t} ${c ? "" : JSON.stringify(x)}`); };
-const b = await pw[motor].launch(), c = await b.newContext({ locale: "pt-BR", viewport: { width: 1366, height: 768 }, colorScheme: "dark" }), p = await c.newPage();
+const b = await pw[motor].launch(), c = await b.newContext({ locale: "pt-BR", viewport: { width: 1366, height: 768 }, colorScheme: "dark" }); await c.addInitScript(() => localStorage.setItem("hmail.mais", '["sistema"]')); const p = await c.newPage();
 p.setDefaultTimeout(9000); const erros = [];
 p.on("pageerror", (e) => erros.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/401/.test(m.text())) erros.push(m.text()); });
 const foto = (t) => FOTOS && p.screenshot({ path: `${FOTOS}/mover-${motor}-${t}.png` });

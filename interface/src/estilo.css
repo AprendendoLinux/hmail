@@ -431,3 +431,15 @@ img.avatar { object-fit: cover; background: var(--cinza); }
 @media (max-width: 860px) {
   .ajustes .abas a { padding: 12px 10px 10px; } .ajustes select, .ajustes-corpo input:is([type=text], [type=date], [type=number]) { font-size: 16px; height: 34px; } .ajuste-opcao { padding: 7px 0; gap: 12px; } .ajuste-opcao input { width: 18px; height: 18px; margin-top: 1px; } .ajustes .elo { padding: 6px 0; } .simples { min-height: 38px; padding: 0 16px; } .ferias-dias [type=date] { width: 160px; } .ferias-dias [type=checkbox], .secoes-config li [type=checkbox] { width: 18px; height: 18px; }
 }
+/* Menu lateral: "Mais" guarda o que está oculto. */
+button.item { width: calc(100% - 12px); text-align: left; } .recolhida:not(.gaveta) button.item { width: calc(100% - 16px); } .item.abre-mais.alvo-arrasto { background: var(--passar); }
+.opcao-lista > :first-child { width: 18px; flex: none; }
+/* Aba Marcadores: uma tabela; na tela estreita, cada marcador vira um bloco. */
+.marcadores-config table { width: 100%; max-width: 1230px; border-collapse: collapse; table-layout: fixed; border-bottom: 1px solid var(--linha); } .marcadores-config :is(th, td) { padding: 9px 12px 9px 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; } .marcadores-config thead th { font-weight: 600; }
+.marcadores-config thead tr > * { width: 13%; } .marcadores-config thead tr > :first-child { width: 20%; } .marcadores-config thead tr > :nth-child(2) { width: 32%; } .marcadores-config thead tr > :nth-child(3) { width: 20%; } .marcadores-config thead tr > :last-child { width: 15%; } .marcadores-config thead .simples { display: block; margin-top: 6px; font-weight: 400; }
+.marcadores-config tbody th small { display: block; font-size: inherit; color: var(--suave); } .marcadores-config .escolha { display: flex; flex-wrap: wrap; gap: 2px 12px; } .escolha .elo[aria-pressed=true] { color: inherit; font-weight: 700; text-decoration: none; cursor: default; } .marcadores-config label { white-space: nowrap; cursor: pointer; } .marcadores-config [type=checkbox] { width: 13px; height: 13px; margin: 0 2px 0 0; vertical-align: -1px; } .marcadores-config label:has(:disabled) { color: var(--suave); cursor: default; }
+.marcadores-nota { margin: 14px 0; } .so-estreita { display: none; }
+@container ajustes (max-width: 860px) {
+  .marcadores-config :is(table, thead, tbody, tr, th, td) { display: block; width: auto !important; } .marcadores-config :is(th, td) { padding: 2px 0; } .marcadores-config thead { padding: 14px 0 6px; } .marcadores-config thead > tr > :not(:first-child), .marcadores-config td:empty { display: none; } .marcadores-config tbody tr { padding: 10px 0; border-top: 1px solid var(--linha); } .marcadores-config tbody th { font-weight: 600; } .marcadores-config tbody th small { font-weight: 400; } .marcadores-config .escolha { gap: 2px 18px; } .so-estreita { display: block; color: var(--suave); font-size: 12px; margin-top: 4px; }
+}
+@media (max-width: 860px) { .marcadores-config [type=checkbox] { width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; } .marcadores-config label { display: inline-block; padding: 8px 0; } }

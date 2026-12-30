@@ -112,7 +112,7 @@ async function filtros() {
   await painel.getByRole("button", { name: "Criar filtro" }).click(); await p.getByText("Filtro aplicado a 1 mensagem.").waitFor();
   await p.locator(".item.marcador", { hasText: nome }).locator("a").click(); await linha(p, "Orçamento do site").waitFor(); ok("cria filtro com marcador novo e aplica às antigas", true);
 
-  await linha(p, "Orçamento do site").getByRole("checkbox").click(); await p.getByRole("button", { name: "Mais", exact: true }).click(); await p.getByRole("menuitem", { name: "Filtrar mensagens assim" }).click();
+  await linha(p, "Orçamento do site").getByRole("checkbox").click(); await p.locator("main").getByRole("button", { name: "Mais", exact: true }).click(); await p.getByRole("menuitem", { name: "Filtrar mensagens assim" }).click();
   ok("filtrar mensagens assim preenche o remetente", (await painel.getByLabel("De", { exact: true }).inputValue()) === "ana@x.test"); await p.keyboard.press("Escape"); await painel.waitFor({ state: "detached" });
   await p.goto(URL_A + "#configuracoes/geral"); await p.getByRole("link", { name: "Filtros", exact: true }).click(); const li = p.locator(".filtros li", { hasText: nome }); await li.waitFor(); await p.foto("filtros");
   await li.getByRole("button", { name: "Editar" }).click(); await painel.getByLabel("Assunto").fill("proposta"); await painel.getByRole("button", { name: "Continuar" }).click(); ok("editar mantém as ações", await painel.getByLabel("Pular a entrada").isChecked()); await painel.getByLabel("Marcar com estrela").check();

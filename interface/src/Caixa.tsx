@@ -17,7 +17,7 @@ import { Configuracoes } from "./Configuracoes";
 import { Busca } from "./Busca";
 import { Visor } from "./Visor";
 import type { EstadoPainel } from "./Pesquisa";
-import { usaImportancia, vistas, textoDaVisao, visaoDoTexto } from "./caixa";
+import { vistas, textoDaVisao, visaoDoTexto } from "./caixa";
 import { Rapidas } from "./Rapidas";
 import { Divisoria } from "./Divisoria";
 import { FaixaFerias, feriasAgora } from "./Ferias";
@@ -289,7 +289,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       </header>
       <div className="corpo">
         <div className="veu" onClick={() => setGaveta(false)} />
-        <Lateral importantes={usaImportancia(pref.caixa)} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
+        <Lateral lista={pref.lista} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
         <main className={"painel" + (divisao ? " dividido " + divisao : "")}>
           {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
             <Configuracoes rodape={rodape} feriasSalvas={(ferias) => setPref((x) => ({ ...x, ferias }))} escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />

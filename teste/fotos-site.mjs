@@ -1,9 +1,10 @@
 // Telas do site, em site/publico/img. Antes: teste/demonstracao.py e a instalação de teste/instalacao.py.
-// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente). Etapas: painel, portainer, caixa.
+// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, temas, recursos, escrita, celular, carta.
 import { chromium } from "playwright";
+import fs from "node:fs";
 const [saida, etapa] = process.argv.slice(2), { URL: U, SENHA, CODIGO, CHAVE } = process.env, PAINEL = "demonstracao-2026";
 const b = await chromium.launch({ args: ["--host-resolver-rules=MAP webmail.atelie.test 127.0.0.1"] });
-const pagina = async (w, h, op = {}) => { const c = await b.newContext({ locale: "pt-BR", timezoneId: "America/Sao_Paulo", viewport: { width: w, height: h }, deviceScaleFactor: 2, ignoreHTTPSErrors: true, ...op }), p = await c.newPage(); p.setDefaultTimeout(15000); p.foto = async (n) => { await p.waitForTimeout(700); await p.screenshot({ path: `${saida}/${n}.png` }); console.log(n); }; return p; };
+const pagina = async (w, h, op = {}) => { const c = await b.newContext({ locale: "pt-BR", timezoneId: process.env.FUSO || "America/Sao_Paulo", viewport: { width: w, height: h }, deviceScaleFactor: 2, ignoreHTTPSErrors: true, ...op }), p = await c.newPage(); p.setDefaultTimeout(15000); p.foto = async (n) => { await p.waitForTimeout(700); await p.screenshot({ path: `${saida}/${n}.png` }); console.log(n); }; return p; };
 const M = [1000, 590];
 
 if (etapa === "painel") {
@@ -34,15 +35,51 @@ if (etapa === "portainer") {
   await p.getByPlaceholder("e.g. mystack").fill("hmail"); await p.locator(".cm-content").first().click(); await p.keyboard.insertText(process.env.TEXTO); await p.keyboard.press("Control+Home"); await p.getByText("Create stack").first().scrollIntoViewIfNeeded(); await p.mouse.move(700, 300); await p.mouse.wheel(0, -3000); await p.waitForTimeout(900); await p.foto("portainer-stack");
 }
 
-if (etapa === "caixa") {
-  const entrar = async (p) => { await p.goto(U); await p.getByLabel("Usuário").fill("helena"); await p.getByLabel("Senha", { exact: true }).fill(SENHA); await p.getByRole("button", { name: "Entrar" }).click(); await p.locator(".linha").first().waitFor(); await p.waitForTimeout(1500); };
-  const p = await pagina(1200, 750); await entrar(p); await p.mouse.move(600, 5); await p.foto("entrada"); await p.setViewportSize({ width: M[0], height: M[1] });
-  await p.locator(".linha", { hasText: "Mesa de jantar" }).locator(".linha-link").click(); await p.locator(".mensagem").nth(2).waitFor(); await p.waitForTimeout(1500); await p.foto("conversa");
-  await p.goto(U + "/#entrada"); await p.locator(".linha").first().waitFor(); await p.getByRole("button", { name: "Mostrar opções de pesquisa" }).click(); await p.getByLabel("De", { exact: true }).fill("contabilaurora.test"); await p.getByRole("button", { name: "Criar filtro" }).click(); await p.getByText("Quando chegar uma mensagem").waitFor();
+// As partes da caixa: base, temas, recursos e celular. Todas entram como helena@atelie.test.
+const entrar = async (p, pref = {}) => {
+  await p.goto(U); await p.getByLabel("Usuário").fill("helena"); await p.getByLabel("Senha", { exact: true }).fill(SENHA); await p.getByRole("button", { name: "Entrar" }).click(); await p.locator(".linha").first().waitFor();
+  p.por = async (x) => { const s = await p.evaluate((x) => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), x); if (s >= 300) throw new Error("preferências: " + s); await p.goto(U + "/#entrada"); await p.reload(); await p.locator(".linha").first().waitFor(); await p.waitForTimeout(900); };
+  await p.por({ ...PADRAO, ...pref });
+};
+const PADRAO = { tema: "claro", visual: { fundo: "", vinheta: 0, desfoque: 0 }, leitura: "sem", densidade: "padrao" };
+
+if (etapa === "base") {
+  const p = await pagina(1200, 750); await entrar(p); await p.mouse.move(600, 5); await p.foto("entrada");
+  await p.setViewportSize({ width: 1200, height: 710 }); await p.locator(".linha", { hasText: "Mesa de jantar" }).locator(".linha-link").click(); await p.locator(".mensagem").nth(2).waitFor(); await p.waitForTimeout(2000); await p.foto("conversa");
+  await p.setViewportSize({ width: M[0], height: M[1] }); await p.goto(U + "/#configuracoes/perfil"); await p.reload(); await p.locator(".perfil").waitFor(); await p.waitForTimeout(900); await p.getByRole("heading", { name: "Segurança" }).evaluate((x) => x.scrollIntoView({ block: "center" })); await p.foto("perfil");
+}
+
+if (etapa === "temas") {
+  // O tema Montanhas muda com a hora: FUSO escolhe o do fim da tarde.
+  const p = await pagina(1200, 675); await entrar(p);
+  await p.setViewportSize({ width: 1200, height: 750 }); await p.por({ visual: { fundo: "montanhas", vinheta: 0, desfoque: 0 } }); await p.mouse.move(600, 2); await p.waitForTimeout(500); await p.foto("capa-entrada"); await p.setViewportSize({ width: 1200, height: 675 });
+  for (const [n, fundo, tema] of [["padrao", ""], ["escuro", "", "escuro"], ["planetas", "planetas", "escuro"], ["aurora", "aurora", "escuro"], ["dunas", "dunas"], ["cerejeira", "cerejeira"]]) { await p.por({ tema: tema || "claro", visual: { fundo, vinheta: 0, desfoque: 0 } }); await p.mouse.move(600, 2); await p.waitForTimeout(500); await p.foto("tema-" + n); }
+  await p.por(PADRAO);
+}
+
+if (etapa === "recursos") {
+  const p = await pagina(1200, 710); await entrar(p); const x = p.locator("dialog.visor");
+  // Configurações Rápidas, com a conversa aberta ao lado da lista.
+  await p.setViewportSize({ width: 1440, height: 852 }); await p.por({ leitura: "direita" }); await p.locator(".linha", { hasText: "Beatriz" }).locator(".linha-link").click(); await p.locator(".mensagem").first().waitFor(); await p.getByRole("button", { name: "Configurações", exact: true }).click(); await p.locator(".rapidas-painel").waitFor(); await p.mouse.move(700, 845); await p.waitForTimeout(700); await p.foto("rapidas"); await p.setViewportSize({ width: 1200, height: 710 }); await p.por({ leitura: "sem" });
+  // Busca, com sugestões.
+  const c = p.getByRole("combobox").first(); await c.click(); await p.keyboard.type("ma", { delay: 60 }); await p.locator("a.pesq-item").first().waitFor(); await p.waitForTimeout(600); await p.foto("busca"); await p.keyboard.press("Escape");
+  // Anexo em tela cheia.
+  await p.goto(U + "/#entrada"); await p.reload(); await p.locator(".linha").first().waitFor(); await p.getByText("mesa-jacaranda.pdf").first().click(); await x.waitFor(); await p.waitForFunction(() => document.querySelector("dialog.visor canvas")?.width > 100); await p.waitForTimeout(900); await p.foto("anexo"); await p.keyboard.press("Escape");
+}
+
+if (etapa === "escrita") {
+  const p = await pagina(...M); await entrar(p);
+  await p.getByRole("button", { name: "Mostrar opções de pesquisa" }).click(); await p.getByLabel("De", { exact: true }).fill("contabilaurora.test"); await p.getByRole("button", { name: "Criar filtro" }).click(); await p.getByText("Quando chegar uma mensagem").waitFor();
   await p.getByLabel("Aplicar o marcador").first().check(); await p.locator(".pesquisa select, form select").first().selectOption({ label: "Financeiro" }); await p.getByLabel("Marcar com estrela").check(); await p.foto("filtro"); await p.keyboard.press("Escape");
   await p.goto(U + "/#entrada"); await p.reload(); await p.locator(".linha").first().waitFor(); await p.getByRole("button", { name: "Escrever" }).first().click(); const j = p.locator(".janela"); await j.waitFor(); await p.keyboard.type("bia.lopes@exemplo.test"); await p.keyboard.press("Enter"); await j.getByPlaceholder("Assunto").fill("Cadeiras para a sala");
   await j.locator(".editor iframe").contentFrame().locator("body").click(); await p.keyboard.type("Oi, Bia!\n\nQue bom que a estante coube certinho. As cadeiras ficam prontas na semana que vem.\n\nUm abraço,\nHelena"); await p.waitForTimeout(2500); await j.getByRole("button", { name: "Mais opções de envio" }).click(); await p.foto("escrever"); await p.keyboard.press("Escape"); await j.getByRole("button", { name: /Descartar/ }).click(); await p.waitForTimeout(800);
-  await p.goto(U + "/#configuracoes/perfil"); await p.reload(); await p.locator(".perfil").waitFor(); await p.waitForTimeout(900); await p.getByRole("heading", { name: "Segurança" }).evaluate((x) => x.scrollIntoView({ block: "center" })); await p.foto("perfil");
-  const c = await pagina(390, 750, { hasTouch: true, isMobile: true }); await entrar(c); await c.foto("celular");
+}
+
+if (etapa === "celular") {
+  const c = await pagina(390, 750, { hasTouch: true, isMobile: true }); await entrar(c); await c.foto("celular"); await c.por({ tema: "escuro" }); await c.foto("celular-escuro"); await c.por(PADRAO);
+}
+// A carta de verdade: salve antes o HTML dela em PASTA_DE_SAIDA/recuperar.html.
+if (etapa === "carta") {
+  const p = await pagina(...M); await p.setContent(fs.readFileSync(saida + "/recuperar.html", "utf8"), { waitUntil: "networkidle" }); if (await p.evaluate(() => [...document.images].some((x) => !x.naturalWidth))) throw new Error("o logotipo não carregou"); await p.foto("recuperar");
 }
 await b.close();

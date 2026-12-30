@@ -10,7 +10,7 @@ import (
 	"hmail/interno/banco"
 )
 
-// Aqui fica o que muda uma mensagem de lugar como o Gmail faz: arrastar entre marcadores,
+// Aqui fica o que muda uma mensagem de lugar: arrastar entre marcadores,
 // tirar da lixeira com os marcadores de antes, desfazer e excluir de vez.
 
 // Antes diz onde uma mensagem estava antes de uma ação.
@@ -75,7 +75,7 @@ func (o *operacao) lembradas(alvos []*alvo) (map[int64][]*pasta, error) {
 	return r, nil
 }
 
-// lembrar anota os lugares de quem está indo para a lixeira ou o spam. Como no Gmail, os
+// lembrar anota os lugares de quem está indo para a lixeira ou o spam. Os
 // marcadores continuam aparecendo lá e voltam junto com a mensagem.
 func (o *operacao) lembrar(alvos []*alvo) error {
 	onde := map[int64][]int64{}
@@ -128,7 +128,7 @@ func (c *Conta) anotarLugares(ctx context.Context, onde map[int64][]int64) error
 
 // mudarDe leva para o destino e tira de onde a pessoa está olhando: a entrada, um marcador,
 // a lixeira ou o spam. Das outras listas (Enviados, Com estrela, busca...) não há de onde
-// tirar, então só acrescenta o marcador, como no Gmail.
+// tirar, então só acrescenta o marcador.
 func (o *operacao) mudarDe(alvos []*alvo, visao string, destino *pasta) error {
 	var origem func(*pasta) bool
 	var id int64

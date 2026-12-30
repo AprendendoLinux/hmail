@@ -25,7 +25,7 @@ const lerCopia = async (q) => { await q.evaluate(() => { const t = document.crea
 const partes = {
   async pagina() {
     const p = await entrar(), q = await p.original("Original completa"), t = await quadro(q);
-    ok("abre em outra aba, com o quadro na ordem do Gmail", Object.keys(t).join() === "ID da mensagem,Criado em:,De:,Para:,Assunto:,SPF:,DKIM:,DMARC:", Object.keys(t).join());
+    ok("abre em outra aba, com o quadro em ordem", Object.keys(t).join() === "ID da mensagem,Criado em:,De:,Para:,Assunto:,SPF:,DKIM:,DMARC:", Object.keys(t).join());
     ok("identificação", /^<orig.*@loja\.test>$/.test(t["ID da mensagem"]) && t["De:"] === "Loja <nao-responda@loja.test>" && t["Para:"] === "Ana Souza <ana@empresa-a.test>" && t["Assunto:"] === "Original completa", JSON.stringify(t));
     ok("data e tempo até a entrega", /^\d+ de \S+ de \d{4} às \d\d:\d\d \(entregue após \d segundos\)$/.test(t["Criado em:"]), t["Criado em:"]);
     ok("SPF, DKIM e DMARC", t["SPF:"] === "PASS com o IP 159.183.81.70 Saiba mais" && t["DKIM:"] === "'PASS' com o domínio loja.test Saiba mais" && t["DMARC:"] === "'PASS' Saiba mais", JSON.stringify(t));

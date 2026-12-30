@@ -47,7 +47,7 @@ export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca
       acabou: (d) => { setArrastadas([]); aoArrastar(false); if (d) { levar(vao, d); if (sel.has(c.id)) setSel(new Set()); } },
     });
   };
-  // Cursor do teclado: fica na conversa que estava aberta, como no Gmail.
+  // Cursor do teclado: fica na conversa que estava aberta.
   const [cursor, setCursor] = useState(0), onde = cs.findIndex((c) => c.id === cursor);
   useEffect(() => { if (lendo) setCursor(lendo); }, [lendo]);
   const andar = (n: number) => {

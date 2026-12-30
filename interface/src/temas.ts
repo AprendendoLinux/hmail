@@ -2,7 +2,7 @@ import type { Visual } from "./api";
 
 export type Hora = "manha" | "dia" | "tarde" | "noite";
 /**
- * Os temas do Gmail, refeitos para o Hmail: os nomes seguem os dele, e os desenhos são nossos
+ * Os temas. Os desenhos são nossos
  * (ferramentas/temas.py). `letra` é a cor do menu e do topo; `cor`, a dos botões e links.
  */
 export interface TemaPronto { id: string; nome: string; grupo: "cores" | "desenhos" | "fotos"; texto: "claro" | "escuro"; letra: "clara" | "escura"; cor: string; fundo?: string; horas?: boolean; arquivo?: string }

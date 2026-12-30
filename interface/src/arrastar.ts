@@ -1,6 +1,6 @@
 import type { PointerEvent } from "react";
 
-/** Destinos que valem para quem é arrastado (ou movido) da lista aberta, como no Gmail. */
+/** Destinos que valem para quem é arrastado (ou movido) da lista aberta. */
 export function aceita(visao: string, destino: string) {
   if (!destino || destino === visao) return false;
   if (visao === "rascunhos" || visao === "programados") return destino === "lixeira";
@@ -13,7 +13,7 @@ export const movendo = (visao: string, destino: string) =>
   destino !== "estrela" && (destino === "lixeira" || destino === "spam" || ["entrada", "lixeira", "spam"].includes(visao) || visao.startsWith("marcador:"));
 
 /**
- * Arrastar conversas para o menu lateral, como no Gmail. Um lugar aceita se tiver
+ * Arrastar conversas para o menu lateral. Um lugar aceita se tiver
  * data-solta="lixeira" (ou "marcador:12"...) e data-nome. Só com o mouse: no celular, o dedo rola a lista.
  */
 interface Arrasto { aceita: (destino: string) => boolean; texto: (destino: string) => string; comecou: () => void; acabou: (destino: string) => void }

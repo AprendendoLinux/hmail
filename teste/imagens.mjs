@@ -48,7 +48,7 @@ const partes = {
   async texto() {
     const p = await entrar({ viewport: { width: 1366, height: 900 } }, "texto"), { j, c, i } = await escrever(p, png(900, 1200));
     const l0 = await larg(i), alt = await j.locator(".editor").evaluate((e) => e.clientHeight); ok("foto grande já entra cabendo na janela", l0 < 520 && l0 * 4 / 3 <= alt && l0 > 100, `${l0} ${alt}`);
-    await i.click(); await pr(j).waitFor(); ok("as cinco opções do Gmail, na ordem", (await pr(j).getByRole("button").allInnerTexts()).join() === "Pequeno,Melhor ajuste,Tamanho original,Editar texto alternativo,Remover"); ok("4 alças em volta da imagem", (await p.locator(".alca").count()) === 4 && await encosta(p, i)); await p.foto("escolhida");
+    await i.click(); await pr(j).waitFor(); ok("as cinco opções, na ordem", (await pr(j).getByRole("button").allInnerTexts()).join() === "Pequeno,Melhor ajuste,Tamanho original,Editar texto alternativo,Remover"); ok("4 alças em volta da imagem", (await p.locator(".alca").count()) === 4 && await encosta(p, i)); await p.foto("escolhida");
     await bt(j, "Pequeno").click(); ok("Pequeno", (await larg(i)) === 150 && await encosta(p, i), await larg(i)); await p.foto("pequena");
     await puxar(p, "se", 90, 20); const l1 = await larg(i); ok("puxar o canto aumenta, na proporção", Math.abs(l1 - 240) < 3 && await i.evaluate((x) => Math.abs(x.height / x.width - 4 / 3) < 0.02) && await encosta(p, i), l1);
     await puxar(p, "no", 0, 80); ok("puxar o canto de cima para baixo diminui", Math.abs((await larg(i)) - 180) < 3, await larg(i));

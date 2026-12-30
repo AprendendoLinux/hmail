@@ -584,7 +584,7 @@ func (c *Conta) reconciliar(ctx context.Context, s *sessaoIMAP) (bool, error) {
 }
 
 // propagarDescarte: quando outro programa manda uma mensagem para a lixeira (ou spam),
-// as cópias nos marcadores saem também, como no Gmail. A cópia da lixeira acabou de ser
+// as cópias nos marcadores saem também. A cópia da lixeira acabou de ser
 // lida do servidor, então o conteúdo continua recuperável.
 func (c *Conta) propagarDescarte(ctx context.Context, s *sessaoIMAP, origem *pasta, ids []int64) error {
 	for lote := range slices.Chunk(ids, 500) {

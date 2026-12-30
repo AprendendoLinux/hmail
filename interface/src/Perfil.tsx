@@ -26,7 +26,7 @@ export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
         <ul className="itens">
           <li><Icone n="key" /><div><strong>Senha</strong><p>{eu.trocaSenha ? "A mesma do Outlook e do celular. Ao trocar aqui, atualize-a neles também." : "Para trocar a senha, fale com o administrador do e-mail."}</p></div>
             {eu.trocaSenha && <button type="button" className="contorno" onClick={() => setSenha(true)}>Trocar senha</button>}</li>
-          <li><Icone n="shield" /><div><strong>E-mail de segurança</strong><p>{eu.seguranca ? <>Se você esquecer a senha, o link para criar outra vai para <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? "Cadastre o endereço de outra conta, como o seu Gmail. Se você esquecer a senha, é para lá que vai o link para criar outra." : "O administrador ainda não ligou a recuperação de senha."}</p></div>
+          <li><Icone n="shield" /><div><strong>E-mail de segurança</strong><p>{eu.seguranca ? <>Se você esquecer a senha, o link para criar outra vai para <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? "Cadastre o endereço de outra conta sua, como a pessoal. Se você esquecer a senha, é para lá que vai o link para criar outra." : "O administrador ainda não ligou a recuperação de senha."}</p></div>
             {eu.recuperaSenha && <span className="botoes"><button type="button" className="contorno" onClick={() => setSeg(true)}>{eu.seguranca ? "Mudar" : "Cadastrar"}</button>{eu.seguranca && <button type="button" className="texto" onClick={() => setTiraSeg(true)}>Remover</button>}</span>}</li>
         </ul>
       </section>
@@ -89,7 +89,7 @@ function Seguranca({ atual, fechar, avisar }: { atual: string; fechar: () => voi
   }
   return (
     <Formulario key="email" titulo={atual ? "Mudar o e-mail de segurança" : "Cadastrar e-mail de segurança"} botao="Enviar código" fechar={fechar} enviar={async (d) => { const e = String(d.get("email")).trim(); await api("POST", "/perfil/seguranca", { email: e, senha: d.get("senha") }); setEmail(e); }}>
-      <label htmlFor="es">Endereço de outra conta sua</label><div className="campo"><input id="es" name="email" type="email" autoComplete="email" required autoFocus placeholder="voce@gmail.com" /></div>
+      <label htmlFor="es">Endereço de outra conta sua</label><div className="campo"><input id="es" name="email" type="email" autoComplete="email" required autoFocus placeholder="voce@exemplo.com" /></div>
       <Senha nome="senha" rotulo="Sua senha atual" completar="current-password" />
     </Formulario>
   );

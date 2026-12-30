@@ -6,7 +6,7 @@ import { dataCompleta, tamanho } from "./util";
 const ender = (p: Pessoa) => (p.nome ? `${escapar(p.nome)} &lt;${escapar(p.email)}&gt;` : escapar(p.email));
 
 /**
- * A folha do Gmail: assunto, quantas mensagens e cada uma com quem, quando e para quem.
+ * A folha: assunto, quantas mensagens e cada uma com quem, quando e para quem.
  * Cada corpo fica num shadow DOM: o estilo de um e-mail não mexe nos outros, e o texto
  * continua podendo quebrar de uma página para a outra (dentro de um iframe, não quebraria).
  */

@@ -1,5 +1,5 @@
 """Desenha os temas ilustrados do Hmail em interface/public/temas/*.svg.
-Os desenhos são próprios (os do Gmail pertencem ao Google); os nomes seguem a lista de temas dele.
+Os desenhos são próprios.
 Uso: python3 ferramentas/temas.py. Alguns mudam com a hora: manha, dia, tarde e noite."""
 import math, os, random
 

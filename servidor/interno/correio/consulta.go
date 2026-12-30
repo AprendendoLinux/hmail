@@ -388,7 +388,7 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 }
 
 // marcadoresDeAntes acrescenta, no que está na lixeira ou no spam, os marcadores que a
-// mensagem tinha, como o Gmail mostra.
+// mensagem tinha.
 func (c *Conta) marcadoresDeAntes(ctx context.Context, ms []Mensagem) error {
 	por := map[int64]*Mensagem{}
 	args := []any{c.ID}

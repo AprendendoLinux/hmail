@@ -222,7 +222,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   });
 
   const pesquisar = (q: string) => { setPainel(undefined); location.hash = q ? linkRota("todos", q) : "#entrada"; };
-  // Como no Gmail: parte de quem mandou; se fui eu, de quem recebeu.
+  // Parte de quem mandou; se fui eu, de quem recebeu.
   const filtrarAssim = (cs: Conversa[]) => {
     const unicos = (es: string[]) => [...new Set(es.filter((e) => e && e !== eu && !souEu(e)))].slice(0, 20);
     let campo = "de", es = unicos(cs.flatMap((c) => c.participantes.map((p) => p.email)));

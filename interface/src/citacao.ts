@@ -99,7 +99,7 @@ export function textoDe(html: string): string {
 }
 
 const partes = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-/** "seg., 28 de dez. de 2026 às 10:30", como o Gmail escreve. */
+/** "seg., 28 de dez. de 2026 às 10:30". */
 export function dataCitacao(iso: string) {
   const p = Object.fromEntries(partes.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return `${p.weekday}, ${p.day} de ${p.month} de ${p.year} às ${p.hour}:${p.minute}`;

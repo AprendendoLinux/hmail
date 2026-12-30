@@ -10,8 +10,8 @@ import (
 	"hmail/interno/banco"
 )
 
-// classificar decide se as mensagens que ainda não passaram por aqui são importantes. O Gmail
-// aprende com o uso de todos; aqui a regra é simples e dá para explicar: é importante o que vem
+// classificar decide se as mensagens que ainda não passaram por aqui são importantes.
+// A regra é simples e dá para explicar: é importante o que vem
 // de alguém para quem a pessoa já escreveu, ou numa conversa de que ela participa. Listas e
 // endereços automáticos ficam de fora, e o que a pessoa marcou para um remetente vale mais.
 func (c *Conta) classificar(ctx context.Context) error {

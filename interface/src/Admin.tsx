@@ -218,7 +218,7 @@ function Carta({ tema, mudar }: { tema: Tema; mudar: (t: Tema) => void }) {
   return (
     <>
       <fieldset className="opcoes temas"><legend>Tema do e-mail</legend>{TEMAS.map(([v, t]) => <label key={v} className="opcao"><input type="radio" name="tema-carta" checked={tema === v} onChange={() => mudar(v)} /><span>{t}</span></label>)}</fieldset>
-      {tema === "auto" && <p className="explica">Segue o aparelho de quem recebe. Alguns programas de e-mail, como o Gmail, mostram sempre o claro.</p>}
+      {tema === "auto" && <p className="explica">Segue o aparelho de quem recebe. Alguns programas de e-mail mostram sempre o claro.</p>}
       <iframe className="previa-carta" title="Como fica o e-mail" sandbox="" srcDoc={html} />
     </>
   );
@@ -255,7 +255,7 @@ function Remetente({ tela, atualizar, avisar }: { tela: Tela; atualizar: (t: Tel
       {certeza && <Dialogo titulo="Substituir os textos do mailcow?" fechar={() => setCerteza(false)}><p>O remetente, o assunto e os textos que estão hoje na recuperação de senha do mailcow serão trocados, e o Hmail não tem como trazê-los de volta. Se você personalizou algo lá, copie antes em <b>Sistema &gt; Configuração &gt; Opções &gt; Configurações de senha</b>.</p>
         <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setCerteza(false)}>Cancelar</button><button type="button" className="cheio" onClick={salvar}>Substituir</button></div></Dialogo>}
       {ligado && <><label htmlFor="a-para">Mandar uma mensagem de teste para</label>
-        <div className="linha-teste"><div className="campo"><input id="a-para" type="email" value={para} onChange={(e) => { setPara(e.target.value); setR(undefined); }} placeholder="voce@gmail.com" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (para) testar(); } }} /></div>
+        <div className="linha-teste"><div className="campo"><input id="a-para" type="email" value={para} onChange={(e) => { setPara(e.target.value); setR(undefined); }} placeholder="voce@exemplo.com" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (para) testar(); } }} /></div>
           <button type="button" className="contorno" disabled={!para || !!enviando} onClick={testar}>{enviando ? "Enviando..." : "Enviar teste"}</button></div>
         {(enviando || r) && <div ref={aVista}>{enviando ? <p className="situacao gira" role="status"><Icone n="refresh" t={18} /><span>Enviando para {enviando}...</span></p>
           : r && <Situacao estado={r.ok ? "ok" : "ruim"}>{r.t}</Situacao>}</div>}</>}

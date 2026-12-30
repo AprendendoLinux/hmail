@@ -21,7 +21,7 @@ export function Botao({ n, dica, onClick, desligado, className = "", t }: { n: s
   );
 }
 
-/** Dentro da mensagem e da janela de escrever, tudo é claro, como no Gmail, mesmo no tema escuro. */
+/** Dentro da mensagem e da janela de escrever, tudo é claro, mesmo no tema escuro. */
 export const TemaLocal = createContext<"" | "claro">("");
 
 export function Menu({ botao, children, alinhar = "esquerda" }: { botao: (abrir: () => void, aberto: boolean) => ReactNode; children: (fechar: () => void) => ReactNode; alinhar?: string }) {

@@ -42,7 +42,7 @@ function preparar(html: string, id: number, partes: Parte[], imagens: boolean) {
   return { limpo: recolherCitacao(limpo), bloqueadas };
 }
 
-/** Como no Gmail, o trecho citado no fim vira "•••". O encaminhado fica à mostra. */
+/** O trecho citado no fim vira "•••". O encaminhado fica à mostra. */
 function recolherCitacao(html: string) {
   const d = new DOMParser().parseFromString(html, "text/html");
   const q = [...d.querySelectorAll("div.gmail_quote, div.hmail_quote, blockquote[type=cite]")].find((x) => !x.parentElement?.closest("blockquote, .gmail_quote, .hmail_quote"));

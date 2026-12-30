@@ -1,4 +1,4 @@
-/* O visualizador é escuro nos dois temas, como o do Gmail. */
+/* O visualizador é escuro nos dois temas. */
 .visor { --texto: #e8eaed; --suave: #bdc1c6; --icone: #e8eaed; --icone-fraco: #9aa0a6; --passar: rgb(255 255 255 / .12); --caixa: #2f3033; --linha: #4a4c50; --borda: #5f6368; --realce: #a8c7fa; --cheio: #a8c7fa; --no-cheio: #062e6f; --cheio-passar: #c2d7fb; --lida: #3c4043; --dica: #3c4043; --erro: #f4a8a1;
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: none; color: var(--texto); overflow: hidden; }
 .visor::backdrop { background: rgb(0 0 0 / .9); }

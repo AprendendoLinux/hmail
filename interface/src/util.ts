@@ -8,7 +8,7 @@ const diaMes = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short"
 const curta = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const longa = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/** Como no Gmail: hora se for hoje, "25 de dez." no mesmo ano, senão a data. */
+/** Hora se for hoje, "25 de dez." no mesmo ano, senão a data. */
 export function dataLista(iso: string) {
   const d = new Date(iso), h = new Date();
   if (d.toDateString() === h.toDateString()) return hora.format(d);

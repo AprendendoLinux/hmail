@@ -12,7 +12,7 @@ const TIPOS: [CaixaEntrada["tipo"], string, boolean, string][] = [
 const LEITURA: [Preferencias["leitura"], string][] = [["sem", "Sem divisão"], ["direita", "À direita da caixa de entrada"], ["abaixo", "Abaixo da caixa de entrada"]];
 const DENSIDADE: [Preferencias["densidade"], string][] = [["padrao", "Padrão"], ["normal", "Normal"], ["compacta", "Compacta"]];
 
-/** O desenho de cada opção, como no painel do Gmail. */
+/** O desenho de cada opção. */
 function Mini({ de }: { de: string }) {
   const l = (y: number, x = 0, w = 72) => <path key={`${x}-${y}`} d={`M${x} ${y}h${w}`} className="risco" />, t = (x: number, y: number, w = 12) => <path key={`t${x}-${y}`} d={`M${x} ${y}h${w}`} className="traco" />;
   const pontos = (x: number, y: number, n: number) => Array.from({ length: n }, (_, i) => <g key={i}><circle cx={x} cy={y + i * 9} r="2" className={"ponto p" + i} /><path d={`M${x + 5} ${y + i * 9}h${68 - x - 8}`} className="traco claro" /></g>);

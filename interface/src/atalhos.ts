@@ -5,7 +5,7 @@ const pilha: { current: Mapa }[] = [];
 let ligados = false, prefixo = "", desde = 0;
 export const ligarAtalhos = (v: boolean) => { ligados = v; };
 
-// Como no Gmail: uma tecla só, "g" ou "*" seguidos de outra. Nada disso vale enquanto se digita.
+// Uma tecla só, "g" ou "*" seguidos de outra. Nada disso vale enquanto se digita.
 document.addEventListener("keydown", (e) => {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const alvo = e.target as HTMLElement;

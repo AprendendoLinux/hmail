@@ -89,7 +89,7 @@ function Recuperar({ voltar, entrou }: { voltar: () => void; entrou: () => Promi
     return (
       <form key="pedir" onSubmit={fazer(async () => { await api("POST", "/recuperar", { email }); setPediu(true); })}>
         <h1>Recuperar a senha</h1>
-        <p>Digite o seu e-mail de segurança: o endereço de outra conta (Gmail, por exemplo) que você cadastrou no seu perfil. Mandamos para ele um link para criar uma senha nova.</p>
+        <p>Digite o seu e-mail de segurança: o endereço de outra conta (a pessoal, por exemplo) que você cadastrou no seu perfil. Mandamos para ele um link para criar uma senha nova.</p>
         <label htmlFor="seguranca">E-mail de segurança</label>
         <div className="campo"><input id="seguranca" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required /></div>
         {erro && <p className="erro" role="alert">{erro}</p>}

@@ -28,7 +28,7 @@ const cabe = (p) => p.evaluate(() => document.documentElement.scrollWidth <= inn
 const partes = {
   async rapidas() {
     const p = await entrar("rapidas"), r = await abrirRapidas(p); await p.foto("topo");
-    ok("os grupos do Gmail", (await r.locator("legend").allInnerTexts()).join() === "Densidade,Tipo de Caixa de entrada,Painel de leitura,Conversa por e-mail", (await r.locator("legend").allInnerTexts()).join());
+    ok("os grupos", (await r.locator("legend").allInnerTexts()).join() === "Densidade,Tipo de Caixa de entrada,Painel de leitura,Conversa por e-mail", (await r.locator("legend").allInnerTexts()).join());
     ok("os seis tipos de caixa", (await r.locator('input[name="r-caixa"]').count()) === 6); await r.getByLabel("Visualização de conversas").scrollIntoViewIfNeeded(); await p.foto("fim");
     const com = p.locator(".linha.com-anexos").first(), h = await altura(com); await r.getByRole("radio", { name: "Compacta" }).check(); await p.waitForTimeout(200); ok("compacta encolhe a linha e tira os anexos", h > 70 && (await altura(com)) === 30 && !(await com.locator(".linha-anexos").isVisible()), h); await p.foto("compacta"); await r.getByRole("radio", { name: "Normal" }).check(); await p.waitForTimeout(150); ok("normal", (await altura(com)) === 40); await r.getByRole("group", { name: "Densidade" }).getByRole("radio", { name: "Padrão" }).check();
     await r.getByRole("radio", { name: "Escuro" }).click(); ok("o tema muda na hora", await p.evaluate(() => document.documentElement.dataset.tema === "escuro")); await p.foto("escuro"); await r.getByRole("radiogroup", { name: "Tema" }).getByRole("radio", { name: "Padrão" }).click();

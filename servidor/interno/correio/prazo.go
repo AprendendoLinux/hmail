@@ -19,7 +19,7 @@ import (
 	"hmail/interno/banco"
 )
 
-// diasDescarte: como no Gmail, o que fica mais de 30 dias na lixeira ou no spam é excluído
+// diasDescarte: o que fica mais de 30 dias na lixeira ou no spam é excluído
 // de vez. Só muda na compilação de teste.
 var diasDescarte = "30"
 

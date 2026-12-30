@@ -76,7 +76,7 @@ function Campo({ e, qual, rotulo, focar, aoFocar }: { e: Escrita; qual: "para" |
   );
 }
 
-/** Fechado, mostra só os nomes; ao clicar, abre Para, Cc e Cco, como no Gmail. */
+/** Fechado, mostra só os nomes; ao clicar, abre Para, Cc e Cco. */
 export function Destinatarios({ e, focar, de }: { e: Escrita; focar: boolean; de?: React.ReactNode }) {
   const [aberto, setAberto] = useState(focar), [cc, setCc] = useState(false), [cco, setCco] = useState(false);
   const [alvo, setAlvo] = useState<"para" | "cc" | "cco" | "">(focar ? "para" : "");

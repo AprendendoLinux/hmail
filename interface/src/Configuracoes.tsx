@@ -5,6 +5,7 @@ import { Botao, Dialogo, Icone } from "./pecas";
 import { Perfil } from "./Perfil";
 import { aplicarTema, type Tema } from "./tema";
 import { aceitaNotificar, avisos, mudarAvisos, tocar } from "./notificar";
+import { ConfigCaixa } from "./ConfigCaixa";
 import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
 
@@ -16,10 +17,11 @@ export function Configuracoes({ aba, conta, verAtalhos, pref, mudarPref, pastas,
       <h1>Configurações</h1>
       <nav className="abas" aria-label="Seções das configurações">
         <a href="#configuracoes/geral" aria-current={aba === "geral" ? "page" : undefined}>Geral</a>
+        <a href="#configuracoes/caixa" aria-current={aba === "caixa" ? "page" : undefined}>Caixa de entrada</a>
         <a href="#configuracoes/perfil" aria-current={aba === "perfil" ? "page" : undefined}>Perfil</a>
         <a href="#configuracoes/filtros" aria-current={aba === "filtros" ? "page" : undefined}>Filtros</a>
       </nav>
-      {aba === "geral" ? <Geral {...{ verAtalhos, pref, mudarPref, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+      {aba === "geral" ? <Geral {...{ verAtalhos, pref, mudarPref, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
     </div>
   );
 }

@@ -92,6 +92,7 @@ type Conversa struct {
 	Data          time.Time      `json:"data"`
 	NaoLida       bool           `json:"naoLida"`
 	Estrela       bool           `json:"estrela"`
+	Importante    bool           `json:"importante"`
 	Anexos        bool           `json:"anexos"`
 	Arquivos      []Anexado      `json:"arquivos"` // os primeiros, para mostrar na lista
 	Rascunhos     int            `json:"rascunhos"`
@@ -121,23 +122,28 @@ type Pedido struct {
 	Pagina     int
 	Individual bool
 	Fuso       *time.Location
+	Por        int      // linhas por página; 0 é o normal
+	Secao      string   // só o que é desta seção da caixa
+	Fora       []string // menos o que já apareceu nestas
 }
 
 type Mensagem struct {
-	ID        int64      `json:"id"`
-	Conversa  int64      `json:"-"`
-	Assunto   string     `json:"assunto"`
-	De        Pessoa     `json:"de"`
-	Para      []Pessoa   `json:"para"`
-	Cc        []Pessoa   `json:"cc"`
-	Data      time.Time  `json:"data"`
-	Lida      bool       `json:"lida"`
-	Estrela   bool       `json:"estrela"`
-	Anexos    int        `json:"anexos"`
-	Nomes     []string   `json:"nomes"`              // dos anexos
-	Rascunho  string     `json:"rascunho,omitempty"` // referência, se for um rascunho
-	Previa    string     `json:"previa"`
-	Etiquetas []Etiqueta `json:"etiquetas"`
+	ID       int64     `json:"id"`
+	Conversa int64     `json:"-"`
+	Assunto  string    `json:"assunto"`
+	De       Pessoa    `json:"de"`
+	Para     []Pessoa  `json:"para"`
+	Cc       []Pessoa  `json:"cc"`
+	Data     time.Time `json:"data"`
+	Lida     bool      `json:"lida"`
+	Estrela  bool      `json:"estrela"`
+	// Importante vem da regra ou da escolha da pessoa.
+	Importante bool       `json:"importante"`
+	Anexos     int        `json:"anexos"`
+	Nomes      []string   `json:"nomes"`              // dos anexos
+	Rascunho   string     `json:"rascunho,omitempty"` // referência, se for um rascunho
+	Previa     string     `json:"previa"`
+	Etiquetas  []Etiqueta `json:"etiquetas"`
 	// Espera a hora de sair: está na pasta dos programados. Quando é nulo se a hora se perdeu.
 	Programada bool       `json:"programada,omitempty"`
 	Quando     *time.Time `json:"quando,omitempty"`
@@ -155,6 +161,8 @@ func (c *Conta) filtroVisao(visao string) (string, []any, error) {
 		return semDescarte + ` AND c.estrela`, nil, nil
 	case "todos":
 		return semDescarte, nil, nil
+	case "importante":
+		return semDescarte + ` AND ` + strings.Replace(importante, "%s", "c.mensagem_id", 1), nil, nil
 	case VisaoQualquer:
 		return `TRUE`, nil, nil
 	}
@@ -190,13 +198,36 @@ func (c *Conta) Conversas(ctx context.Context, p Pedido) (*Lista, error) {
 		onde += ` AND ` + cond
 		args = append(args, a...)
 	}
+	if len(p.Fora) > 5 {
+		return nil, ErrPedido("seções demais")
+	}
+	ss := &secoes{conta: c.ID, individual: p.Individual, vistas: map[string]string{}}
+	for i, s := range append([]string{p.Secao}, p.Fora...) {
+		if s == "" {
+			continue
+		}
+		cond, err := ss.condicao(s)
+		if err != nil {
+			return nil, err
+		}
+		if i > 0 {
+			cond = "NOT (" + cond + ")"
+		}
+		onde += ` AND ` + cond
+	}
+	de += ss.juncoes
+	args = append(ss.args, args...)
+	por := PorPagina
+	if p.Por > 0 {
+		por = min(p.Por, PorPagina)
+	}
 	col := colunaLista(p.Individual)
 	if err := c.g.BD.QueryRowContext(ctx, `SELECT COUNT(DISTINCT `+col+`) FROM `+de+` WHERE `+onde, args...).Scan(&l.Total); err != nil {
 		return nil, err
 	}
 	rs, err := c.g.BD.QueryContext(ctx, `SELECT `+col+` FROM `+de+` WHERE `+onde+`
 		GROUP BY `+col+` ORDER BY MAX(c.recebida) DESC, `+col+` DESC LIMIT ? OFFSET ?`,
-		append(args, PorPagina, (l.Pagina-1)*PorPagina)...)
+		append(args, por, (l.Pagina-1)*por)...)
 	if err != nil {
 		return nil, err
 	}
@@ -217,13 +248,13 @@ func (c *Conta) Conversas(ctx context.Context, p Pedido) (*Lista, error) {
 	if err != nil {
 		return nil, err
 	}
-	por := map[int64][]Mensagem{}
+	grupos := map[int64][]Mensagem{}
 	for _, m := range ms {
-		por[m.Conversa] = append(por[m.Conversa], m)
+		grupos[m.Conversa] = append(grupos[m.Conversa], m)
 	}
 	for _, id := range ids {
-		if len(por[id]) > 0 {
-			l.Conversas = append(l.Conversas, resumir(id, por[id]))
+		if len(grupos[id]) > 0 {
+			l.Conversas = append(l.Conversas, resumir(id, grupos[id]))
 		}
 	}
 	if p.Visao == Programados { // o próximo a sair vem primeiro
@@ -244,6 +275,7 @@ func resumir(id int64, ms []Mensagem) Conversa {
 	for _, m := range ms {
 		x.NaoLida = x.NaoLida || !m.Lida
 		x.Estrela = x.Estrela || m.Estrela
+		x.Importante = x.Importante || m.Importante
 		x.Anexos = x.Anexos || m.Anexos > 0
 		for _, n := range m.Nomes {
 			// O mesmo arquivo encaminhado ou respondido aparece uma vez só.
@@ -281,9 +313,9 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 	if individual {
 		col = "m.id"
 	}
-	rs, err := c.g.BD.QueryContext(ctx, `SELECT m.id, `+col+`, m.assunto, m.de_nome, m.de_email, m.para, m.cc, m.recebida, m.lida, m.estrela, m.anexos, m.previa, m.nomes_anexos,
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT m.id, `+col+`, m.assunto, m.de_nome, m.de_email, m.para, m.cc, m.recebida, m.lida, m.estrela, COALESCE(i.sim, FALSE), m.anexos, m.previa, m.nomes_anexos,
 		p.id, p.caminho, p.papel, p.cor, p.uidvalidity, c.uid
-		FROM mensagens m JOIN copias c ON c.mensagem_id = m.id JOIN pastas p ON p.id = c.pasta_id
+		FROM mensagens m JOIN copias c ON c.mensagem_id = m.id JOIN pastas p ON p.id = c.pasta_id LEFT JOIN importancia i ON i.mensagem_id = m.id
 		WHERE m.conta_id = ? AND `+col+` IN (`+banco.Marcas(len(ids), 0)+`)
 		ORDER BY m.recebida, m.id, p.papel, p.caminho`, append([]any{c.ID}, banco.Args(ids)...)...)
 	if err != nil {
@@ -298,7 +330,7 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 		var para, cc []byte
 		var nomes string
 		var val, uid uint32
-		if err := rs.Scan(&m.ID, &m.Conversa, &m.Assunto, &m.De.Nome, &m.De.Email, &para, &cc, &m.Data, &m.Lida, &m.Estrela, &m.Anexos, &m.Previa, &nomes,
+		if err := rs.Scan(&m.ID, &m.Conversa, &m.Assunto, &m.De.Nome, &m.De.Email, &para, &cc, &m.Data, &m.Lida, &m.Estrela, &m.Importante, &m.Anexos, &m.Previa, &nomes,
 			&e.ID, &e.Nome, &e.Papel, &e.Cor, &val, &uid); err != nil {
 			return nil, err
 		}

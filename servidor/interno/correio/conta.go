@@ -102,6 +102,7 @@ type Conta struct {
 	sinc, uso, procura, escrita conexao
 	rascunhomu                  sync.Mutex        // um salvamento de rascunho por vez
 	envios                      map[string]*envio // esperando o prazo de desfazer; protegido por mu
+	classificada                int64             // até que mensagem a regra de importância já passou; protegido por bdmu
 	bdmu                        sync.Mutex        // escritas no índice, uma por vez
 	gatilho                     chan struct{}
 	parar                       context.CancelFunc

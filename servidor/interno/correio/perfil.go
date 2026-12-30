@@ -27,7 +27,10 @@ type Preferencias struct {
 	Assinaturas        []Assinatura `json:"assinaturas"`
 	AssinaturaNova     string       `json:"assinaturaNova"`
 	AssinaturaResposta string       `json:"assinaturaResposta"`
-	Tema               string       `json:"tema"`    // claro | escuro | auto
+	Tema               string       `json:"tema"`      // claro | escuro | auto
+	Densidade          string       `json:"densidade"` // padrao | normal | compacta
+	Leitura            string       `json:"leitura"`   // painel de leitura: sem | direita | abaixo
+	Caixa              CaixaEntrada `json:"caixa"`
 	Atalhos            bool         `json:"atalhos"` // atalhos de teclado
 	Imagens            bool         `json:"imagens"` // sempre exibir as imagens de fora
 	Remetentes         []Pessoa     `json:"remetentes"`
@@ -36,7 +39,7 @@ type Preferencias struct {
 }
 
 func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
-	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Remetentes: []Pessoa{}, ResponderDoMesmo: true}
+	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true}
 	var j []byte
 	var agrupar bool
 	var nome string
@@ -59,6 +62,12 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 	}
 	if !slices.Contains([]string{"claro", "escuro", "auto"}, p.Tema) {
 		return ErrPedido("tema desconhecido")
+	}
+	if !slices.Contains([]string{"padrao", "normal", "compacta"}, p.Densidade) || !slices.Contains([]string{"sem", "direita", "abaixo"}, p.Leitura) {
+		return ErrPedido("opção desconhecida")
+	}
+	if err := p.Caixa.conferir(); err != nil {
+		return err
 	}
 	for i := range p.Remetentes {
 		p.Remetentes[i].Nome = limpar(p.Remetentes[i].Nome, 200)

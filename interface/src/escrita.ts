@@ -113,7 +113,9 @@ export class Escrita {
   reviver(salvar: boolean) { this.morta = false; this.giro++; if (salvar) this.tocar(); }
 
   async subir(arquivos: File[], pronto?: (a: Anexo) => void) {
+    let fila = Promise.resolve(); // as fotos entram no texto na ordem escolhida, e não na ordem em que terminam de subir
     for (const f of arquivos) {
+      const antes = fila;
       const x: Envio = { chave: ++seq, nome: f.name || "imagem.png", tamanho: f.size, feito: 0 };
       if (!pronto) this.mostrar({ anexos: [...this.anexos, x] });
       x.pronto = new Promise((ok) => {
@@ -124,7 +126,7 @@ export class Escrita {
         r.onload = () => {
           let j: Anexo & { erro?: string } | undefined;
           try { j = JSON.parse(r.responseText); } catch { /* resposta de um intermediário */ }
-          if (r.status === 200 && j) { x.anexo = j; if (pronto) pronto(j); else this.mudar({}); }
+          if (r.status === 200 && j) { const a = j; x.anexo = a; if (pronto) { antes.then(() => { pronto(a); ok(); }); return; } this.mudar({}); }
           else { x.erro = j?.erro ?? "não foi possível enviar"; this.mostrar({}); }
           ok();
         };
@@ -132,6 +134,7 @@ export class Escrita {
         x.cancelar = () => { r.abort(); ok(); };
         r.send(f);
       });
+      fila = Promise.all([antes, x.pronto]).then(() => {});
     }
   }
   tirar(x: Envio) { if (!x.anexo) x.cancelar?.(); this.mudar({ anexos: this.anexos.filter((a) => a !== x) }); }

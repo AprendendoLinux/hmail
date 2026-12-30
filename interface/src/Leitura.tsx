@@ -15,10 +15,10 @@ import { lerEnderecos } from "./Destinatarios";
 import { dataCompleta, dataLista, dataMensagem, dataProgramada, nomeDe, tamanho } from "./util";
 
 interface Props {
-  id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; levar: (cs: Conversa[], destino: string) => void; perguntar: (p: Pergunta) => void; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
+  aoLado: boolean; id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; levar: (cs: Conversa[], destino: string) => void; perguntar: (p: Pergunta) => void; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
 }
 
-export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, levar, perguntar, resumo, vizinhas, link }: Props) {
+export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, levar, perguntar, resumo, vizinhas, link }: Props) {
   const [ms, setMs] = useState<Mensagem[]>();
   const [abertas, setAbertas] = useState<Set<number>>();
   const [erro, setErro] = useState("");
@@ -43,7 +43,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
     if (!ms?.length) return resumo;
     const etiquetas = ms.flatMap((m) => m.etiquetas).filter((e, i, t) => t.findIndex((x) => x.id === e.id) === i);
     const u = ms[ms.length - 1];
-    return { id, assunto: ms[0].assunto, previa: u.previa, data: u.data, naoLida: ms.some((m) => !m.lida), estrela: ms.some((m) => m.estrela), anexos: ms.some((m) => m.anexos > 0), arquivos: [], rascunhos: ms.filter((m) => m.rascunho).length,
+    return { id, assunto: ms[0].assunto, previa: u.previa, data: u.data, naoLida: ms.some((m) => !m.lida), estrela: ms.some((m) => m.estrela), importante: ms.some((m) => m.importante), anexos: ms.some((m) => m.anexos > 0), arquivos: [], rascunhos: ms.filter((m) => m.rascunho).length,
       quantas: ms.length, participantes: ms.map((m) => ({ ...m.de, naoLida: !m.lida })), para: u.para, etiquetas };
   }, [ms, resumo, id]);
 
@@ -97,7 +97,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
   return (
     <article className="leitura">
       <div className="barra">
-        <Botao n="arrow_back" dica="Voltar" onClick={() => (location.hash = voltar)} />
+        <Botao n={aoLado ? "close" : "arrow_back"} dica={aoLado ? "Fechar a conversa" : "Voltar"} onClick={() => (location.hash = voltar)} />
         {conversa && ms && <AcoesConversa visao={visao} conversas={[conversa]} pastas={pastas} fazer={fazer} levar={(d) => levar([conversa], d)} filtrar={() => filtrar([conversa])} />}
         <span className="espaco" />
         <div className="paginas">
@@ -237,6 +237,16 @@ function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; re
     const medir = () => { if (ref.current) ref.current.style.height = Math.ceil(d.body.getBoundingClientRect().height + (d.documentElement.scrollWidth > d.documentElement.clientWidth ? 18 : 2)) + "px"; };
     medir();
     new ResizeObserver(medir).observe(d.body);
+    // Como no Gmail: a imagem que veio dentro da mensagem abre no visualizador, menos se for um link.
+    const daqui = new Map(corpo.partes.map((p) => [`${location.origin}/api/mensagens/${id}/partes/${p.n}`, p]));
+    const fotos = [...d.querySelectorAll<HTMLImageElement>("img[src]")].filter((i) => daqui.has(i.src) && !i.closest("a[href]"));
+    const arquivos = [...new Set(fotos.map((i) => i.src))].map((u): Arquivo => { const p = daqui.get(u)!; return { url: u, nome: p.nome || "imagem", tipo: p.tipo, tamanho: p.tamanho }; });
+    for (const i of fotos) {
+      const abrir = () => verArquivos(arquivos, arquivos.findIndex((a) => a.url === i.src)), nome = daqui.get(i.src)!.nome;
+      i.style.cursor = "pointer"; i.tabIndex = 0; i.setAttribute("role", "button"); i.setAttribute("aria-label", `Ver ${i.alt || nome || "imagem"}`);
+      i.addEventListener("click", abrir);
+      i.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); abrir(); } });
+    }
     // Clicar no texto não pode desligar os atalhos do teclado.
     d.addEventListener("keydown", (e) => { if (!document.dispatchEvent(new KeyboardEvent("keydown", e))) e.preventDefault(); });
     d.addEventListener("click", (e) => {

@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.12.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.13.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -29,7 +29,9 @@ Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Rod
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
 - **Tempo real:** o Dovecot avisa as mudanças de todas as pastas (NOTIFY), e o Hmail refaz a assinatura a cada atividade, porque o Dovecot para de avisar quando troca o diário do índice; uma ronda (a cada 20 s com alguém usando) cobre avisos perdidos e religa conexões que congelaram.
 - **Aviso de mensagem nova:** cada pessoa liga a notificação na área de trabalho e o som em *Configurações > Geral*, em cada navegador. Funciona com o Hmail aberto em alguma aba e exige HTTPS.
-- **Conversas ou mensagens individuais:** cada pessoa escolhe em *Configurações > Geral*.
+- **Conversas ou mensagens individuais:** cada pessoa escolhe em *Configurações > Geral* ou nas Configurações Rápidas.
+- **Configurações Rápidas (engrenagem):** densidade, tema, tipo de Caixa de entrada (padrão, importantes, não lidas ou com estrela primeiro, caixa prioritária e várias caixas), painel de leitura à direita ou abaixo e visualização de conversas.
+- **Importância:** regra simples, sem inteligência artificial. É importante o que vem de alguém para quem a pessoa já escreveu ou de uma conversa em que ela participa, menos listas e avisos automáticos. Marcar ou desmarcar vale também para as próximas daquele remetente. Fica só no Hmail (tabelas `importancia` e `importancia_de`), não aparece no Outlook.
 - **Senha:** fica cifrada na sessão com uma chave que depende do cookie do navegador e do `HMAIL_SEGREDO`.
 - **E-mail em HTML é tratado como hostil:** limpeza (DOMPurify), quadro sem scripts e CSP. Imagens de fora só com permissão e sempre pelo proxy do Hmail.
 
@@ -50,6 +52,7 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 ## Anexos
 
 - Cada anexo tem um cartão com a miniatura da primeira página. Clicar nele, ou na ficha da lista, abre o visualizador em tela cheia: páginas, zoom, busca no PDF, impressão e as setas para passar de um anexo a outro.
+- Clicar numa imagem do corpo da mensagem também a abre no visualizador, a não ser que ela seja um link.
 - Mostra PDF (inclusive com senha), imagens, Word (`.docx`), Excel (`.xlsx`), CSV, textos, vídeo e áudio. Os outros tipos oferecem o download.
 - Tudo é aberto no navegador da pessoa; nenhum arquivo vai para serviços de fora. Scripts dentro de PDF, HTML, SVG ou documentos não rodam.
 - O Hmail não procura vírus: isso é com o servidor de e-mail.
@@ -140,6 +143,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
 | `teste/admin.mjs MOTOR [partes]` | O painel, a notificação e o som pela interface. Partes: `painel,celular,notificacao`. O início do arquivo explica o código |
 | `python3 teste/desempenho.py` | Primeira carga e tempo das consultas (caixa `carga`) |
+| `python3 teste/caixa.py` | Seções da Caixa de entrada (nada se repete nem se perde), importância e preferências, com a Lia |
+| `teste/caixa.mjs MOTOR [partes]` | Configurações Rápidas, tipos de caixa, painel de leitura e imagem que abre ao clicar. Partes: `rapidas,secoes,prioritaria,varias,direita,abaixo,imagem,celular` |
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
 A senha das contas de teste está em `dados/senha-contas-teste`.

@@ -276,6 +276,8 @@ func (t *tradutor) folha(n *busca.No) string {
 			return "m.lida"
 		case "starred", "com-estrela", "estrela":
 			return "m.estrela"
+		case "important", "importante":
+			return strings.Replace(importante, "%s", "m.id", 1)
 		}
 		return t.lugar(v)
 	case "em", "marcador":

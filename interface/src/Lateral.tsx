@@ -7,11 +7,11 @@ import { CORES } from "./util";
 /** Onde dá para soltar uma conversa arrastada, além dos marcadores. */
 const SOLTA = ["entrada", "estrela", "spam", "lixeira"];
 const itens: [string, string, string][] = [
-  ["entrada", "Caixa de entrada", "inbox"], ["estrela", "Com estrela", "star"], ["enviados", "Enviados", "send"], ["programados", "Programados", "schedule_send"], ["rascunhos", "Rascunhos", "draft"],
+  ["entrada", "Caixa de entrada", "inbox"], ["estrela", "Com estrela", "star"], ["importante", "Importante", "label_important"], ["enviados", "Enviados", "send"], ["programados", "Programados", "schedule_send"], ["rascunhos", "Rascunhos", "draft"],
   ["todos", "Todos os e-mails", "all_inbox"], ["spam", "Spam", "report"], ["lixeira", "Lixeira", "delete"],
 ];
 
-export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas: Pasta[]; visao: string; contatos: boolean; avisar: (t: string) => void; estreita: boolean }) {
+export function Lateral({ pastas, visao, contatos, avisar, estreita, importantes }: { importantes: boolean; pastas: Pasta[]; visao: string; contatos: boolean; avisar: (t: string) => void; estreita: boolean }) {
   const [novo, setNovo] = useState<{ pai: number; edita?: Pasta }>(), [apaga, setApaga] = useState<Pasta>();
   const { nova } = useEscrever();
   const [fechados, setFechados] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem("hmail.fechados") ?? "[]")));
@@ -51,6 +51,7 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita }: { pastas:
       {itens.map(([v, nome, ic]) => {
         const p = conta(v);
         if (v === "programados" && !p?.total && visao !== v) return null; // só aparece quando há algum
+        if (v === "importante" && !importantes && visao !== v) return null;
         const n = v === "rascunhos" || v === "programados" ? p?.total ?? 0 : v === "entrada" || v === "spam" ? p?.naoLidas ?? 0 : 0;
         return item(v, nome, ic, n, v === "entrada" && n > 0);
       })}

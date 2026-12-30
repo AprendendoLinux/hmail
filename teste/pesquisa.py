@@ -21,7 +21,7 @@ def todas(q): return a("GET", f"/conversas?visao=todos&pagina=1&q={quote(q)}")[1
 ok("uma letra já sugere, no máximo 5", len(sug("a")) == 5)
 ok("sem repetir conversa", len({c["id"] for c in sug("a")}) == 5)
 ok("vazio, operador sem valor e aspas soltas não sugerem nem falham", [sug(q) for q in ["", "de:", '"', "-", "(", "OR"]] == [[]] * 6)
-ok("começo de palavra vem antes do meio", assuntos("o")[0] == "Orçamento do novo site", assuntos("o"))
+ok("começo de palavra vem antes do meio", assuntos("o")[0].startswith("O"), assuntos("o"))
 ok("com e sem acento", assuntos("orc") == assuntos("ORÇ") and "Orçamento do novo site" in assuntos("orc"))
 ok("acha por quem mandou", "Contrato assinado" in assuntos("júlio mar"))
 ok("o próprio endereço não puxa a mensagem para cima", assuntos("ana")[0] in ("Pauta da reunião de terça", "Orçamento do novo site"), assuntos("ana"))

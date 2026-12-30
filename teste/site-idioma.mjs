@@ -1,0 +1,11 @@
+// Idioma do site (127.0.0.1:20002): o do navegador na primeira visita e a troca pelas bandeiras.
+// node teste/site-idioma.mjs [chromium|firefox|webkit]
+import * as pw from "playwright"; const B="http://127.0.0.1:20002"; let f=0; const ok=(n,v,x="")=>{ if(!v) f++; console.log(v?"  ok ":"FALHOU",n,v?"":x); };
+const b=await pw[process.argv[2]||"chromium"].launch();
+for(const [l,fim] of [["pt-BR","/"],["pt-PT","/"],["en-US","/en/"],["en-GB","/en/"],["de-DE","/en/"]]){ const c=await b.newContext({locale:l}),p=await c.newPage(); await p.goto(B+"/"); ok("navegador em "+l,new URL(p.url()).pathname===fim,p.url()); await c.close(); }
+const c=await b.newContext({locale:"en-US"}),p=await c.newPage(); await p.goto(B+"/instalacao/#senhas"); ok("link com parte da página vai para o inglês na mesma parte",p.url()===B+"/en/install/#senhas",p.url());
+await p.getByRole("link",{name:"Português (Brasil)"}).click(); await p.getByRole("heading",{name:"Instalar pelo Portainer"}).waitFor(); await p.waitForFunction(()=>!location.search); ok("bandeira do Brasil: português, na mesma parte e sem sobra no endereço",p.url()===B+"/instalacao/#senhas",p.url());
+await p.goto(B+"/"); ok("a escolha fica guardada",p.url()===B+"/"&&await p.locator("html").getAttribute("lang")==="pt-BR",p.url());
+await p.getByRole("link",{name:"English (US)"}).click(); await p.getByRole("heading",{name:"The webmail designed for mailcow"}).waitFor(); await p.waitForFunction(()=>!location.search); ok("bandeira dos Estados Unidos: inglês",p.url()===B+"/en/",p.url());
+await p.goto(B+"/uso/"); ok("e o manual abre em inglês",p.url()===B+"/en/guide/",p.url()); await p.goto(B+"/en/install/"); const cp=p.getByRole("button",{name:"Copy"}).first(); await cp.click(); await p.waitForTimeout(200); ok("botão de copiar em inglês",/Copied|Select and copy/.test(await p.locator(".bloco button").first().innerText()),await p.locator(".bloco button").first().innerText());
+const s=await b.newContext({locale:"en-US",javaScriptEnabled:false}),q=await s.newPage(); await q.goto(B+"/"); await q.getByRole("link",{name:"Português (Brasil)"}).click(); ok("funciona sem scripts",await q.locator("html").getAttribute("lang")==="pt-BR"); await b.close(); console.log(f,"falhas");

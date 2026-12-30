@@ -3,6 +3,7 @@ import { useEscuro } from "./tema";
 import { corPessoa, rotulo, useFora } from "./util";
 import { useFoto } from "./avatares";
 import type { Etiqueta } from "./api";
+import { tr } from "./idioma";
 
 const arquivos = import.meta.glob<string>([
   "/node_modules/@material-symbols/svg-400/outlined/{inbox,star,star-fill,send,draft,all_inbox,report,delete,label,label-fill,edit,menu,search,close,refresh,more_vert,archive,mark_email_unread,mark_email_read,chevron_left,chevron_right,arrow_back,check_box,check_box_outline_blank,indeterminate_check_box,attach_file,download,contacts,mail,add,logout,move_to_inbox,image,arrow_drop_down,visibility,visibility_off,check,phone,description,picture_as_pdf,person_add,inbox-fill,send-fill,draft-fill,report-fill,delete-fill,all_inbox-fill,contacts-fill,mail-fill,business,notes,tune,settings,filter_alt,undo,redo,schedule_send,schedule_send-fill,event,print,photo_camera,key,shield,alternate_email,computer,keyboard,manage_accounts,dashboard,language,dns,group,admin_panel_settings,api,bolt,check_circle-fill,error-fill,do_not_disturb_on,format_size,format_bold,format_italic,format_underlined,format_color_text,format_align_left,format_align_center,format_align_right,format_list_numbered,format_list_bulleted,format_indent_decrease,format_indent_increase,format_quote,strikethrough_s,format_clear,match_case,link,mood,add_photo_alternate,ink_pen,minimize,open_in_full,close_fullscreen,open_in_new,reply,reply_all,forward,folder_zip,table,movie,music_note,more_horiz,code,drive_file_move,drag_indicator,delete_forever,radar,history,attachment,fullscreen,fullscreen_exit,remove,youtube_searched_for,left_panel_close,left_panel_open,image-fill,slideshow,label_important,label_important-fill,keyboard_arrow_up,keyboard_arrow_down,help,vertical_split,horizontal_split,view_headline,format_color_text,vignette,blur_on}.svg",
@@ -14,10 +15,13 @@ export function Icone({ n, t = 20 }: { n: string; t?: number }) {
   return <svg className="icone" width={t} height={t} viewBox="0 -960 960 960" aria-hidden="true"><path d={icones[n]} fill="currentColor" /></svg>;
 }
 
+/** Nas barras de ações, a pessoa pode preferir palavras a ícones. No celular ficam os ícones. */
+export const ComTexto = createContext(false);
 export function Botao({ n, dica, onClick, desligado, className = "", t }: { n: string; dica: string; onClick?: () => void; desligado?: boolean; className?: string; t?: number }) {
+  const texto = useContext(ComTexto);
   return (
-    <button type="button" className={"redondo " + className} aria-label={dica} data-dica={dica} disabled={desligado}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick?.(); }}><Icone n={n} t={t} /></button>
+    <button type="button" className={"redondo " + (texto ? "com-texto " : "") + className} aria-label={dica} data-dica={texto ? undefined : dica} disabled={desligado}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick?.(); }}><Icone n={n} t={t} />{texto && <span>{dica}</span>}</button>
   );
 }
 
@@ -47,7 +51,7 @@ export function Chip({ e, tirar }: { e: Etiqueta; tirar?: () => void }) {
   return (
     <span className={"chip cor-" + (e.cor || "padrao")} title={nome}>
       <span className="chip-nome">{nome.split("/").pop()}</span>
-      {tirar && <button type="button" aria-label={`Remover o marcador ${nome}`} onClick={tirar}><Icone n="close" t={14} /></button>}
+      {tirar && <button type="button" aria-label={tr`Remover o marcador ${nome}`} onClick={tirar}><Icone n="close" t={14} /></button>}
     </span>
   );
 }
@@ -66,13 +70,13 @@ export function tipoDeArquivo(nome: string, tipo = ""): [string, string] {
 }
 
 export function Marca({ grande }: { grande?: boolean }) {
-  return <span className={"marca" + (grande ? " grande" : "")}><img src="/hmail.svg" alt="" /><span>Hmail</span></span>;
+  return <span className={"marca" + (grande ? " grande" : "")}><img src="/hmail.svg" alt="" /><span>{"Hmail"}</span></span>;
 }
 
 export function Rodape({ versao }: { versao: string }) {
   return (
-    <footer className="rodape">Hmail - Versão {versao} - Desenvolvido por{" "}
-      <a href="https://henrique.tec.br" target="_blank" rel="noopener noreferrer">Henrique Fagundes</a></footer>
+    <footer className="rodape">{tr("Hmail - Versão")} {versao} {tr("- Desenvolvido por")}{" "}
+      <a href="https://henrique.tec.br" target="_blank" rel="noopener noreferrer">{"Henrique Fagundes"}</a></footer>
   );
 }
 

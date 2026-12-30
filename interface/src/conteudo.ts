@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import type { Corpo, Parte } from "./api";
 import { escapar } from "./citacao";
+import { tr } from "./idioma";
 
 /**
  * O HTML do e-mail é tratado como hostil, em três camadas: DOMPurify tira o que é ativo;
@@ -49,7 +50,7 @@ function recolherCitacao(html: string) {
   if (!q || /^\s*-{5,}/.test(q.textContent ?? "")) return html;
   const antes = d.createRange(); antes.setStart(d.body, 0); antes.setEndBefore(q);
   if (!antes.toString().trim() && !antes.cloneContents().querySelector("img")) return html;
-  const x = d.createElement("details"), s = d.createElement("summary"); s.title = "Mostrar conteúdo cortado"; s.textContent = "•••";
+  const x = d.createElement("details"), s = d.createElement("summary"); s.title = tr("Mostrar conteúdo cortado"); s.textContent = "•••";
   q.replaceWith(x); x.append(s, q);
   return d.documentElement.outerHTML;
 }
@@ -63,7 +64,7 @@ function textoEmHTML(t: string) {
   const temCitacao = ls.slice(f).some((l) => /^\s*>/.test(l));
   if (temCitacao && f > 0 && /(escreveu|wrote):\s*$/.test(ls[f - 1])) f--;
   const cita = temCitacao && f > 0 ? ls.slice(f).join("\n") : "";
-  return `<div class="tx">${link((cita ? ls.slice(0, f) : ls).join("\n").trimEnd())}</div>` + (cita ? `<details><summary title="Mostrar o texto citado">•••</summary><div class="tx cit">${link(cita)}</div></details>` : "");
+  return `<div class="tx">${link((cita ? ls.slice(0, f) : ls).join("\n").trimEnd())}</div>` + (cita ? `<details><summary title="${tr("Mostrar o texto citado")}">•••</summary><div class="tx cit">${link(cita)}</div></details>` : "");
 }
 
 export const permitidos = () => new Set<string>(JSON.parse(localStorage.getItem("hmail.imagens") ?? "[]"));
@@ -74,7 +75,7 @@ export const mostraImagens = (id: number, remetente: string, spam: boolean, semp
 
 /** O corpo pronto para mostrar, seja HTML ou texto, e quantas imagens de fora ficaram bloqueadas. */
 export function corpoLimpo(corpo: Corpo, id: number, imagens: boolean) {
-  const r = corpo.html.trim() ? preparar(corpo.html, id, corpo.partes, imagens) : { limpo: textoEmHTML(corpo.texto || "(mensagem sem texto)"), bloqueadas: 0 };
+  const r = corpo.html.trim() ? preparar(corpo.html, id, corpo.partes, imagens) : { limpo: textoEmHTML(corpo.texto || tr("(mensagem sem texto)")), bloqueadas: 0 };
   // O corpo do e-mail vira um bloco, para manter a cor de fundo e o estilo dele.
   const html = r.limpo.replace(/<\/?(html|head|body)\b[^>]*>/gi, (t) => (/^<body/i.test(t) ? t.replace(/^<body/i, "<div data-corpo") : /^<\/body/i.test(t) ? "</div>" : ""));
   return { html, bloqueadas: r.bloqueadas };

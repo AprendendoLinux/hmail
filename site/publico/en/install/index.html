@@ -1,0 +1,236 @@
+<!--#set var="titulo" value="Install Hmail with Portainer" --><!--#set var="resumo" value="From the stack in Portainer to the first person signing in: one text to paste, an address with HTTPS, the administrator panel, updates and backups." --><!--#set var="caminho" value="/en/install/" --><!--#set var="outra" value="/instalacao/" --><!--#set var="pagina" value="instalacao" -->
+<!--#include virtual="/partes/topo-en.html" -->
+<div class="manual">
+<details class="indice" open><summary>In this guide</summary><ol>
+<li><a href="#antes">Before you start</a></li><li><a href="#stack">1. Create the stack</a></li><li><a href="#endereco">2. Address with HTTPS</a></li><li><a href="#painel">3. First access to the panel</a></li><li><a href="#servidor">4. Connect to mailcow</a></li><li><a href="#senhas">5. Password change and recovery</a></li><li><a href="#mailcow">6. Settings in mailcow</a></li><li><a href="#conferir">7. Check</a></li><li><a href="#atualizar">Update and roll back</a></li><li><a href="#copia">Backup</a></li><li><a href="#terminal">Without Portainer</a></li><li><a href="#variaveis">Variables</a></li><li><a href="#problemas">Common problems</a></li>
+</ol></details>
+<article>
+<main id="conteudo">
+<h1>Install with Portainer</h1>
+<p class="abre">You paste a text into Portainer, point an address at it and do the rest in the browser, in the Hmail panel. Nothing changes in your mailcow installation: Hmail talks to it from the outside, like an email program.</p>
+
+<h2 id="antes">Before you start</h2>
+<ul>
+<li>A working <b>mailcow</b>. Hmail was tested with versions 2026-12a and 2026-12b.</li>
+<li><b>Portainer</b>, on the same server as mailcow or on another one. Don't use it? See <a href="#terminal">Without Portainer</a>.</li>
+<li>An address for the webmail, such as <code>webmail.example.com</code>, with its DNS pointing to the server.</li>
+<li>About 600 MB of free memory, almost all of it for the database.</li>
+</ul>
+
+<h2 id="stack">1. Create the stack</h2>
+<p>In Portainer, open your server, go to <b>Stacks</b> and click <b>Add stack</b>. Name it <code>hmail</code>, leave it on <b>Web editor</b> and paste this text:</p>
+<div class="bloco"><span>hmail stack</span><pre><code>services:
+  hmail:
+    image: ghcr.io/aprendendolinux/hmail:0.16.0
+    container_name: hmail
+    restart: unless-stopped
+    stop_grace_period: 50s   # finishes sending what is in progress before stopping
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      banco:
+        condition: service_healthy
+    networks: [interna, proxy]
+    environment:
+      TZ: Etc/UTC
+      HMAIL_SEGREDO: "CHANGE_THE_SECRET"
+      DBSERVER: "banco"
+      DBPORT: "3306"
+      DBNAME: "hmail"
+      DBUSER: "hmail"
+      DBPASSWD: "CHANGE_THE_PASSWORD"
+
+  banco:
+    image: mysql:8.4
+    container_name: hmail-banco
+    restart: unless-stopped
+    networks: [interna]
+    volumes:
+      - /srv/hmail/banco:/var/lib/mysql
+    environment:
+      MYSQL_DATABASE: hmail
+      MYSQL_USER: hmail
+      MYSQL_PASSWORD: "CHANGE_THE_PASSWORD"
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u hmail --password=$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+networks:
+  interna:
+  proxy:
+    external: true
+    name: CHANGE_THE_NETWORK
+</code></pre></div>
+<figure><img src="/img/en/portainer-stack.webp" width="2000" height="1750" loading="lazy" alt="Portainer screen for creating a stack, with the name hmail and the text pasted in the editor"></figure>
+<p>Before creating it, change the three values that start with <code>CHANGE</code>, as explained below. In <code>TZ</code> you can put your time zone, such as <code>America/New_York</code>.</p>
+<h3>The secret</h3>
+<p>It is the key that protects the passwords Hmail stores. It has to be long and impossible to guess, so let the server draw it:</p>
+<ol>
+<li>Open the server's terminal, over SSH. A Linux or Mac computer works too.</li>
+<li>Run this command:
+<div class="bloco"><pre><code>openssl rand -hex 32
+</code></pre></div></li>
+<li>It answers with a line of 64 letters and numbers, similar to <code>9f2c41…e07b</code>. Copy the whole line.</li>
+<li>In the stack, delete <code>CHANGE_THE_SECRET</code> and paste the line in its place, keeping the quotes:
+<div class="bloco"><pre><code>HMAIL_SEGREDO: "PASTE_THE_LINE_HERE"
+</code></pre></div></li>
+</ol>
+<p>The result is different each time the command runs. Once Hmail is up, don't change the secret again.</p>
+<h3>The database password</h3>
+<p>Run <code>openssl rand -hex 32</code> again and use the new result in place of <code>CHANGE_THE_PASSWORD</code>. It appears in <b>two places</b>, in <code>DBPASSWD</code> and in <code>MYSQL_PASSWORD</code>, and must be the same in both.</p>
+<h3>The proxy network</h3>
+<p>In place of <code>CHANGE_THE_NETWORK</code>, put the Docker network where your proxy is, the program that handles HTTPS. If the server only has mailcow, it is <code>mailcowdockerized_mailcow-network</code>. If you use Nginx Proxy Manager, open its container in <b>Containers</b>: the name is at the end of the page, under <b>Connected Networks</b>.</p>
+<h3>Create</h3>
+<p>With the three values changed, click <b>Deploy the stack</b>. The first time takes a minute or two, until the database is ready. Hmail creates the tables by itself. In <b>Containers</b>, <code>hmail</code> and <code>hmail-banco</code> should appear as <b>healthy</b>.</p>
+<div class="nota"><p>Keep a copy of this text, already filled in, outside the server. Without <code>HMAIL_SEGREDO</code>, the panel has to be set up again. And the database password can only be chosen before the first run: changing only the stack doesn't change the password inside MySQL.</p></div>
+
+<h2 id="endereco">2. Give it an address with HTTPS</h2>
+<p>Choose the path that matches your server.</p>
+<h3>I use Nginx Proxy Manager</h3>
+<ol>
+<li>In <b>Hosts</b>, <b>Proxy Hosts</b>, create one for <code>webmail.example.com</code>.</li>
+<li>Destination: <code>http</code>, <code>hmail</code>, port <code>8080</code>.</li>
+<li>In the <b>SSL</b> tab, request a certificate and turn on <b>Force SSL</b>.</li>
+</ol>
+<h3>I only have mailcow on this server</h3>
+<p>mailcow itself works as the proxy. On the server, create this file with your address:</p>
+<div class="bloco"><span>/opt/mailcow-dockerized/data/conf/nginx/hmail.conf</span><pre><code>server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  server_name webmail.example.com;
+
+  ssl_certificate /etc/ssl/mail/cert.pem;
+  ssl_certificate_key /etc/ssl/mail/key.pem;
+  client_max_body_size 40m;
+
+  location / {
+    resolver 127.0.0.11 valid=30s;
+    set $hmail http://hmail:8080;
+    proxy_pass $hmail;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 1h;
+  }
+}
+</code></pre></div>
+<p>Then add the address to mailcow's certificate and reload:</p>
+<div class="bloco"><pre><code>cd /opt/mailcow-dockerized
+# in mailcow.conf: ADDITIONAL_SAN=webmail.example.com
+nano mailcow.conf
+docker compose up -d
+docker compose restart nginx-mailcow
+</code></pre></div>
+<h3>I use another proxy</h3>
+<p>It must pass on the original <code>Host</code> and <code>X-Forwarded-For</code>, accept 40 MB bodies and not buffer the responses before delivering them, because of the new message notices.</p>
+
+<h2 id="painel">3. Enter the panel for the first time</h2>
+<ol>
+<li>Open <code>https://webmail.example.com/admin</code>. The panel asks for a code that only the person who manages the server can see.</li>
+<li>In Portainer, in <b>Containers</b>, open <code>hmail</code> and click <b>Logs</b>. The code is at the end of a line, after <code>codigo=</code>.</li>
+<li>Enter the code and create your username and password. This account is only for the panel, separate from the mailboxes.</li>
+</ol>
+<figure><img src="/img/en/painel-codigo.webp" width="2000" height="1440" loading="lazy" alt="First access to the panel, asking for the code"></figure>
+<p>From here on, everything is done in the panel and applies right away, without touching the stack.</p>
+
+<h2 id="servidor">4. Connect to mailcow</h2>
+<h3>Mail server</h3>
+<p>Enter mailcow's address, such as <code>https://mail.example.com</code>, and click <b>Fill in everything</b>. Test each line and save.</p>
+<figure><img src="/img/en/painel-servidor.webp" width="2000" height="1180" loading="lazy" alt="Mail server in the panel, with the tests passed"><figcaption>Use mailcow's public name: it is the one in the certificate.</figcaption></figure>
+<h3>Domains</h3>
+<p>Connect each webmail address to an email domain. At <code>webmail.example.com</code>, a person types just <code>maria</code> and signs in as <code>maria@example.com</code>. To serve another company, add its address here and in the proxy.</p>
+<h3>Security</h3>
+<p>Click <b>Detect</b> and save. Hmail finds your proxy's network on its own, and Cloudflare too, if the site goes through it. That way it sees each person's real address, and someone who gets the password wrong many times is blocked without affecting the others. On this screen you also choose how many errors block. Cloudflare doesn't need an API key.</p>
+<figure><img src="/img/en/painel-seguranca.webp" width="2000" height="1980" loading="lazy" alt="Security screen of the panel, with blocking for wrong passwords, the Detect button and the Cloudflare option"><figcaption>Check that the address shown is the one of your internet connection.</figcaption></figure>
+<p>At this point the webmail already works. The next steps turn on passwords and contacts.</p>
+
+<h2 id="senhas">5. Password change and recovery</h2>
+<ol>
+<li>In mailcow, open <b>System</b>, <b>Configuration</b>, <b>Access</b> and the <b>API</b> part. Create a <b>read-write</b> key.</li>
+<li>In Hmail, in <b>Passwords</b>, paste the key, check mailcow's address and click <b>Test</b>. If mailcow refuses, the message shows the IP it saw: allow that IP on the same mailcow screen and save.</li>
+<li>In <b>Sender of the recovery emails</b>, choose the address and click <b>Save sender</b>. It doesn't need to exist as a mailbox: Hmail prepares in mailcow everything that is missing to send from it. The address's domain needs SPF.</li>
+<li>mailcow's own page also recovers passwords, with a separate email. To give it the Hmail look, in the language the panel is open in, check <b>Also use it for mailcow's own password recovery</b> and choose the theme. This replaces the texts that are there: if you customized them, copy them first.</li>
+</ol>
+<figure><img src="/img/en/painel-senhas.webp" width="2000" height="2040" loading="lazy" alt="Passwords screen of the panel, with the sender and the preview of the recovery email"></figure>
+<p>From then on, <b>Forgot password?</b> appears on the sign-in screen. The link goes to the security email each person registers in their profile. If they already had a recovery email in mailcow, it works too.</p>
+<div class="nota"><p>This key manages the whole mailcow. Allow only Hmail's IP and keep it as you keep the administrator password. In Hmail's database it is encrypted.</p></div>
+
+<h2 id="mailcow">6. Settings in mailcow</h2>
+<h3>Contacts</h3>
+<p>Each mailbox needs <b>CalDAV/CardDAV</b> access: in <b>E-Mail</b>, <b>Configuration</b>, <b>Mailboxes</b>, edit the mailbox and select it in <b>Allowed protocols</b>. For the next ones to be created that way, select it in the mailbox template.</p>
+<h3>mailcow on another server</h3>
+<p>All sign-ins reach mailcow with Hmail's IP. Put that IP in the allowlist of mailcow's <b>Fail2ban</b>. Without it, a few wrong passwords block everyone. With both on the same server, there is no need.</p>
+
+<h2 id="conferir">7. Check</h2>
+<ul>
+<li>Sign in with a mailbox at <code>https://webmail.example.com</code>.</li>
+<li>Send a message to an outside address and reply from there. It should appear on its own, without reloading.</li>
+<li>Register a security email in the profile, sign out and test <b>Forgot password?</b></li>
+</ul>
+
+<h2 id="atualizar">Update and roll back</h2>
+<ol>
+<li>In Portainer, in <b>Stacks</b>, open <code>hmail</code> and go to <b>Editor</b>.</li>
+<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.16.0</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
+<li>Click <b>Update the stack</b> and confirm.</li>
+</ol>
+<p>People stay signed in. To go back, put the previous number and repeat. Always use a version number, and not <code>latest</code>, so you know what is running.</p>
+
+<h2 id="copia">Backup</h2>
+<p>The messages are in mailcow, so its backup is the one that matters most. From Hmail, keep the text of the stack and the database, which has the profiles, photos, signatures, colors, scheduled messages and panel settings. On the server, as root:</p>
+<div class="bloco"><pre><code>cd /srv/hmail
+docker exec hmail-banco sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespaces --single-transaction -u hmail hmail' | gzip &gt; hmail-$(date +%F).sql.gz
+</code></pre></div>
+
+<h2 id="terminal">Without Portainer</h2>
+<p>The text of the stack is an ordinary <code>docker-compose.yml</code>. Save it, already filled in, as <code>/srv/hmail/docker-compose.yml</code> and, as root, start it:</p>
+<div class="bloco"><pre><code>cd /srv/hmail
+chmod 600 docker-compose.yml
+docker compose up -d
+docker logs hmail 2&gt;&amp;1 | grep codigo
+</code></pre></div>
+<p>The last line shows the first access code. To update, change the image number in the file and repeat <code>docker compose up -d</code>. The rest of the guide is the same.</p>
+
+<h2 id="variaveis">Variables</h2>
+<p>Almost everything is in the panel. In the stack, only these:</p>
+<div class="rola"><table>
+<thead><tr><th scope="col">Variable</th><th scope="col">What it is for</th></tr></thead>
+<tr><td><code>DBSERVER</code></td><td>MySQL server. Required.</td></tr>
+<tr><td><code>DBPORT</code></td><td>MySQL port. Default: <code>3306</code>.</td></tr>
+<tr><td><code>DBNAME</code></td><td>Database name. Required.</td></tr>
+<tr><td><code>DBUSER</code></td><td>Database user. Required.</td></tr>
+<tr><td><code>DBPASSWD</code></td><td>Database password. Required.</td></tr>
+<tr><td><code>HMAIL_SEGREDO</code></td><td>The secret that protects the stored passwords. At least 32 characters; generate it with <code>openssl rand -hex 32</code>. Required.</td></tr>
+<tr><td><code>TZ</code></td><td>Time zone of the logs.</td></tr>
+<tr><td><code>HMAIL_ESCUTA</code></td><td>Port inside the container. Default: <code>:8080</code>.</td></tr>
+<tr><td><code>HMAIL_COOKIE_SEGURO</code></td><td><code>nao</code> (no) only to test without HTTPS.</td></tr>
+</table></div>
+<p><b>Already have a MySQL?</b> Remove the <code>banco</code> service and the <code>depends_on</code>, create a database and a user just for Hmail and put their details in the <code>DB</code> variables.</p>
+
+<h2 id="problemas">Common problems</h2>
+<h3>The stack doesn't start and complains about the network</h3>
+<p>The name in <code>CHANGE_THE_NETWORK</code> doesn't exist. Check it in <b>Networks</b>, in Portainer.</p>
+<h3>The hmail container keeps restarting</h3>
+<p>Open <b>Logs</b>: the last line, in Portuguese, says what is missing. The most common causes are an <code>HMAIL_SEGREDO</code> with fewer than 32 characters (<a href="#stack">see how to generate it</a>) or a database password that differs between the two places.</p>
+<h3>“This address isn't registered in Hmail”</h3>
+<p>The address open in the browser isn't in <b>Domains</b>, or the proxy isn't passing on the original <code>Host</code>.</p>
+<h3>I lost the panel password</h3>
+<p>On the server, run the command below and open <code>/admin</code> again: a new code appears in <b>Logs</b>. The settings don't change.</p>
+<div class="bloco"><pre><code>docker exec hmail /hmail esquecer-admins
+</code></pre></div>
+<h3>The API test says the IP isn't allowed</h3>
+<p>Copy the IP from the message to the key, in mailcow. On the same server, it is usually the internal address of the Docker network, not the public IP.</p>
+<h3>Contacts show as turned off</h3>
+<p>The mailbox is missing CalDAV/CardDAV access: see <a href="#mailcow">step 6</a>.</p>
+<h3>New messages only appear after reloading</h3>
+<p>The proxy is buffering the responses. In nginx, check that there is no <code>proxy_ignore_headers X-Accel-Buffering</code> and raise <code>proxy_read_timeout</code>.</p>
+<h3>I want to uninstall</h3>
+<p>In Portainer, delete the <code>hmail</code> stack. Then, on the server, delete the <code>/srv/hmail</code> folder, which has the database and the backups. The messages, folders and filters stay in mailcow.</p>
+</main>
+</article>
+</div>
+<!--#include virtual="/partes/rodape-en.html" -->

@@ -1,4 +1,4 @@
-<!--#set var="titulo" value="Instalar o Hmail pelo Portainer" --><!--#set var="resumo" value="Da stack no Portainer até a primeira pessoa entrar: um texto para colar, endereço com HTTPS, painel do administrador, atualização e cópia de segurança." --><!--#set var="caminho" value="/instalacao/" --><!--#set var="pagina" value="instalacao" -->
+<!--#set var="titulo" value="Instalar o Hmail pelo Portainer" --><!--#set var="resumo" value="Da stack no Portainer até a primeira pessoa entrar: um texto para colar, endereço com HTTPS, painel do administrador, atualização e cópia de segurança." --><!--#set var="caminho" value="/instalacao/" --><!--#set var="outra" value="/en/install/" --><!--#set var="pagina" value="instalacao" -->
 <!--#include virtual="/partes/topo.html" -->
 <div class="manual">
 <details class="indice" open><summary>Neste manual</summary><ol>
@@ -21,7 +21,7 @@
 <p>No Portainer, abra o seu servidor, entre em <b>Stacks</b> e clique em <b>Add stack</b>. Dê o nome <code>hmail</code>, deixe em <b>Web editor</b> e cole este texto:</p>
 <div class="bloco"><span>Stack hmail</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.15.1
+    image: ghcr.io/aprendendolinux/hmail:0.16.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -153,7 +153,7 @@ docker compose restart nginx-mailcow
 <li>No mailcow, abra <b>Sistema</b>, <b>Configuração</b>, <b>Acesso</b> e a parte da <b>API</b>. Crie uma chave de <b>leitura e escrita</b>.</li>
 <li>No Hmail, em <b>Senhas</b>, cole a chave, confira o endereço do mailcow e clique em <b>Testar</b>. Se o mailcow recusar, a mensagem mostra o IP que ele viu: libere esse IP na mesma tela do mailcow e salve.</li>
 <li>Em <b>Remetente dos e-mails de recuperação</b>, escolha o endereço e clique em <b>Salvar remetente</b>. Ele não precisa existir como caixa: o Hmail prepara no mailcow tudo o que falta para enviar por ele. O domínio do endereço precisa ter SPF.</li>
-<li>A página do próprio mailcow também recupera senhas, com um e-mail à parte. Para ele sair em português e com a cara do Hmail, marque <b>Usar também na recuperação de senha do mailcow</b> e escolha o tema. Isso substitui os textos que estiverem lá: se você os personalizou, copie antes.</li>
+<li>A página do próprio mailcow também recupera senhas, com um e-mail à parte. Para ele sair com a cara do Hmail e no idioma em que o painel está aberto, marque <b>Usar também na recuperação de senha do mailcow</b> e escolha o tema. Isso substitui os textos que estiverem lá: se você os personalizou, copie antes.</li>
 </ol>
 <figure><img src="/img/painel-senhas.webp" width="2000" height="2040" loading="lazy" alt="Tela Senhas do painel, com o remetente e a prévia do e-mail de recuperação"></figure>
 <p>A partir daí aparece <b>Esqueceu a senha?</b> na tela de entrada. O link vai para o e-mail de segurança que cada pessoa cadastra no perfil. Se ela já tinha um e-mail de recuperação no mailcow, ele vale também.</p>
@@ -175,7 +175,7 @@ docker compose restart nginx-mailcow
 <h2 id="atualizar">Atualizar e voltar atrás</h2>
 <ol>
 <li>No Portainer, em <b>Stacks</b>, abra a <code>hmail</code> e vá para <b>Editor</b>.</li>
-<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.15.1</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
+<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.16.0</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
 <li>Clique em <b>Update the stack</b> e confirme.</li>
 </ol>
 <p>As pessoas continuam conectadas. Para voltar, ponha o número anterior e repita. Use sempre um número de versão, e não <code>latest</code>, para saber o que está rodando.</p>

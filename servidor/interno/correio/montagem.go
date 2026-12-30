@@ -303,7 +303,30 @@ func (c *Conta) montar(m *Composicao, nome string, data time.Time, interna bool,
 	}
 	h.Set("X-Mailer", "Hmail")
 	h.Set("Mime-Version", "1.0")
+	raiz, err := c.montarCorpo(m, ler, "quoted-printable")
+	if err != nil {
+		return nil, err
+	}
+	var saida bytes.Buffer
+	err = raiz(func(h message.Header) (*message.Writer, error) { return message.CreateWriter(&saida, h) }, h.Header)
+	return saida.Bytes(), err
+}
 
+// CorpoMIME é só o corpo, com o próprio Content-Type: o que a resposta automática leva. Em base64,
+// porque o texto vai dentro de um script do Sieve, onde cifrão e aspas têm significado.
+func (c *Conta) CorpoMIME(m *Composicao) ([]byte, error) {
+	raiz, err := c.montarCorpo(m, func(string) (*Anexo, []byte, error) {
+		return nil, nil, ErrPedido("uma imagem da mensagem não está mais disponível; insira-a de novo")
+	}, "base64")
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	err = raiz(func(h message.Header) (*message.Writer, error) { return message.CreateWriter(&b, h) }, message.Header{})
+	return b.Bytes(), err
+}
+
+func (c *Conta) montarCorpo(m *Composicao, ler func(string) (*Anexo, []byte, error), cte string) (parteMIME, error) {
 	texto := strings.ReplaceAll(m.Texto, "\r\n", "\n")
 	var corpoHTML string
 	var imgs []embutida
@@ -331,7 +354,6 @@ func (c *Conta) montar(m *Composicao, nome string, data time.Time, interna bool,
 		anexos = append(anexos, embutida{x, b})
 	}
 
-	var saida bytes.Buffer
 	folha := func(tipo string, params map[string]string, cte string, dados []byte, mais func(*message.Header)) parteMIME {
 		return func(cria func(message.Header) (*message.Writer, error), h message.Header) error {
 			h.SetContentType(tipo, params)
@@ -351,10 +373,10 @@ func (c *Conta) montar(m *Composicao, nome string, data time.Time, interna bool,
 	}
 	utf8 := map[string]string{"charset": "utf-8"}
 	crlf := func(s string) []byte { return []byte(strings.ReplaceAll(s, "\n", "\r\n") + "\r\n") }
-	raiz := folha("text/plain", utf8, "quoted-printable", crlf(texto), nil)
+	raiz := folha("text/plain", utf8, cte, crlf(texto), nil)
 	if !m.Simples {
 		doc := `<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div class="hmail_msg" dir="ltr" style="` + estiloCorpo + `">` + corpoHTML + `</div></body></html>`
-		raiz = varias("multipart/alternative", raiz, folha("text/html", utf8, "quoted-printable", crlf(strings.ReplaceAll(doc, "\r\n", "\n")), nil))
+		raiz = varias("multipart/alternative", raiz, folha("text/html", utf8, cte, crlf(strings.ReplaceAll(doc, "\r\n", "\n")), nil))
 		if len(imgs) > 0 {
 			ps := []parteMIME{raiz}
 			for _, e := range imgs {
@@ -375,8 +397,7 @@ func (c *Conta) montar(m *Composicao, nome string, data time.Time, interna bool,
 		}
 		raiz = varias("multipart/mixed", ps...)
 	}
-	err := raiz(func(h message.Header) (*message.Writer, error) { return message.CreateWriter(&saida, h) }, h.Header)
-	return saida.Bytes(), err
+	return raiz, nil
 }
 
 type parteMIME func(cria func(message.Header) (*message.Writer, error), h message.Header) error

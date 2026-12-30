@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from "react";
+import { tr } from "./idioma";
 
 const MENOR = 25, MAIOR = 75;
 /** A barra entre a lista e o painel de leitura. Arrastar muda o tamanho; dois cliques voltam ao normal. */
@@ -16,6 +17,6 @@ export function Divisoria({ lado }: { lado: "direita" | "abaixo" }) {
     el.addEventListener("pointermove", anda); el.addEventListener("pointerup", solta); el.addEventListener("pointercancel", solta);
   };
   const teclas: Record<string, number> = lado === "direita" ? { ArrowLeft: -3, ArrowRight: 3 } : { ArrowUp: -3, ArrowDown: 3 };
-  return <><style>{`.painel{--divisao:${v}%}`}</style><div className="divisoria" role="separator" tabIndex={0} aria-label="Tamanho do painel de leitura" aria-orientation={lado === "direita" ? "vertical" : "horizontal"} aria-valuenow={Math.round(v)} aria-valuemin={MENOR} aria-valuemax={MAIOR}
+  return <><style>{`.painel{--divisao:${v}%}`}</style><div className="divisoria" role="separator" tabIndex={0} aria-label={tr("Tamanho do painel de leitura")} aria-orientation={lado === "direita" ? "vertical" : "horizontal"} aria-valuenow={Math.round(v)} aria-valuemin={MENOR} aria-valuemax={MAIOR}
     onPointerDown={arrastar} onDoubleClick={() => por(normal)} onKeyDown={(e) => { const n = teclas[e.key]; if (n) { e.preventDefault(); e.stopPropagation(); por(v + n); } }} /></>;
 }

@@ -130,6 +130,7 @@ func (s *Servico) usar(email, senha string, f func(*managesieve.Client) error) e
 type estado struct {
 	filtros []Filtro
 	inclui  string // script de outro programa que continua valendo
+	ferias  string // a parte da resposta automática, como está no script
 	existe  bool
 	ativo   bool
 }
@@ -148,6 +149,7 @@ func lerEstado(c *managesieve.Client) (*estado, error) {
 		if e.filtros, e.inclui, err = interpretar(txt); err != nil {
 			return nil, err
 		}
+		e.ferias = lerBloco(txt)
 	}
 	if ativo != "" && !e.ativo {
 		e.inclui = ativo
@@ -156,8 +158,8 @@ func lerEstado(c *managesieve.Client) (*estado, error) {
 }
 
 func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
-	if len(e.filtros) == 0 {
-		// Sem filtros, tudo volta a ser como era antes do Hmail.
+	if len(e.filtros) == 0 && e.ferias == "" {
+		// Sem filtros nem resposta automática, tudo volta a ser como era antes do Hmail.
 		if !e.existe {
 			return nil
 		}
@@ -174,7 +176,7 @@ func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
 		}
 		return c.DeleteScript(nomeScript)
 	}
-	txt, err := gerar(e.filtros, e.inclui, eu)
+	txt, err := gerar(e.filtros, e.inclui, eu, e.ferias)
 	if err != nil {
 		return err
 	}

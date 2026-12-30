@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	PorPagina = 50
+	PorPagina    = 50
+	maxPorPagina = 100
 	// VisaoQualquer é a de buscas que incluem spam ou lixeira.
 	VisaoQualquer = "qualquer"
 )
@@ -219,7 +220,7 @@ func (c *Conta) Conversas(ctx context.Context, p Pedido) (*Lista, error) {
 	args = append(ss.args, args...)
 	por := PorPagina
 	if p.Por > 0 {
-		por = min(p.Por, PorPagina)
+		por = min(p.Por, maxPorPagina)
 	}
 	col := colunaLista(p.Individual)
 	if err := c.g.BD.QueryRowContext(ctx, `SELECT COUNT(DISTINCT `+col+`) FROM `+de+` WHERE `+onde, args...).Scan(&l.Total); err != nil {

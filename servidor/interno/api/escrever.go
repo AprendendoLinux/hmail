@@ -144,6 +144,10 @@ func (a *API) rotasEscrever(m *http.ServeMux) {
 				}
 			}
 		}
+		if r.URL.Query().Get("escrever") == "1" {
+			x, err := p.c.Destinatarios(r.Context(), cs)
+			return ou(w, x, err)
+		}
 		x, err := p.c.Pessoas(r.Context(), cs)
 		return ou(w, x, err)
 	}))

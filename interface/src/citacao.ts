@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import type { Mensagem, Pessoa } from "./api";
+import { ingles, tr, local } from "./idioma";
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 export const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -98,20 +99,21 @@ export function textoDe(html: string): string {
   return ls.map((l) => l.trimEnd()).join("\n").trimEnd();
 }
 
-const partes = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const partes = new Intl.DateTimeFormat(local, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: ingles ? "numeric" : "2-digit", minute: "2-digit" });
 /** "seg., 28 de dez. de 2026 às 10:30". */
 export function dataCitacao(iso: string) {
   const p = Object.fromEntries(partes.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  if (ingles) return `${p.weekday}, ${p.month} ${p.day}, ${p.year} at ${p.hour}:${p.minute} ${p.dayPeriod}`;
   return `${p.weekday}, ${p.day} de ${p.month} de ${p.year} às ${p.hour}:${p.minute}`;
 }
 const ender = (p: Pessoa) => `${p.nome ? escapar(p.nome) + " " : ""}&lt;<a href="mailto:${escapar(p.email)}">${escapar(p.email)}</a>&gt;`;
 
 export function citarResposta(m: Mensagem, corpo: string) {
-  return `<div class="hmail_quote gmail_quote"><div dir="ltr" class="gmail_attr">Em ${dataCitacao(m.data)}, ${ender(m.de)} escreveu:<br></div>`
+  return `<div class="hmail_quote gmail_quote"><div dir="ltr" class="gmail_attr">${tr`Em ${dataCitacao(m.data)}, ${ender(m.de)} escreveu:`}<br></div>`
     + `<blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">${corpo}</blockquote></div>`;
 }
 export function citarEncaminhada(m: Mensagem, corpo: string) {
-  return `<div class="hmail_quote gmail_quote"><div dir="ltr" class="gmail_attr">---------- Mensagem encaminhada ---------<br>De: ${m.de.nome ? `<strong>${escapar(m.de.nome)}</strong> ` : ""}&lt;<a href="mailto:${escapar(m.de.email)}">${escapar(m.de.email)}</a>&gt;<br>`
-    + `Data: ${dataCitacao(m.data)}<br>Assunto: ${escapar(m.assunto)}<br>Para: ${m.para.map(ender).join(", ")}<br>${m.cc.length ? `Cc: ${m.cc.map(ender).join(", ")}<br>` : ""}</div><br><br>${corpo}</div>`;
+  return `<div class="hmail_quote gmail_quote"><div dir="ltr" class="gmail_attr">---------- ${tr("Mensagem encaminhada")} ---------<br>${tr("De:")} ${m.de.nome ? `<strong>${escapar(m.de.nome)}</strong> ` : ""}&lt;<a href="mailto:${escapar(m.de.email)}">${escapar(m.de.email)}</a>&gt;<br>`
+    + `${tr("Data:")} ${dataCitacao(m.data)}<br>${tr("Assunto:")} ${escapar(m.assunto)}<br>${tr("Para:")} ${m.para.map(ender).join(", ")}<br>${m.cc.length ? `${tr("Cc:")} ${m.cc.map(ender).join(", ")}<br>` : ""}</div><br><br>${corpo}</div>`;
 }
 export const blocoAssinatura = (html: string) => `<div class="hmail_signature gmail_signature" data-assinatura="1"><span class="gmail_signature_prefix">-- </span><br>${html}</div>`;

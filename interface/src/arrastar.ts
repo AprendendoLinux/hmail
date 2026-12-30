@@ -30,7 +30,7 @@ export function arrastar(e: PointerEvent<HTMLElement>, o: Arrasto) {
     // O véu recebe o mouse no lugar da página: nada acende por baixo e o texto não é selecionado.
     veu = document.createElement("div");
     veu.className = "arrasto";
-    veu.innerHTML = '<div class="arrasto-placa"><svg width="20" height="20" viewBox="0 -960 960 960" aria-hidden="true"><path fill="currentColor" d="M160-160q-33 0-56.5-23.500T80-240v-480q0-33 23.500-56.5T160-800h640q33 0 56.5 23.500T880-720v480q0 33-23.500 56.5T800-160H160Zm320-280L160-640v400h640v-400L480-440Zm0-80 320-200H160l320 200ZM160-640v-80 480-400Z"/></svg><span></span></div><div class="arrasto-dica" hidden></div>';
+    veu.innerHTML = "<div class=\"arrasto-placa\"><svg width=\"20\" height=\"20\" viewBox=\"0 -960 960 960\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M160-160q-33 0-56.5-23.500T80-240v-480q0-33 23.500-56.5T160-800h640q33 0 56.5 23.500T880-720v480q0 33-23.500 56.5T800-160H160Zm320-280L160-640v400h640v-400L480-440Zm0-80 320-200H160l320 200ZM160-640v-80 480-400Z\"/></svg><span></span></div><div class=\"arrasto-dica\" hidden></div>";
     [placa, dica] = [...veu.children] as HTMLElement[];
     document.body.append(veu);
     getSelection()?.removeAllRanges();

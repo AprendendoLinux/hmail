@@ -106,8 +106,14 @@ func (a *API) Rotas() http.Handler {
 		if err != nil {
 			return err
 		}
+		if pref.Ferias.Ativa && filtros.Vencida(pref.Ferias, time.Now()) {
+			pref.Ferias.Ativa = false // o último dia passou
+		}
 		// Se o SOGo tiver tomado o lugar do script do Hmail, os filtros voltam a valer aqui.
-		go a.sv().Filtros.Conferir(p.s.Email, p.s.Senha)
+		go func() {
+			a.sv().Filtros.Conferir(p.s.Email, p.s.Senha)
+			a.renovarFerias(p)
+		}()
 		go a.lerSeguranca(p)
 		if pref.Nome == "" {
 			go a.nomeInicial(p)
@@ -123,14 +129,16 @@ func (a *API) Rotas() http.Handler {
 			return err
 		}
 		// Um remetente novo passa pela conferência em POST /api/remetentes; aqui só sai ou muda de nome.
-		meus := p.c.Enderecos(r.Context())
+		meus, ferias := p.c.Enderecos(r.Context()), e.Ferias
 		e.Remetentes = slices.Clone(e.Remetentes)
 		if err := lerAte(w, r, &e, 6<<20); err != nil {
 			return err
 		}
+		e.Ferias = ferias // só mudam em PUT /api/ferias, junto com o script
 		e.Remetentes = slices.DeleteFunc(e.Remetentes, func(x correio.Pessoa) bool { return x.Email == p.s.Email || !slices.Contains(meus, x.Email) })
 		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
 	}))
+	m.HandleFunc("PUT /api/ferias", a.logado(a.gravarFerias))
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := a.sv().Filtros.Listar(p.s.Email, p.s.Senha)
 		return ou(w, x, err)
@@ -312,6 +320,19 @@ func (a *API) Rotas() http.Handler {
 		x, err := ag.Listar(r.Context())
 		return ou(w, x, err)
 	}))
+	m.HandleFunc("GET /api/contatos/outros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		x, err := p.c.Outros(r.Context())
+		return ou(w, x, err)
+	}))
+	m.HandleFunc("DELETE /api/contatos/outros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct {
+			Email string `json:"email"`
+		}
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		return ou(w, map[string]bool{"ok": true}, p.c.EsquecerOutro(r.Context(), e.Email))
+	}))
 	m.HandleFunc("POST /api/contatos", a.logado(a.gravarContato))
 	m.HandleFunc("PUT /api/contatos/{id}", a.logado(a.gravarContato))
 	m.HandleFunc("DELETE /api/contatos/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
@@ -319,7 +340,9 @@ func (a *API) Rotas() http.Handler {
 		if err != nil {
 			return err
 		}
-		return ou(w, map[string]bool{"ok": true}, ag.Apagar(r.Context(), r.PathValue("id")))
+		err = ag.Apagar(r.Context(), r.PathValue("id"))
+		go a.renovarFerias(p)
+		return ou(w, map[string]bool{"ok": true}, err)
 	}))
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { falhar(w, http.StatusNotFound, "não encontrado") })
 	m.HandleFunc("/", a.estaticos)
@@ -338,6 +361,7 @@ func (a *API) protecoes(h http.Handler) http.Handler {
 			"font-src 'self' data:; connect-src 'self'; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			c.Set("Cache-Control", "no-store")
+			r = comIdioma(r)
 			// Um site de fora não consegue mandar este cabeçalho sem permissão (CORS).
 			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("X-Hmail") != "1" {
 				falhar(w, http.StatusForbidden, "pedido recusado")
@@ -684,6 +708,7 @@ func (a *API) gravarContato(w http.ResponseWriter, r *http.Request, p pedido) er
 		return err
 	}
 	id, err := ag.Gravar(r.Context(), x)
+	go a.renovarFerias(p)
 	return ou(w, map[string]string{"id": id}, err)
 }
 

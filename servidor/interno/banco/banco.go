@@ -63,6 +63,7 @@ ALTER TABLE mensagens ADD cco JSON NOT NULL, ADD destinatarios TEXT NOT NULL, AD
   CONSTRAINT envios_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE);
 ALTER TABLE envios ADD quando DATETIME NULL, ADD iniciado BOOL NOT NULL DEFAULT FALSE, ADD origem BIGINT NOT NULL DEFAULT 0, ADD senha VARBINARY(1024) NULL, ADD mid VARCHAR(255) NOT NULL DEFAULT '', ADD KEY (quando);
 ALTER TABLE contas ADD email_seguranca VARCHAR(320) CHARACTER SET ascii NOT NULL DEFAULT ''`,
+	4: `ALTER TABLE contas ADD outros_prontos BOOL NOT NULL DEFAULT FALSE`,
 }
 
 func executar(ctx context.Context, db *sql.DB, comandos string) error {

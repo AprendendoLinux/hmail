@@ -3,9 +3,10 @@ import { api, ler, type Preferencias, type Visual } from "./api";
 import { Botao, Dialogo, Icone, Menu } from "./pecas";
 import type { Tema } from "./tema";
 import { fundoValido, GRUPOS, horaAgora, nomeDoTema, pintura, temaDe, TEMAS, type Hora } from "./temas";
+import { tr, trServidor } from "./idioma";
 
 export interface Escolha { tema: Tema; visual: Visual }
-const BASICOS: [Tema, string][] = [["claro", "Padrão"], ["escuro", "Escuro"], ["auto", "Automático"]];
+const BASICOS: [Tema, string][] = [["claro", tr("Padrão")], ["escuro", tr("Escuro")], ["auto", tr("Automático")]];
 const limpo = { fundo: "", vinheta: 0, desfoque: 0 };
 
 function useHora() {
@@ -44,10 +45,10 @@ const com = (fundo: string): Escolha => ({ tema: temaDe(fundo)?.texto ?? "claro"
 export function TemasRapidos({ pref, mudar, verTudo }: { pref: Preferencias; mudar: (e: Escolha) => void; verTudo: () => void }) {
   const atual = fundoValido(pref.visual), rapidos = ["praia", "montanhas", ...TEMAS.filter((t) => t.grupo === "fotos").slice(0, 3).map((t) => t.id), "planetas"], fundos = !atual || rapidos.includes(atual) ? rapidos : [atual, ...rapidos.slice(0, 5)];
   return (
-    <section className="rapidas-grupo rapidas-temas"><header><h3 id="r-tema">Tema</h3><button type="button" className="texto" onClick={verTudo}>Ver tudo</button></header>
+    <section className="rapidas-grupo rapidas-temas"><header><h3 id="r-tema">{tr("Tema")}</h3><button type="button" className="texto" onClick={verTudo}>{tr("Ver tudo")}</button></header>
       <div role="radiogroup" aria-labelledby="r-tema">
         {BASICOS.map(([t, n]) => <Opcao key={t} nome={n} tema={t} fundo="" marcado={!atual && pref.tema === t} escolher={() => mudar({ tema: t, visual: limpo })} />)}
-        {fundos.map((f) => <Opcao key={f} nome={temaDe(f)?.nome ?? "Minha foto"} tema="" fundo={f} marcado={atual === f} escolher={() => mudar(com(f))} />)}
+        {fundos.map((f) => <Opcao key={f} nome={temaDe(f)?.nome ?? tr("Minha foto")} tema="" fundo={f} marcado={atual === f} escolher={() => mudar(com(f))} />)}
       </div>
     </section>
   );
@@ -55,7 +56,7 @@ export function TemasRapidos({ pref, mudar, verTudo }: { pref: Preferencias; mud
 
 /** "Tema", na aba Geral das configurações. */
 export const TemaAtual = ({ pref, abrir }: { pref: Preferencias; abrir: () => void }) => (
-  <section className="opcoes tema-atual"><h2>Tema</h2><div><Amostra tema={fundoValido(pref.visual) ? "" : pref.tema} fundo={fundoValido(pref.visual)} /><p><strong>{nomeDoTema(pref.tema, pref.visual)}</strong><button type="button" className="contorno" onClick={abrir}>Escolher tema</button></p></div></section>
+  <section className="opcoes tema-atual"><h2>{tr("Tema")}</h2><div><Amostra tema={fundoValido(pref.visual) ? "" : pref.tema} fundo={fundoValido(pref.visual)} /><p><strong>{nomeDoTema(pref.tema, pref.visual)}</strong><button type="button" className="contorno" onClick={abrir}>{tr("Escolher tema")}</button></p></div></section>
 );
 
 /** Deixa a foto num tamanho de tela antes de mandar: a do celular tem vários megabytes. */
@@ -77,7 +78,7 @@ export function EscolherTema({ pref, provar, salvar, fechar, apagada }: { pref: 
     setErro(""); setIndo(true);
     try {
       const r = await fetch("/api/fundos", { method: "POST", headers: { "X-Hmail": "1", "Content-Type": "image/jpeg" }, body: await encolher(f) }), j = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(j?.erro ?? "não foi possível enviar a foto");
+      if (!r.ok) throw new Error(trServidor(j?.erro ?? "não foi possível enviar a foto"));
       setFotos((l) => [j.versao, ...l.filter((x) => x !== j.versao)]); por({ tema: "claro", visual: { ...limpo, fundo: "foto:" + j.versao } });
     } catch (x) { setErro((x as Error).message); }
     setIndo(false);
@@ -90,23 +91,23 @@ export function EscolherTema({ pref, provar, salvar, fechar, apagada }: { pref: 
       {() => <label className="regua-tema"><span>{nome}</span><small>{dica}</small><input type="range" min={0} max={100} step={5} value={v[campo]} onChange={(x) => por({ ...e, visual: { ...v, [campo]: Number(x.target.value) } })} /></label>}
     </Menu>);
   return (
-    <Dialogo titulo="Escolha seu tema" classe="escolha-tema" fechar={fechar}>
+    <Dialogo titulo={tr("Escolha seu tema")} classe="escolha-tema" fechar={fechar}>
       <div className="temas-rolagem">
-        <div role="radiogroup" aria-label="Tema básico" className="grade-temas basicos">{BASICOS.map(([t, n]) => <div key={t}><Opcao nome={n} tema={t} fundo="" marcado={!v.fundo && e.tema === t} escolher={() => por({ tema: t, visual: limpo })} /><small>{n}</small></div>)}</div>
-        <section><h3>Minhas fotos</h3><div role="radiogroup" aria-label="Minhas fotos" className="grade-temas">
-          <button type="button" className="opcao-tema por-foto" disabled={indo} onClick={() => arquivo.current?.click()} onDragOver={(x) => x.preventDefault()} onDrop={(x) => { x.preventDefault(); mandar(x.dataTransfer.files[0]); }}><Icone n="add_photo_alternate" />{indo ? "Enviando..." : "Enviar uma foto"}</button>
-          {fotos.map((x, i) => <div key={x} className="minha-foto"><Opcao nome={`Foto ${i + 1}`} tema="" fundo={"foto:" + x} marcado={v.fundo === "foto:" + x} escolher={() => por(com("foto:" + x))} /><Botao n="close" t={16} dica="Remover esta foto" onClick={() => tirar(x)} /></div>)}</div></section>
+        <div role="radiogroup" aria-label={tr("Tema básico")} className="grade-temas basicos">{BASICOS.map(([t, n]) => <div key={t}><Opcao nome={n} tema={t} fundo="" marcado={!v.fundo && e.tema === t} escolher={() => por({ tema: t, visual: limpo })} /><small>{n}</small></div>)}</div>
+        <section><h3>{tr("Minhas fotos")}</h3><div role="radiogroup" aria-label={tr("Minhas fotos")} className="grade-temas">
+          <button type="button" className="opcao-tema por-foto" disabled={indo} onClick={() => arquivo.current?.click()} onDragOver={(x) => x.preventDefault()} onDrop={(x) => { x.preventDefault(); mandar(x.dataTransfer.files[0]); }}><Icone n="add_photo_alternate" />{indo ? tr("Enviando...") : tr("Enviar uma foto")}</button>
+          {fotos.map((x, i) => <div key={x} className="minha-foto"><Opcao nome={tr`Foto ${i + 1}`} tema="" fundo={"foto:" + x} marcado={v.fundo === "foto:" + x} escolher={() => por(com("foto:" + x))} /><Botao n="close" t={16} dica={tr("Remover esta foto")} onClick={() => tirar(x)} /></div>)}</div></section>
         {GRUPOS.map(([g, n]) => <section key={g}><h3>{n}</h3><div role="radiogroup" aria-label={n} className="grade-temas">{TEMAS.filter((t) => t.grupo === g).map((t) => <Opcao key={t.id} nome={t.nome} tema="" fundo={t.id} marcado={v.fundo === t.id} escolher={() => por(com(t.id))} />)}</div></section>)}
       </div>
-      <input ref={arquivo} type="file" hidden accept="image/*" aria-label="Enviar uma foto para o fundo" onChange={(x) => { mandar(x.target.files?.[0]); x.target.value = ""; }} />
+      <input ref={arquivo} type="file" hidden accept="image/*" aria-label={tr("Enviar uma foto para o fundo")} onChange={(x) => { mandar(x.target.files?.[0]); x.target.value = ""; }} />
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="dialogo-pe temas-pe">
-        <Menu botao={(abrir, aberto) => <Botao n="format_color_text" dica="Plano de fundo do texto" className={aberto ? "aberto" : ""} desligado={!v.fundo || pronto?.id === "terminal" || pronto?.id === "alto-contraste"} onClick={abrir} />}>
-          {(f) => <><p className="menu-titulo">Plano de fundo do texto</p>{([["claro", "Claro"], ["escuro", "Escuro"]] as const).map(([t, n]) => <button key={t} type="button" role="menuitemradio" aria-checked={e.tema === t} className="menu-item" onClick={() => { f(); por({ ...e, tema: t }); }}>{e.tema === t ? <Icone n="check" /> : <i className="sem-icone" />}{n}</button>)}</>}
+        <Menu botao={(abrir, aberto) => <Botao n="format_color_text" dica={tr("Plano de fundo do texto")} className={aberto ? "aberto" : ""} desligado={!v.fundo || pronto?.id === "terminal" || pronto?.id === "alto-contraste"} onClick={abrir} />}>
+          {(f) => <><p className="menu-titulo">{tr("Plano de fundo do texto")}</p>{([["claro", tr("Claro")], ["escuro", tr("Escuro")]] as const).map(([t, n]) => <button key={t} type="button" role="menuitemradio" aria-checked={e.tema === t} className="menu-item" onClick={() => { f(); por({ ...e, tema: t }); }}>{e.tema === t ? <Icone n="check" /> : <i className="sem-icone" />}{n}</button>)}</>}
         </Menu>
-        {regua("vinheta", "Vinheta", "vignette", "Escurece os cantos")}{regua("desfoque", "Desfocar", "blur_on", "Deixa o fundo embaçado")}
-        <span className="tema-nome">{nomeDoTema(e.tema, v)}{pronto?.horas && <small>Muda com a hora do dia</small>}</span>
-        <button type="button" className="texto" onClick={fechar}>Cancelar</button><button type="button" className="cheio" onClick={() => salvar(e)}>Salvar</button>
+        {regua("vinheta", tr("Vinheta"), "vignette", tr("Escurece os cantos"))}{regua("desfoque", tr("Desfocar"), "blur_on", tr("Deixa o fundo embaçado"))}
+        <span className="tema-nome">{nomeDoTema(e.tema, v)}{pronto?.horas && <small>{tr("Muda com a hora do dia")}</small>}</span>
+        <button type="button" className="texto" onClick={fechar}>{tr("Cancelar")}</button><button type="button" className="cheio" onClick={() => salvar(e)}>{tr("Salvar")}</button>
       </div>
     </Dialogo>
   );

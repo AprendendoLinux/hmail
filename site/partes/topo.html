@@ -7,7 +7,11 @@
 <meta name="description" content="<!--#echo var="resumo" -->">
 <link rel="canonical" href="<!--#echo var="site" --><!--#echo var="caminho" -->">
 <meta property="og:type" content="website">
+<link rel="alternate" hreflang="pt-BR" href="<!--#echo var="site" --><!--#echo var="caminho" -->">
+<link rel="alternate" hreflang="en" href="<!--#echo var="site" --><!--#echo var="outra" -->">
+<link rel="alternate" hreflang="x-default" href="<!--#echo var="site" --><!--#echo var="outra" -->">
 <meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="<!--#echo var="titulo" -->">
 <meta property="og:description" content="<!--#echo var="resumo" -->">
 <meta property="og:url" content="<!--#echo var="site" --><!--#echo var="caminho" -->">
@@ -36,4 +40,8 @@
     <a href="/#colaborar">Colaborar</a>
     <a href="/#doar">Doar</a>
   </nav>
+  <p class="linguas">
+    <a href="<!--#echo var="caminho" -->?idioma=pt" hreflang="pt-BR" title="Português (Brasil)" aria-current="true"><img src="/img/br.svg" alt="Português (Brasil)" width="28" height="20"></a>
+    <a href="<!--#echo var="outra" -->?idioma=en" hreflang="en" title="English (US)"><img src="/img/us.svg" alt="English (US)" width="28" height="20"></a>
+  </p>
 </header>

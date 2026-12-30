@@ -458,7 +458,7 @@ func (c *Conta) entregarProgramada(ctx context.Context, id string) error {
 	if r := k.ids("X-Forwarded-Message-Id"); len(r) > 0 {
 		m.Encaminha = r[0]
 	}
-	return c.despacharPronta(ctx, m, para, trocarCabecalho(bruta, agora, "Bcc", "X-Forwarded-Message-Id"), trocarCabecalho(bruta, agora))
+	return c.despacharPronta(ctx, m, slices.Concat(k.pessoas("To"), k.pessoas("Cc"), k.pessoas("Bcc")), para, trocarCabecalho(bruta, agora, "Bcc", "X-Forwarded-Message-Id"), trocarCabecalho(bruta, agora))
 }
 
 // lerProgramada lê a mensagem pela referência ou, se a pasta foi recriada, pelo Message-ID.

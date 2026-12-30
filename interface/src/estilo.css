@@ -381,3 +381,22 @@ img.avatar { object-fit: cover; background: var(--cinza); }
 @media (max-width: 860px) { .temas-pe { padding: 8px 12px; gap: 2px; } .temas-pe .cheio { padding: 0 16px; } .tema-nome { font-size: 13px; } .grade-temas { grid-template-columns: repeat(3, 1fr); gap: 10px; } .temas-pe .menu:nth-of-type(n + 2) .menu-caixa { left: -40px; } .temas-rolagem { padding: 4px 16px 12px; } }
 [data-tema=claro] .cor-padrao { --f: #e3e5ec; --t: #3f4350; --c: #5b5f6b; } [data-tema=claro] .cor-cinza { --c: #5f6470; } [data-tema=claro] .cor-vermelho { --c: #c5342b; } [data-tema=claro] .cor-azul { --c: #2a6fd1; } [data-tema=claro] .cor-roxo { --c: #7a45c9; } [data-tema=claro] .cor-verde { --c: #238a45; } [data-tema=claro] .cor-marrom { --c: #8d5a34; } [data-tema=claro] .cor-turquesa { --c: #0f8f88; } [data-tema=claro] .cor-rosa { --c: #cf3f7b; } [data-tema=claro] .enviar-mais { border-left-color: rgb(255 255 255 / .45); }
 @media (max-width: 860px) { :root[data-fundo] .lateral .escrever { border: 1px solid var(--borda); } .escolha-tema .temas-pe { gap: 0; } .escolha-tema .temas-pe .texto { padding: 8px; } .escolha-tema .tema-nome { padding-left: 4px; line-height: 1.2; } }
+
+/* Resposta automática, botões com texto e Outros contatos */
+.caixa.com-ferias { grid-template-rows: auto 64px minmax(0, 1fr); }
+.faixa-ferias { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 18px; padding: 7px 16px; background: #fde293; color: #202124; font-size: 14px; }
+.faixa-ferias strong { font-weight: 500; } .faixa-ferias button, .faixa-ferias a { border: 0; background: none; padding: 4px 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.ferias-campos { margin: 6px 0 0 46px; display: grid; gap: 14px; } .ferias-dias { display: flex; flex-wrap: wrap; gap: 12px 36px; } .ferias-dias > span, .ferias-fim, .ferias-dias > label { display: flex; align-items: center; gap: 10px; }
+.ferias input[type=date], .ferias input[type=text], .ferias textarea { border: 1px solid var(--borda); border-radius: 8px; padding: 9px 12px; font: inherit; color: inherit; background: var(--caixa); outline-color: var(--realce); min-width: 0; }
+.ferias input:disabled { opacity: .5; } .ferias-assunto, .ferias-mensagem { display: grid; gap: 6px; max-width: 760px; } .ferias-mensagem > .texto { justify-self: start; } .ferias-campos .opcao { padding-left: 0; }
+.ferias .editor-assinatura { border: 1px solid var(--borda); border-radius: 8px; } .editor-assinatura { position: relative; }
+.outros-contatos { border-top: 1px solid var(--linha); padding-top: 18px; margin-top: 18px; } .outros-contatos h2 { font-size: 16px; font-weight: 500; margin: 0 16px 4px; } .outros-contatos .explica { margin: 0 16px 8px; }
+.enviar-arquivar { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 18px; margin-right: 8px; flex: none; }
+.com-texto > span { display: none; }
+@media (min-width: 861px) {
+  .redondo.com-texto { width: auto; min-width: 0; padding: 0 12px; border-radius: 18px; font: 500 14px "Roboto Variable", Roboto, Arial, sans-serif; white-space: nowrap; } .com-texto > .icone { display: none; } .com-texto > span { display: inline; }
+}
+@media (max-width: 860px) { .ferias-campos { margin-left: 0; } .enviar-arquivar { padding: 0 12px; } .enviar-arquivar > span { display: none; } }
+/* Na coluna estreita, a data curta deixa lugar para o nome de quem mandou. */
+.leitura-rolagem { container: leitura / inline-size; }
+@container leitura (max-width: 560px) { .mensagem-topo time .so-mesa { display: none !important; } .mensagem-topo time .so-movel { display: inline !important; } }

@@ -2,20 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { ler, type Pessoa } from "./api";
 import { emailValido, type Escrita } from "./escrita";
 import { Avatar, Icone } from "./pecas";
+import { tr } from "./idioma";
 
-let conhecidas: Promise<Pessoa[]> | undefined, desde = 0;
-export function usePessoas(ligado = true) {
+/** Para escrever: os contatos e os Outros contatos. Para pesquisar: todos com quem já se trocou mensagem. */
+const guardadas: Record<string, { ps: Promise<Pessoa[]>; desde: number }> = {};
+export function usePessoas(ligado = true, escrever = false) {
   const [ps, setPs] = useState<Pessoa[]>([]);
   useEffect(() => {
     if (!ligado) return;
-    if (!conhecidas || Date.now() - desde > 300000) { desde = Date.now(); conhecidas = ler<Pessoa[]>("/pessoas").catch(() => { conhecidas = undefined; return []; }); }
+    const de = "/pessoas" + (escrever ? "?escrever=1" : "");
+    if (!guardadas[de] || Date.now() - guardadas[de].desde > 300000) guardadas[de] = { desde: Date.now(), ps: ler<Pessoa[]>(de).catch(() => { delete guardadas[de]; return []; }) };
     let vivo = true;
-    conhecidas.then((x) => vivo && setPs(x));
+    guardadas[de].ps.then((x) => vivo && setPs(x));
     return () => { vivo = false; };
-  }, [ligado]);
+  }, [ligado, escrever]);
   return ps;
 }
-export function esquecerPessoas() { conhecidas = undefined; }
+export function esquecerPessoas() { for (const k in guardadas) delete guardadas[k]; }
 
 /** Entende "Fulano <a@b.com>, c@d.com; e@f.com". */
 export function lerEnderecos(t: string): Pessoa[] {
@@ -29,7 +32,7 @@ export function lerEnderecos(t: string): Pessoa[] {
 export const sem = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function Campo({ e, qual, rotulo, focar, aoFocar }: { e: Escrita; qual: "para" | "cc" | "cco"; rotulo: string; focar: boolean; aoFocar: () => void }) {
-  const pessoas = usePessoas(), ps = e[qual];
+  const pessoas = usePessoas(true, true), ps = e[qual];
   const [t, setT] = useState(""), [i, setI] = useState(0), [fechada, setFechada] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   useEffect(() => { if (focar) campo.current?.focus(); }, [focar]);
@@ -50,10 +53,10 @@ function Campo({ e, qual, rotulo, focar, aoFocar }: { e: Escrita; qual: "para" |
         {ps.map((p, k) => (
           <span key={p.email} className={"ficha" + (emailValido(p.email) ? "" : " ruim")} title={p.email} onDoubleClick={() => { e.mudar({ [qual]: ps.filter((_, j) => j !== k) }); setT(p.nome ? `${p.nome} <${p.email}>` : p.email); campo.current?.focus(); }}>
             {emailValido(p.email) && <Avatar nome={p.nome} email={p.email} t={20} />}<span>{p.nome || p.email}</span>
-            <button type="button" aria-label={`Remover ${p.email}`} onClick={() => { e.mudar({ [qual]: ps.filter((_, j) => j !== k) }); campo.current?.focus(); }}><Icone n="close" t={14} /></button>
+            <button type="button" aria-label={tr`Remover ${p.email}`} onClick={() => { e.mudar({ [qual]: ps.filter((_, j) => j !== k) }); campo.current?.focus(); }}><Icone n="close" t={14} /></button>
           </span>
         ))}
-        <input id={`${qual}-${e.chave}`} ref={campo} value={t} autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="email" role="combobox" aria-expanded={!!sugestoes.length} aria-controls={lista} aria-label={{ para: "Para", cc: "Cc", cco: "Cco" }[qual]}
+        <input id={`${qual}-${e.chave}`} ref={campo} value={t} autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="email" role="combobox" aria-expanded={!!sugestoes.length} aria-controls={lista} aria-label={{ para: tr("Para"), cc: tr("Cc"), cco: tr("Cco") }[qual]}
           onFocus={aoFocar} onBlur={() => t.trim() && por(lerEnderecos(t))}
           onChange={(x) => { setT(x.target.value); setI(0); setFechada(false); }}
           onPaste={(x) => { const c = x.clipboardData.getData("text"); if (/[,;\n]|@.*\s.*@|<.*>/.test(c.trim())) { x.preventDefault(); por(lerEnderecos(t + c)); } }}
@@ -91,7 +94,7 @@ export function Destinatarios({ e, focar, de }: { e: Escrita; focar: boolean; de
   if (!aberto) {
     return (
       <button type="button" className="dest-fechado" onFocus={(x) => { if (x.target.matches(":focus-visible")) abrir("para"); }} onClick={() => abrir("para")}>
-        {!e.destinatarios.length ? <span className="fraco">Destinatários</span> : <span>{nomes(e.para)}{e.cc.length > 0 && <>{e.para.length > 0 && ", "}<span className="fraco">Cc: </span>{nomes(e.cc)}</>}{e.cco.length > 0 && <>{e.para.length + e.cc.length > 0 && ", "}<span className="fraco">Cco: </span>{nomes(e.cco)}</>}</span>}
+        {!e.destinatarios.length ? <span className="fraco">{tr("Destinatários")}</span> : <span>{nomes(e.para)}{e.cc.length > 0 && <>{e.para.length > 0 && ", "}<span className="fraco">{tr("Cc:")} </span>{nomes(e.cc)}</>}{e.cco.length > 0 && <>{e.para.length + e.cc.length > 0 && ", "}<span className="fraco">{tr("Cco:")} </span>{nomes(e.cco)}</>}</span>}
       </button>
     );
   }
@@ -99,10 +102,10 @@ export function Destinatarios({ e, focar, de }: { e: Escrita; focar: boolean; de
   return (
     <div className="dest" ref={area} onBlur={(x) => { if (!area.current?.contains(x.relatedTarget as Node) && document.hasFocus()) setTimeout(() => { if (!area.current?.contains(document.activeElement)) { setAberto(false); setCc(false); setCco(false); setAlvo(""); } }); }}>
       {de}
-      <Campo e={e} qual="para" rotulo="Para" focar={alvo === "para"} aoFocar={() => setAlvo("")} />
-      <span className="mais-dest">{!vcc && <button type="button" onClick={() => abrir("cc")} title="Adicionar destinatários em Cc (Ctrl-Shift-C)">Cc</button>}{!vcco && <button type="button" onClick={() => abrir("cco")} title="Adicionar destinatários em Cco (Ctrl-Shift-B)">Cco</button>}</span>
-      {vcc && <Campo e={e} qual="cc" rotulo="Cc" focar={alvo === "cc"} aoFocar={() => setAlvo("")} />}
-      {vcco && <Campo e={e} qual="cco" rotulo="Cco" focar={alvo === "cco"} aoFocar={() => setAlvo("")} />}
+      <Campo e={e} qual="para" rotulo={tr("Para")} focar={alvo === "para"} aoFocar={() => setAlvo("")} />
+      <span className="mais-dest">{!vcc && <button type="button" onClick={() => abrir("cc")} title={tr("Adicionar destinatários em Cc (Ctrl-Shift-C)")}>{tr("Cc")}</button>}{!vcco && <button type="button" onClick={() => abrir("cco")} title={tr("Adicionar destinatários em Cco (Ctrl-Shift-B)")}>{tr("Cco")}</button>}</span>
+      {vcc && <Campo e={e} qual="cc" rotulo={tr("Cc")} focar={alvo === "cc"} aoFocar={() => setAlvo("")} />}
+      {vcco && <Campo e={e} qual="cco" rotulo={tr("Cco")} focar={alvo === "cco"} aoFocar={() => setAlvo("")} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { idioma, tr, trServidor } from "./idioma";
 export interface Pasta { id: number; nome: string; papel: string; cor: string; naoLidas: number; total: number }
 export interface Etiqueta { id: number; nome: string; papel: string; cor: string }
 export interface Pessoa { nome: string; email: string }
@@ -21,7 +22,10 @@ export interface Preferencias {
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;
   tema: "claro" | "escuro" | "auto"; atalhos: boolean; imagens: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
+  idioma: "" | "pt-BR" | "en"; pagina: number; enviarArquivar: boolean; marcarLida: number; botoesTexto: boolean; guardarContatos: boolean; ferias: Ferias;
 }
+/** Resposta automática de férias. As datas são AAAA-MM-DD, no fuso da pessoa. */
+export interface Ferias { ativa: boolean; inicio: string; fim: string; assunto: string; html: string; texto: string; simples: boolean; soContatos: boolean; fuso: string }
 export interface Anexo { id: string; nome: string; tipo: string; tamanho: number }
 export interface Composicao {
   ref: string; id: string; de: string; para: Pessoa[]; cc: Pessoa[]; cco: Pessoa[]; assunto: string; html: string; texto: string; simples: boolean; anexos: Anexo[];
@@ -56,23 +60,23 @@ export async function api<T>(metodo: string, caminho: string, corpo?: unknown, s
   try {
     r = await fetch("/api" + caminho, {
       method: metodo, signal: sinal, credentials: "same-origin",
-      headers: { "X-Hmail": "1", ...(corpo === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { "X-Hmail": "1", "Accept-Language": idioma, ...(corpo === undefined ? {} : { "Content-Type": "application/json" }) },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch (e) {
     if (sinal?.aborted) throw e;
-    throw new ErroApi(0, "Sem conexão. Confira a internet e tente de novo.");
+    throw new ErroApi(0, tr("Sem conexão. Confira a internet e tente de novo."));
   }
   // Um erro pode vir sem JSON (do proxy, por exemplo). Já um sucesso pela metade é conexão que caiu.
   const j = await r.json().catch((e) => {
     if (sinal?.aborted) throw e;
-    if (r.ok) throw new ErroApi(0, "Sem conexão. Confira a internet e tente de novo.");
+    if (r.ok) throw new ErroApi(0, tr("Sem conexão. Confira a internet e tente de novo."));
     return null;
   });
   if (!r.ok) {
     if (r.status === 401 && caminho !== "/login") aoSair();
-    const t: string = j?.erro ?? "algo deu errado; tente de novo";
-    throw new ErroApi(r.status, t[0].toUpperCase() + t.slice(1));
+    const t: string = j?.erro ?? tr("algo deu errado; tente de novo");
+    throw new ErroApi(r.status, trServidor(t).replace(/^./, (x) => x.toUpperCase()));
   }
   return j as T;
 }

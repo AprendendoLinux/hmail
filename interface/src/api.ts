@@ -12,7 +12,7 @@ export interface Assinatura { id: string; nome: string; html: string }
 export interface Preferencias {
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;
-  tema: "claro" | "escuro" | "auto"; atalhos: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
+  tema: "claro" | "escuro" | "auto"; atalhos: boolean; imagens: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
 }
 export interface Anexo { id: string; nome: string; tipo: string; tamanho: number }
 export interface Composicao {

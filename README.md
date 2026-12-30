@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.10.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.11.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -129,6 +129,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/pesquisa.mjs MOTOR [partes]` | O mesmo pela interface. Partes: `mesa,resultados,celular` |
 | `python3 teste/anexos.py` | Entrega na caixa da Ana mensagens com vários tipos de anexo, inclusive hostis, e confere como o servidor os entrega |
 | `teste/anexos.mjs MOTOR [partes]` | Miniaturas e visualizador. Partes: `pdf,outros,hostis,celular` (antes: `anexos.py`) |
+| `python3 teste/imagens.py` | Prepara as mensagens com imagem de fora na caixa da Ana |
+| `teste/imagens.mjs MOTOR [partes]` | Imagens de fora e imagem no texto (tamanho, alças, texto alternativo). Partes: `fora,texto,resposta,assinatura,celular` |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { mostraImagens } from "./conteudo";
 import { verArquivos } from "./Visor";
 import { api, ler, type Anexo, type Corpo, type Falha, type Inicio, type Mensagem, type Preferencias } from "./api";
 import { blocoAssinatura, citarEncaminhada, citarResposta, paraEditor, semCitacao, separarCitacao, textoDe, textoParaHTML } from "./citacao";
@@ -25,8 +26,6 @@ export interface Controle {
 }
 export const Escrever = createContext<Controle>(null!);
 export const useEscrever = () => useContext(Escrever);
-
-const aceitaImagens = (email: string) => (JSON.parse(localStorage.getItem("hmail.imagens") ?? "[]") as string[]).includes(email);
 
 export function useControle({ eu, pref, avisar, gravarPref, individual, conversaAberta }: { eu: string; pref: Preferencias; avisar: Avisar; gravarPref: (p: Partial<Preferencias>) => void; individual: boolean; conversaAberta: number }): Controle {
   const [escritas, setEscritas] = useState<Escrita[]>([]);
@@ -61,7 +60,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
 
   const preparar = async (modo: Resposta, m: Mensagem) => {
     const [i, c] = await Promise.all([api<Inicio>("POST", "/compor", { modo, mensagem: m.id }), ler<Corpo>(`/mensagens/${m.id}/corpo`)]);
-    const corpo = c.html.trim() ? paraEditor(c.html, i.cids, aceitaImagens(m.de.email)) : textoParaHTML(c.texto);
+    const corpo = c.html.trim() ? paraEditor(c.html, i.cids, mostraImagens(m.id, m.de.email, m.etiquetas.some((x) => x.papel === "spam"), pref.imagens)) : textoParaHTML(c.texto);
     return { i, citacao: (modo === "encaminhar" ? citarEncaminhada : citarResposta)(m, corpo) };
   };
   const vestir = (e: Escrita, modo: Resposta, { i, citacao }: Awaited<ReturnType<typeof preparar>>, proprio: string) => {
@@ -88,7 +87,7 @@ export function useControle({ eu, pref, avisar, gravarPref, individual, conversa
       const i = await api<Inicio>("POST", "/compor", { modo: "rascunho", mensagem });
       const ja = lista.current.find((e) => e.refs.has(i.ref) || (i.id && e.id === i.id));
       if (ja) { if (!ja.dentro) { ja.mostrar({ estado: ja.estado === "minimizada" ? "normal" : ja.estado }); arrumarJanelas(ja); } return; }
-      const [html, citacao] = i.encaminha || i.simples ? [paraEditor(i.html, i.cids, false), ""] : separarCitacao(paraEditor(i.html, i.cids, false));
+      const [html, citacao] = i.encaminha || i.simples ? [paraEditor(i.html, i.cids, pref.imagens), ""] : separarCitacao(paraEditor(i.html, i.cids, pref.imagens));
       por(new Escrita({ ...i, modo: i.respostaA ? "responder" : i.encaminha ? "encaminhar" : "rascunho", html, citacao, dentro: conversa, depoisDe, estado: pref.cheia ? "tela-toda" : "normal", salvo: "salvo",
         anexos: i.anexos.map((a, k) => ({ chave: -1 - k - Date.now(), nome: a.nome, tamanho: a.tamanho, feito: 1, anexo: a })) }));
     } catch (x) { falhou(x); }
@@ -284,7 +283,7 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
     if (!fs.length) return;
     if (e.anexos.reduce((s, a) => s + a.tamanho, 0) + fs.reduce((s, f) => s + f.size, 0) > MAXIMO) return setPergunta({ titulo: "Os arquivos são grandes demais", texto: "Os anexos podem somar até 25 MB por mensagem." });
     const imagens = noCorpo && !e.simples ? fs.filter((f) => /^image\/(png|jpe?g|gif|webp)$/.test(f.type)) : [];
-    if (imagens.length) e.subir(imagens, (a: Anexo) => ed.current?.cmd("insertHTML", `<img src="/api/anexos/${a.id}" alt="${a.nome.replace(/["<>&]/g, "")}"><br>`));
+    if (imagens.length) e.subir(imagens, (a: Anexo) => ed.current?.cmd("insertHTML", `<img src="/api/anexos/${a.id}" alt="${a.nome.replace(/["<>&]/g, "")}" data-ajustar=""><br>`));
     e.subir(fs.filter((f) => !imagens.includes(f)));
   };
 
@@ -444,7 +443,7 @@ export function EditorAssinatura({ inicial, aoMudar, avisar }: { inicial: string
   const por = (fs: File[]) => fs.filter((f) => /^image\/(png|jpe?g|gif|webp)$/.test(f.type)).forEach((f) => {
     if (f.size > 700 * 1024) return avisar("Use uma imagem de até 700 KB na assinatura.");
     const r = new FileReader();
-    r.onload = () => ed.current?.cmd("insertHTML", `<img src="${r.result}" alt="">`);
+    r.onload = () => ed.current?.cmd("insertHTML", `<img src="${r.result}" alt="" data-ajustar="">`);
     r.readAsDataURL(f);
   });
   return (

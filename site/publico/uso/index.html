@@ -2,7 +2,7 @@
 <!--#include virtual="/partes/topo.html" -->
 <div class="manual">
 <details class="indice" open><summary>Neste manual</summary><ol>
-<li><a href="#entrar">Entrar</a></li><li><a href="#seguranca">Proteger a conta</a></li><li><a href="#esqueci">Esqueci a senha</a></li><li><a href="#ler">Ler e organizar</a></li><li><a href="#marcadores">Marcadores</a></li><li><a href="#escrever">Escrever</a></li><li><a href="#programar">Programar e cancelar o envio</a></li><li><a href="#anexos">Ver anexos</a></li><li><a href="#buscar">Buscar</a></li><li><a href="#filtros">Filtros</a></li><li><a href="#perfil">Perfil e assinaturas</a></li><li><a href="#avisos">Avisos de mensagem nova</a></li><li><a href="#contatos">Contatos</a></li><li><a href="#atalhos">Atalhos do teclado</a></li><li><a href="#outros">Celular e outros programas</a></li><li><a href="#duvidas">Dúvidas comuns</a></li>
+<li><a href="#entrar">Entrar</a></li><li><a href="#seguranca">Proteger a conta</a></li><li><a href="#esqueci">Esqueci a senha</a></li><li><a href="#ler">Ler e organizar</a></li><li><a href="#marcadores">Marcadores</a></li><li><a href="#escrever">Escrever</a></li><li><a href="#programar">Programar e cancelar o envio</a></li><li><a href="#anexos">Ver anexos</a></li><li><a href="#original">Ver a mensagem original</a></li><li><a href="#buscar">Buscar</a></li><li><a href="#filtros">Filtros</a></li><li><a href="#perfil">Perfil e assinaturas</a></li><li><a href="#avisos">Avisos de mensagem nova</a></li><li><a href="#contatos">Contatos</a></li><li><a href="#atalhos">Atalhos do teclado</a></li><li><a href="#outros">Celular e outros programas</a></li><li><a href="#duvidas">Dúvidas comuns</a></li>
 </ol></details>
 <article>
 <main id="conteudo">
@@ -65,7 +65,7 @@
 
 <h2 id="programar">Programar e cancelar o envio</h2>
 <figure><img src="/img/escrever.webp" width="2000" height="1180" loading="lazy" alt="Janela de escrita com o menu de programar envio aberto"></figure>
-<p>Depois de clicar em <b>Enviar</b>, você tem alguns segundos para <b>Desfazer</b>. O tempo, de 5 a 30 segundos, fica em <b>Configurações</b>, <b>Geral</b>, <b>Cancelar envio</b>.</p>
+<p>Depois de clicar em <b>Enviar</b>, você tem alguns segundos para <b>Desfazer</b>. O tempo, de 5 a 30 segundos, fica em <b>Configurações</b>, <b>Geral</b>, <b>Cancelar envio</b>. Se preferir que a mensagem saia na hora, desative ali mesmo.</p>
 <p>Para mandar mais tarde, clique na seta ao lado de Enviar e em <b>Programar envio</b>. A mensagem fica em <b>Programados</b> e sai na hora marcada, mesmo com o computador desligado. Se você trocar a senha por fora do Hmail antes disso, ela volta para os rascunhos com um aviso.</p>
 
 <h2 id="anexos">Ver anexos</h2>
@@ -76,6 +76,16 @@
 <li>Para achar uma palavra num PDF, use <b>Ferramentas</b>, <b>Pesquisar no arquivo</b>.</li>
 <li>Para baixar tudo de uma vez, clique na seta ao lado do número de anexos.</li>
 </ul>
+
+<h2 id="original">Ver a mensagem original</h2>
+<p>No menu da mensagem, <b>Mostrar original</b> abre outra aba com o código completo, a data de criação, o tempo até a entrega e as conferências de quem enviou. Dá para baixar a mensagem ou copiar o código. É o que o suporte costuma pedir para investigar um golpe ou uma mensagem que caiu no spam.</p>
+<h3 id="spf">SPF</h3>
+<p>Confere se o servidor que entregou a mensagem está autorizado a enviar em nome do domínio. O número ao lado é o endereço IP desse servidor.</p>
+<h3 id="dkim">DKIM</h3>
+<p>Confere a assinatura digital da mensagem. <b>PASS</b> quer dizer que ela saiu mesmo do domínio indicado e que as partes assinadas não mudaram no caminho.</p>
+<h3 id="dmarc">DMARC</h3>
+<p>Confere se o SPF ou o DKIM combinam com o endereço que aparece em <b>De</b>. É a conferência que mais ajuda a reconhecer alguém se passando por outra pessoa.</p>
+<div class="nota"><p><b>PASS</b> mostra de onde a mensagem veio, e não que ela é confiável: um golpista também pode ter um domínio próprio com tudo certo. Quando o servidor não fez uma conferência, como nas mensagens entre pessoas da mesma empresa, a linha não aparece.</p></div>
 
 <h2 id="buscar">Buscar</h2>
 <p>Clique no campo do alto e comece a digitar. Desde a primeira letra aparecem pessoas, marcadores e mensagens que combinam:</p>

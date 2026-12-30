@@ -10,6 +10,7 @@ import { Caixa } from "./Caixa";
 
 // O painel é outra página: quem usa o e-mail não o baixa.
 const PaginaAdmin = lazy(() => import("./Admin").then((m) => ({ default: m.PaginaAdmin })));
+const Original = lazy(() => import("./Original").then((m) => ({ default: m.Original })));
 
 function App() {
   const [cfg, setCfg] = useState<Config>();
@@ -33,4 +34,5 @@ function App() {
 }
 
 aplicarTema();
-createRoot(document.getElementById("raiz")!).render(/^\/admin\/?$/.test(location.pathname) ? <Suspense><PaginaAdmin /></Suspense> : <App />);
+const original = /^\/original\/(\d+)$/.exec(location.pathname)?.[1];
+createRoot(document.getElementById("raiz")!).render(original ? <Suspense><Original id={original} /></Suspense> : /^\/admin\/?$/.test(location.pathname) ? <Suspense><PaginaAdmin /></Suspense> : <App />);

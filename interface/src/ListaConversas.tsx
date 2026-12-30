@@ -68,6 +68,7 @@ export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca
     "* a": () => escolher(() => true), "* n": () => escolher(() => false), "* r": () => escolher((c) => !c.naoLida), "* u": () => escolher((c) => c.naoLida), "* s": () => escolher((c) => c.estrela), "* t": () => escolher((c) => !c.estrela),
   });
   const total = lista?.total ?? 0;
+  const ocultos = useMemo(() => new Set(pastas.filter((p) => !p.nasMensagens).map((p) => p.id)), [pastas]);
   const parcial = listas.some((x) => x.lista?.parcial), marcador = usaImportancia(pref.caixa);
   const faixa = (l: Lista, max: number) => { const de = (l.pagina - 1) * max + 1; return [de, Math.min(l.total, de + l.conversas.length - 1)]; };
   const paginas = (l: Lista) => { const [de, ate] = faixa(l, pref.pagina); return (
@@ -78,7 +79,7 @@ export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca
     </div>); };
   const linhas = (l: Lista, rotulo: string) => (
     <div className="linhas"><ul className="lista" aria-label={rotulo}>
-      {l.conversas.map((c) => <Linha key={c.id} c={c} visao={visao} busca={!!busca} eu={eu} cursor={ativa && atalhos && c.id === cursor} aberta={dividida && c.id === lendo} marcador={marcador} sel={sel.has(c.id)} marcar={(f) => marcar(cs.findIndex((x) => x.id === c.id), f)} href={link(c.id)} agir={agir} pegar={pegar(c)} arrastada={arrastadas.includes(c.id)} abrir={visao === "rascunhos" || (c.rascunhos > 0 && c.quantas === 1) ? () => abrirRascunho(c) : undefined} />)}
+      {l.conversas.map((c) => <Linha key={c.id} c={c} ocultos={ocultos} visao={visao} busca={!!busca} eu={eu} cursor={ativa && atalhos && c.id === cursor} aberta={dividida && c.id === lendo} marcador={marcador} sel={sel.has(c.id)} marcar={(f) => marcar(cs.findIndex((x) => x.id === c.id), f)} href={link(c.id)} agir={agir} pegar={pegar(c)} arrastada={arrastadas.includes(c.id)} abrir={visao === "rascunhos" || (c.rascunhos > 0 && c.quantas === 1) ? () => abrirRascunho(c) : undefined} />)}
     </ul></div>);
   const mudarSecao = (s: Secao, x: Partial<Secao>) => { const k = pref.caixa, t = k.tipo; mudarPref({ caixa: { ...k, secoes: { ...k.secoes, [t]: k.secoes[t].map((y) => (y.tipo === s.tipo ? { ...y, ...x } : y)) } } satisfies CaixaEntrada }); };
   const secao = ({ v, lista: l }: Mostrada) => {
@@ -163,8 +164,8 @@ function Quem({ c, visao, eu }: { c: Conversa; visao: string; eu: string }) {
 
 const enderecoPeloNome = (a: { mensagem: number; nome: string }) => `/api/mensagens/${a.mensagem}/partes/0?nome=${encodeURIComponent(a.nome)}`;
 
-function Linha({ aberta, marcador, c, visao, busca, eu, cursor, sel, marcar, href, agir, abrir, pegar, arrastada }: { aberta: boolean; marcador: boolean; pegar: (e: React.PointerEvent<HTMLElement>) => void; arrastada: boolean; abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; cursor: boolean; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
-  const chips = c.etiquetas.filter((e) => "marcador:" + e.id !== visao && (e.papel === "marcador" || (e.papel === "entrada" && (busca || visao !== "entrada"))));
+function Linha({ ocultos, aberta, marcador, c, visao, busca, eu, cursor, sel, marcar, href, agir, abrir, pegar, arrastada }: { ocultos: Set<number>; aberta: boolean; marcador: boolean; pegar: (e: React.PointerEvent<HTMLElement>) => void; arrastada: boolean; abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; cursor: boolean; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
+  const chips = c.etiquetas.filter((e) => "marcador:" + e.id !== visao && ((e.papel === "marcador" && !ocultos.has(e.id)) || (e.papel === "entrada" && (busca || visao !== "entrada"))));
   const descarte = visao === "lixeira" || visao === "spam";
   return (
     <li id={"linha-" + c.id} className={"linha" + (cursor ? " cursor" : "") + (aberta ? " aberta" : "") + (c.naoLida ? " nao-lida" : "") + (sel ? " sel" : "") + (c.arquivos.length ? " com-anexos" : "") + (arrastada ? " arrastada" : "")} onPointerDown={pegar} onDragStart={(e) => e.preventDefault()}>

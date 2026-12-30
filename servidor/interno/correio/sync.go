@@ -39,6 +39,7 @@ const (
 type pasta struct {
 	id          int64
 	caminho     string
+	inscrita    bool // aparece nos programas que só mostram as pastas inscritas
 	papel       string
 	principal   bool
 	uidvalidity uint32
@@ -86,6 +87,7 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 		}
 		lista, err := s.List("", "*", &imap.ListOptions{
 			ReturnSpecialUse: true,
+			ReturnSubscribed: true,
 			ReturnStatus: &imap.StatusOptions{NumMessages: true, UIDNext: true, UIDValidity: true,
 				HighestModSeq: s.Caps().Has(imap.CapCondStore)},
 		}).Collect()
@@ -243,23 +245,24 @@ func (c *Conta) conferirPastas(ctx context.Context, lista []*imap.ListData, ante
 		vistas[l.Mailbox] = true
 		pp := papelDaPasta(l)
 		pr := principal[pp] == l.Mailbox
+		inscrita := slices.Contains(l.Attrs, imap.MailboxAttrSubscribed)
 		sep := "/"
 		if l.Delim != 0 {
 			sep = string(l.Delim)
 		}
 		if p := atuais[l.Mailbox]; p == nil {
-			r, err := c.g.BD.ExecContext(ctx, `INSERT INTO pastas (conta_id, caminho, separador, papel, principal) VALUES (?,?,?,?,?)`, c.ID, l.Mailbox, sep, pp, pr)
+			r, err := c.g.BD.ExecContext(ctx, `INSERT INTO pastas (conta_id, caminho, separador, papel, principal, inscrita) VALUES (?,?,?,?,?,?)`, c.ID, l.Mailbox, sep, pp, pr, inscrita)
 			if err != nil {
 				return nil, false, err
 			}
 			id, _ := r.LastInsertId()
-			atuais[l.Mailbox] = &pasta{id: id, caminho: l.Mailbox, papel: pp, principal: pr}
+			atuais[l.Mailbox] = &pasta{id: id, caminho: l.Mailbox, papel: pp, principal: pr, inscrita: inscrita}
 			mudou = true
-		} else if p.papel != pp || p.principal != pr {
-			if _, err := c.g.BD.ExecContext(ctx, `UPDATE pastas SET papel = ?, principal = ? WHERE id = ?`, pp, pr, p.id); err != nil {
+		} else if p.papel != pp || p.principal != pr || p.inscrita != inscrita {
+			if _, err := c.g.BD.ExecContext(ctx, `UPDATE pastas SET papel = ?, principal = ?, inscrita = ? WHERE id = ?`, pp, pr, inscrita, p.id); err != nil {
 				return nil, false, err
 			}
-			p.papel, p.principal, mudou = pp, pr, true
+			p.papel, p.principal, p.inscrita, mudou = pp, pr, inscrita, true
 		}
 	}
 	for nome, p := range atuais {
@@ -279,7 +282,7 @@ func (c *Conta) conferirPastas(ctx context.Context, lista []*imap.ListData, ante
 }
 
 func (c *Conta) lerPastas(ctx context.Context) (map[string]*pasta, error) {
-	rs, err := c.g.BD.QueryContext(ctx, `SELECT id, caminho, papel, principal, uidvalidity, uidnext, modseq FROM pastas WHERE conta_id = ?`, c.ID)
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT id, caminho, papel, principal, inscrita, uidvalidity, uidnext, modseq FROM pastas WHERE conta_id = ?`, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +290,7 @@ func (c *Conta) lerPastas(ctx context.Context) (map[string]*pasta, error) {
 	m := map[string]*pasta{}
 	for rs.Next() {
 		p := &pasta{}
-		if err := rs.Scan(&p.id, &p.caminho, &p.papel, &p.principal, &p.uidvalidity, &p.uidnext, &p.modseq); err != nil {
+		if err := rs.Scan(&p.id, &p.caminho, &p.papel, &p.principal, &p.inscrita, &p.uidvalidity, &p.uidnext, &p.modseq); err != nil {
 			return nil, err
 		}
 		m[p.caminho] = p

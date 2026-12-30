@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.17.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.18.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -166,7 +166,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/temas.py` | Temas no servidor: o que é aceito, fotos próprias, limite e que ninguém vê a foto de outra pessoa |
 | `teste/temas.mjs MOTOR [partes]` | Temas: escolha, foto própria, mensagem clara no escuro e contraste do menu em cada um. Partes: `escuro,escolher,foto,celular,leitura1,leitura2,leitura3` |
 | `python3 teste/opcoes.py` | Resposta de férias (com entregas reais), Outros contatos e tamanho da página. Usa gil, lia e elis |
-| `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,salvar,envio,ferias,idioma,busca,celular` |
+| `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,salvar,envio,ferias,marcadores,idioma,busca,celular` |
+| `python3 teste/marcadores.py` | Onde cada marcador aparece: menu, lista de mensagens e outros programas (inscrição IMAP). Usa dora |
 | `node teste/idiomas.mjs` | Todo texto da interface e toda mensagem do servidor têm tradução |
 | `teste/site.mjs MOTOR [telas]` | O site nas duas línguas (antes: subir o site na porta 20002) |
 | `teste/site-idioma.mjs MOTOR` | A língua da primeira visita e as bandeiras |

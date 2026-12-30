@@ -203,7 +203,7 @@ func (o *operacao) executar(alvos []*alvo, acao, visao string, marcadorID int64)
 	case "lida":
 		return o.sinalizar(alvos, imap.FlagSeen, "lida", true)
 	case "nao-lida":
-		// Como no Gmail: só a última mensagem recebida volta a ficar não lida.
+		// Só a última mensagem recebida volta a ficar não lida.
 		return o.sinalizar(ultimas(alvos), imap.FlagSeen, "lida", false)
 	case "estrela":
 		return o.sinalizar(ultimas(alvos), imap.FlagFlagged, "estrela", true)

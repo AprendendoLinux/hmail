@@ -1,4 +1,4 @@
-// Pacote busca entende a linguagem de pesquisa do Gmail, em inglês ou português:
+// Pacote busca entende a linguagem de pesquisa do Hmail, em inglês ou português:
 //
 //	from:julio assunto:(orçamento OR proposta) -rascunho tem:anexo maior:5M depois:2026/12/01
 //
@@ -47,7 +47,7 @@ type leitor struct {
 	folhas int
 }
 
-// Ler nunca falha: o que não for operador conhecido é texto, como no Gmail.
+// Ler nunca falha: o que não for operador conhecido é texto.
 func Ler(s string) *No {
 	l := &leitor{r: []rune(s)}
 	var partes []*No

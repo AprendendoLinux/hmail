@@ -77,7 +77,7 @@ const partes = {
   async resultados() {
     const p = await entrar({ viewport: { width: 1366, height: 768 } }, "res"), at = p.locator(".lista-area .atalhos");
     await p.goto(URL_A + "#busca/a"); await at.waitFor(); await p.locator(".linha").first().waitFor();
-    ok("filtros na ordem do Gmail", (await at.getByRole("button").allInnerTexts()).map((x) => x.trim()).join() === "De,Qualquer período,Com anexo,Para,Não lidas,Pesquisa avançada", (await at.getByRole("button").allInnerTexts()).join());
+    ok("filtros em ordem", (await at.getByRole("button").allInnerTexts()).map((x) => x.trim()).join() === "De,Qualquer período,Com anexo,Para,Não lidas,Pesquisa avançada", (await at.getByRole("button").allInnerTexts()).join());
     const f = (n) => at.locator(".ficha-filtro").nth(n);
     await f(0).getByRole("button").click(); await f(0).getByLabel("Nome ou endereço").fill("jul"); await f(0).getByRole("checkbox").first().check(); await f(0).getByLabel("Nome ou endereço").fill("bancohorizonte"); await f(0).getByRole("checkbox").nth(1).check(); await p.foto("de");
     await f(0).getByRole("button", { name: "Aplicar" }).click(); await chegar(p, "#busca/a de:(julio@padariacentral.test OR avisos@bancohorizonte.test)"); await f(0).getByRole("button", { name: "De: Júlio Martins +1", exact: true }).waitFor(); await p.locator(".linha").first().waitFor(); ok("De, com duas pessoas", (await p.locator(".linha").count()) >= 2, await f(0).innerText());

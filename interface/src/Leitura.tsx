@@ -56,7 +56,7 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
 
   const abertasAqui = c.escritas.filter((e) => e.dentro === id);
   const emEdicao = (m: Mensagem) => c.escritas.some((e) => e.refs.has(m.rascunho!));
-  // Como no Gmail: um rascunho no fim da conversa já abre pronto para continuar.
+  // Um rascunho no fim da conversa já abre pronto para continuar.
   useEffect(() => {
     if (!ms || abriu.current) return;
     abriu.current = true;
@@ -235,7 +235,7 @@ function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; re
     const medir = () => { if (ref.current) ref.current.style.height = Math.ceil(d.body.getBoundingClientRect().height + (d.documentElement.scrollWidth > d.documentElement.clientWidth ? 18 : 2)) + "px"; };
     medir();
     new ResizeObserver(medir).observe(d.body);
-    // Como no Gmail: a imagem que veio dentro da mensagem abre no visualizador, menos se for um link.
+    // A imagem que veio dentro da mensagem abre no visualizador, menos se for um link.
     const daqui = new Map(corpo.partes.map((p) => [`${location.origin}/api/mensagens/${id}/partes/${p.n}`, p]));
     const fotos = [...d.querySelectorAll<HTMLImageElement>("img[src]")].filter((i) => daqui.has(i.src) && !i.closest("a[href]"));
     const arquivos = [...new Set(fotos.map((i) => i.src))].map((u): Arquivo => { const p = daqui.get(u)!; return { url: u, nome: p.nome || "imagem", tipo: p.tipo, tamanho: p.tamanho }; });

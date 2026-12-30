@@ -336,7 +336,7 @@ func (t *tradutor) lugar(v string) string {
 	case "qualquer":
 		return "TRUE"
 	case "":
-		// Como no Gmail, "Clientes/Padaria Central" também vale como clientes-padaria-central.
+		// "Clientes/Padaria Central" também vale como clientes-padaria-central.
 		t.args = append(t.args, strings.NewReplacer(" ", "-", "/", "-").Replace(v))
 		return t.temPasta("p2.papel IN ('marcador','arquivo') AND REPLACE(REPLACE(p2.caminho, ' ', '-'), '/', '-') COLLATE utf8mb4_0900_ai_ci = ?")
 	default:

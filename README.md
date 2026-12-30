@@ -1,14 +1,14 @@
 # Hmail
 
-Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
+Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.14.2.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.14.3.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
 ![Escrever](imagens/escrever.png)
 
-![Responder na conversa](imagens/responder.png)
+![Conversa com anexo](imagens/responder.png)
 
 ![Tema escuro](imagens/escuro.png)
 
@@ -74,9 +74,9 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - **E-mail de segurança:** o endereço de outra conta, confirmado com um código. Fica no campo de recuperação do próprio mailcow (`pw_recovery_email`), que é quem manda: o que for cadastrado ou mudado lá vale aqui, e vice-versa.
 - **Esqueceu a senha?** A pessoa digita o e-mail de segurança e recebe nele um link e um código para criar outra senha. Se várias contas usam o mesmo endereço, chega uma mensagem para cada uma. Valem por 15 minutos e uma vez só. Se nenhuma conta cadastrou aquele endereço, a tela avisa. Isso permite descobrir se um endereço é o de segurança de alguém; em troca, cada IP só faz 10 pedidos por hora.
 - **Trocar a senha** muda a senha da caixa no mailcow. O Dovecot guarda a senha antiga por até 5 minutos: o Hmail já a recusa na hora, mas o Outlook e o celular ainda podem entrar com ela nesse intervalo.
-- **Temas** como os do Gmail: padrão, escuro, automático, 16 cores, 14 desenhos (cinco mudam com a hora), 13 fotos e até 10 fotos da própria pessoa, com plano de fundo do texto, vinheta e desfoque. No escuro, a mensagem e a janela de escrever continuam claras.
+- **Temas:** padrão, escuro, automático, 16 cores, 14 desenhos (cinco mudam com a hora), 13 fotos e até 10 fotos da própria pessoa, com plano de fundo do texto, vinheta e desfoque. No escuro, a mensagem e a janela de escrever continuam claras.
 - Os desenhos são próprios, feitos por `ferramentas/temas.py` (e `ferramentas/miniaturas.mjs`); as fotos são CC0 ou de domínio público ([créditos](interface/public/temas/CREDITOS.txt)).
-- **Atalhos** iguais aos do Gmail, desligados até a pessoa ativar em *Configurações > Geral*.
+- **Atalhos** do teclado, desligados até a pessoa ativar em *Configurações > Geral*.
 - **Imprimir** a conversa inteira ou uma mensagem só.
 
 Para ligar a troca e a recuperação de senha, no painel, em *Senhas*:
@@ -95,7 +95,7 @@ Sem a API, somem a troca de senha e as sugestões de apelidos; sem o remetente, 
 
 ## Busca e filtros
 
-A busca entende os operadores do Gmail, em português ou inglês: `de:`, `para:`, `cc:`, `assunto:`, `tem:anexo` (ou `pdf`, `planilha`, `documento`, `imagem`), `arquivo:`, `maior:5M`, `menor:`, `depois:2026/12/01`, `antes:`, `mais_novo_que:7d`, `mais_antigo_que:`, `em:`, `marcador:`, `está:não-lida`, `lista:`, `"frase"`, `-excluir`, `OR`, `( )` e `{ }`. Cabeçalhos, nomes de anexos e o começo do texto vêm do índice; o resto do texto vem da busca do próprio mailcow. As sugestões que aparecem a cada letra usam só o índice, para responder na hora.
+A busca entende operadores em português ou inglês: `de:`, `para:`, `cc:`, `assunto:`, `tem:anexo` (ou `pdf`, `planilha`, `documento`, `imagem`), `arquivo:`, `maior:5M`, `menor:`, `depois:2026/12/01`, `antes:`, `mais_novo_que:7d`, `mais_antigo_que:`, `em:`, `marcador:`, `está:não-lida`, `lista:`, `"frase"`, `-excluir`, `OR`, `( )` e `{ }`. Cabeçalhos, nomes de anexos e o começo do texto vêm do índice; o resto do texto vem da busca do próprio mailcow. As sugestões que aparecem a cada letra usam só o índice, para responder na hora.
 
 Um filtro é uma busca mais o que fazer com as mensagens que chegarem. Ele vira um script Sieve chamado `hmail` na caixa da pessoa:
 
@@ -190,13 +190,13 @@ Relatos de problema e pull requests são bem-vindos, em português ou inglês.
 
 ## Licença
 
-[MIT](LICENSE). As fontes Outfit e Roboto têm a licença SIL Open Font 1.1 (textos em `site/publico/fontes/`), e os ícones Material Symbols, a Apache 2.0. O Hmail é um projeto independente, sem ligação com o Google nem com o mailcow.
+[MIT](LICENSE). As fontes Outfit e Roboto têm a licença SIL Open Font 1.1 (textos em `site/publico/fontes/`), e os ícones Material Symbols, a Apache 2.0. O Hmail é um projeto independente, sem vínculo com a equipe do mailcow.
 
 ## Limites conhecidos
 
 - A `go-imap` v2 ainda é beta; a versão está travada no `go.mod`.
 - A busca não lê o conteúdo dos anexos, só os nomes.
 - Se uma pasta for apagada e recriada com o mesmo nome, o índice de texto do mailcow pode ignorar parte das mensagens dela. `doveadm fts rescan -u CAIXA` resolve.
-- Não há modo confidencial, Google Drive nem recursos de IA.
+- Não há recursos de IA.
 - As notificações dependem de uma aba aberta e não aparecem no Android.
 - O Desfazer de uma exclusão recoloca a conversa na entrada com os marcadores em todas as mensagens dela.

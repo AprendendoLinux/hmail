@@ -25,7 +25,7 @@ async function copiar(t: string) {
   return foi;
 }
 
-/** "Mostrar original": abre em outra aba, como no Gmail. */
+/** "Mostrar original": abre em outra aba. */
 export function Original({ id }: { id: string }) {
   const [r, setR] = useState<Resumo>(), [erro, setErro] = useState<ErroApi>(), [versao, setVersao] = useState(""), [copia, setCopia] = useState("");
   useEffect(() => {

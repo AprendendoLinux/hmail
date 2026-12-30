@@ -61,7 +61,7 @@ export const marcadorNaBusca = (nome: string) => "marcador:" + nome.toLowerCase(
 /** Buscas que pedem spam ou lixeira também leem e agem lá. */
 export const incluiDescarte = (q: string) => /(^|[\s({-])(em|in|marcador|label):[({]?"?(lixeira|trash|spam|junk|qualquer|anywhere)/i.test(q);
 
-/** Filtros que aparecem embaixo da pesquisa enquanto a pessoa digita, como no Gmail. */
+/** Filtros que aparecem embaixo da pesquisa enquanto a pessoa digita. */
 export const RAPIDOS: [string, string][] = [["tem:anexo", "Com anexo"], ["mais_novo_que:7d", "Últimos 7 dias"], ["de:mim", "Enviadas por mim"]];
 export const temTermo = (q: string, t: string) => termos(q).includes(t);
 const agrupar = (q: string) => (temOu(q) ? `(${q})` : q);

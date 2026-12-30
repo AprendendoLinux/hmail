@@ -5,7 +5,7 @@ import { dataProgramada } from "./util";
 const em = (d: Date, dias: number, h: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + dias, h);
 const FUSO = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ");
 
-/** As sugestões do Gmail mudam com a hora: no fim do dia, "hoje à tarde" já não serve. */
+/** As sugestões mudam com a hora: no fim do dia, "hoje à tarde" já não serve. */
 export function sugestoes(agora = new Date()): [string, Date][] {
   const h = agora.getHours() + agora.getMinutes() / 60, dia = agora.getDay(), r: [string, Date][] = [];
   if (h < 7.5) r.push(["Hoje de manhã", em(agora, 0, 8)]);

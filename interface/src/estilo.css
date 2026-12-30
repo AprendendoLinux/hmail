@@ -337,7 +337,7 @@ img.avatar { object-fit: cover; background: var(--cinza); }
 @media (min-width: 861px) and (max-width: 1100px) { .com-rapidas .corpo { grid-template-columns: 210px minmax(0, 1fr) 320px 0; } .com-rapidas.recolhida .corpo { grid-template-columns: 72px minmax(0, 1fr) 320px 0; } .rapidas-painel { margin: 0 12px 16px 0; } }
 @media (max-width: 860px) { .varias.direita { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .varias.direita > div + div { border: 0; } }
 
-/* Temas. O conteúdo da mensagem e a janela de escrever são sempre claros, como no Gmail. */
+/* Temas. O conteúdo da mensagem e a janela de escrever são sempre claros. */
 .leitura-rolagem[data-tema] { background: var(--painel); } [data-tema=escuro] .leitura-rolagem { padding-bottom: 72px; } [data-tema=escuro] .dividido .leitura > .leitura-rolagem { flex: none; } .editor-assinatura[data-tema] { background: var(--caixa); }
 [data-tema=escuro] .botao-escrever { color: var(--no-escrever); } [data-tema=escuro] .escrever .icone { color: #5f6368; }
 .fundo-tema { position: fixed; inset: 0; z-index: -1; overflow: hidden; } .fundo-tema > div { position: absolute; inset: 0; } .com-imagem.fundo-tema { background: #3a3f48; }

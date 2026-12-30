@@ -1,7 +1,7 @@
 import type { CaixaEntrada, Lista, Pasta, Secao } from "./api";
 import { linkRota } from "./util";
 
-/** Uma lista da tela. As telas comuns têm uma só; a Caixa de entrada pode ter várias, como no Gmail. */
+/** Uma lista da tela. As telas comuns têm uma só; a Caixa de entrada pode ter várias. */
 export interface Vista {
   id: string; titulo: string; params: string; max: number; vazio: string;
   secao?: Secao; ver?: string; // onde ver a seção inteira

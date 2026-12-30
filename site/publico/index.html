@@ -1,15 +1,16 @@
-<!--#set var="titulo" value="Hmail: o webmail para mailcow que a sua equipe já sabe usar" --><!--#set var="resumo" value="Conversas, marcadores, busca e atalhos no estilo do Gmail, para quem tem o e-mail no próprio servidor mailcow." --><!--#set var="caminho" value="/" --><!--#set var="pagina" value="inicio" -->
+<!--#set var="titulo" value="Hmail: o webmail desenhado para o mailcow" --><!--#set var="resumo" value="Um jeito novo de usar o e-mail do seu servidor mailcow: busca na primeira letra, anexos que abrem sem baixar, marcadores, temas e recuperação de senha. Gratuito e de código aberto." --><!--#set var="caminho" value="/" --><!--#set var="pagina" value="inicio" -->
 <!--#include virtual="/partes/topo.html" -->
 <main id="conteudo">
   <section class="capa">
-    <h1>O webmail que a sua equipe já sabe usar</h1>
-    <p>O Hmail leva para o seu servidor mailcow o jeito do Gmail: conversas, marcadores, busca e atalhos. É gratuito, de código aberto, e as mensagens continuam no seu servidor.</p>
+    <h1>O webmail desenhado para o mailcow</h1>
+    <p>Um jeito novo de usar o e-mail do seu próprio servidor. A busca responde na primeira letra, os anexos abrem sem baixar e a tela fica com a sua cara. É gratuito, de código aberto, e as mensagens continuam com você.</p>
     <p class="acoes"><a class="cheio" href="/instalacao/">Instalar no meu servidor</a><a class="contorno" href="/uso/">Ver como se usa</a></p>
     <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
     <div class="envelope">
       <picture>
+        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="/img/celular-escuro.webp" width="780" height="1500">
         <source media="(max-width: 640px)" srcset="/img/celular.webp" width="780" height="1500">
-        <img src="/img/entrada.webp" width="2400" height="1500" alt="Caixa de entrada do Hmail, com marcadores coloridos, anexos e conversas agrupadas" fetchpriority="high">
+        <img src="/img/capa-entrada.webp" width="2400" height="1500" alt="Caixa de entrada do Hmail no tema Montanhas, com marcadores coloridos, anexos e conversas agrupadas" fetchpriority="high">
       </picture>
       <svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path class="bolso" d="M0 60 600 250 1200 60V300H0z"/><path class="aba" d="M0 0 600 190 1200 0V78L600 268 0 78z"/></svg>
       <i></i><i></i>
@@ -18,39 +19,77 @@
 
   <section class="faixa lado">
     <div>
-      <h2>Marcador é pasta de verdade</h2>
-      <p>Cada marcador do Hmail é uma pasta do mailcow. O que a pessoa organiza no navegador aparece igual no Outlook, no Thunderbird e no celular, e vice-versa.</p>
-      <p>Uma mensagem pode ter vários marcadores. Arquivar nunca apaga: a última cópia vai para o arquivo.</p>
-      <p>Os anexos aparecem com miniatura e abrem em tela cheia: PDF, fotos, Word e Excel, sem baixar nada.</p>
+      <h2>Organize uma vez, vale em todo lugar</h2>
+      <p>Cada marcador do Hmail é uma pasta de verdade no mailcow. O que você arruma no navegador aparece igual no Outlook, no Thunderbird e no celular, e vice-versa.</p>
+      <p>Uma mensagem pode ter vários marcadores, e arquivar nunca apaga nada.</p>
     </div>
-    <img src="/img/conversa.webp" width="2000" height="1180" loading="lazy" alt="Conversa aberta no Hmail, com o marcador Clientes e um anexo">
+    <img src="/img/conversa.webp" width="2000" height="1183" loading="lazy" alt="Conversa aberta no Hmail, com o marcador Clientes e a miniatura de um anexo">
   </section>
 
   <section class="faixa lado inverte">
     <div>
       <h2>Uma letra já começa a busca</h2>
-      <p>Pessoas e mensagens aparecem enquanto você digita. Para ser mais preciso, use os mesmos termos do Gmail, em português ou inglês: <code>de:</code>, <code>tem:anexo</code>, <code>mais_antigo_que:1y</code>. Gostou do resultado? Crie um filtro com ele.</p>
-      <p>Quem executa as regras é o próprio mailcow, então elas valem mesmo com o navegador fechado.</p>
+      <p>Pessoas e mensagens aparecem enquanto você digita. Para ser mais preciso, use termos em português: <code>de:maria</code>, <code>tem:anexo</code>, <code>mais_antigo_que:1y</code>.</p>
+      <p>Gostou do resultado? Transforme a busca em um filtro. Quem executa é o mailcow, então ele vale até com o navegador fechado.</p>
     </div>
-    <img src="/img/filtro.webp" width="2000" height="1180" loading="lazy" alt="Criação de um filtro: aplicar o marcador Financeiro às mensagens da contabilidade">
+    <img src="/img/busca.webp" width="2000" height="1183" loading="lazy" alt="Busca do Hmail com as letras m e a digitadas e cinco mensagens sugeridas">
+  </section>
+
+  <section class="palco">
+    <div>
+      <h2>O anexo abre na hora, sem baixar</h2>
+      <p>PDF, fotos, Word, Excel, vídeo e áudio abrem em tela cheia, com zoom, impressão e busca no PDF. Tudo acontece no seu navegador: nenhum arquivo passa por serviços de fora.</p>
+    </div>
+    <img src="/img/anexo.webp" width="2000" height="1183" loading="lazy" alt="Desenho de uma mesa em PDF aberto em tela cheia no Hmail">
+  </section>
+
+  <section class="faixa temas" id="temas">
+    <h2>Fica com a sua cara</h2>
+    <p>São mais de 40 temas, e alguns mudam com a hora do dia. Dá para usar uma foto sua também. Experimente:</p>
+    <fieldset>
+      <legend class="oculto">Tema mostrado na imagem</legend>
+      <label><input type="radio" name="tema" value="aurora" checked><i class="amostra aurora"></i>Aurora boreal</label>
+      <label><input type="radio" name="tema" value="dunas"><i class="amostra dunas"></i>Dunas</label>
+      <label><input type="radio" name="tema" value="planetas"><i class="amostra planetas"></i>Planetas</label>
+      <label><input type="radio" name="tema" value="cerejeira"><i class="amostra cerejeira"></i>Flor de cerejeira</label>
+      <label><input type="radio" name="tema" value="escuro"><i class="amostra escuro"></i>Escuro</label>
+      <label><input type="radio" name="tema" value="padrao"><i class="amostra padrao"></i>Padrão</label>
+    </fieldset>
+    <div class="telas">
+      <img class="aurora" src="/img/tema-aurora.webp" width="2000" height="1125" loading="lazy" alt="Caixa de entrada do Hmail no tema Aurora boreal">
+      <img class="dunas" src="/img/tema-dunas.webp" width="2000" height="1125" loading="lazy" alt="Caixa de entrada do Hmail no tema Dunas">
+      <img class="planetas" src="/img/tema-planetas.webp" width="2000" height="1125" loading="lazy" alt="Caixa de entrada do Hmail no tema Planetas">
+      <img class="cerejeira" src="/img/tema-cerejeira.webp" width="2000" height="1125" loading="lazy" alt="Caixa de entrada do Hmail no tema Flor de cerejeira">
+      <img class="escuro" src="/img/tema-escuro.webp" width="2000" height="1125" loading="lazy" alt="Caixa de entrada do Hmail no tema Escuro">
+      <img class="padrao" src="/img/tema-padrao.webp" width="2000" height="1125" loading="lazy" alt="Caixa de entrada do Hmail no tema Padrão">
+    </div>
   </section>
 
   <section class="faixa lado">
     <div>
-      <h2>Mandou errado? Dá tempo de voltar</h2>
-      <p>O envio espera de 5 a 30 segundos antes de sair. Também dá para programar a mensagem para amanhã cedo: ela sai na hora certa com o computador desligado.</p>
-      <p>Assinaturas, imagens no texto, resposta dentro da conversa e rascunhos que continuam em outro aparelho.</p>
+      <h2>Cada pessoa monta a sua caixa</h2>
+      <p>Importantes primeiro, não lidas primeiro ou várias caixas na mesma tela. Lista folgada ou compacta. A conversa pode abrir ao lado, embaixo ou em tela inteira.</p>
+      <p>Cada escolha vale na hora, em um clique na engrenagem.</p>
     </div>
-    <img src="/img/escrever.webp" width="2000" height="1180" loading="lazy" alt="Janela de escrita do Hmail com o menu de programar envio aberto">
+    <img class="direita" src="/img/rapidas.webp" width="2000" height="1183" loading="lazy" alt="Hmail com a lista, uma conversa ao lado e o painel de Configurações Rápidas">
   </section>
 
   <section class="faixa lado inverte">
+    <div>
+      <h2>Mandou errado? Dá tempo de voltar</h2>
+      <p>O envio espera de 5 a 30 segundos antes de sair. Também dá para programar a mensagem para amanhã cedo: ela sai na hora certa com o computador desligado.</p>
+      <p>Tem ainda assinaturas, imagens no texto, resposta dentro da conversa e rascunhos que continuam em outro aparelho.</p>
+    </div>
+    <img class="direita" src="/img/escrever.webp" width="2000" height="1180" loading="lazy" alt="Janela de escrita do Hmail com o menu de programar envio aberto">
+  </section>
+
+  <section class="faixa lado">
     <div>
       <h2>Senha esquecida não vira chamado</h2>
       <p>Cada pessoa cadastra um e-mail de segurança. Se esquecer a senha, recebe nele um link para criar outra, sem depender de ninguém.</p>
       <p>O endereço fica no campo do próprio mailcow. O que já estava cadastrado lá passa a valer aqui.</p>
     </div>
-    <img src="/img/recuperar.webp" width="2000" height="1180" loading="lazy" alt="E-mail do Hmail com o botão Criar senha nova e um código">
+    <img class="centro" src="/img/recuperar.webp" width="2000" height="1180" loading="lazy" alt="E-mail do Hmail com o botão Criar senha nova e um código">
   </section>
 
   <section class="faixa">
@@ -60,15 +99,15 @@
       <div><dt>Painel do administrador</dt><dd>Domínios, servidor e senhas em uma tela, com um botão para testar cada item antes de salvar.</dd></div>
       <div><dt>Aviso na hora</dt><dd>A mensagem nova aparece sozinha, com notificação na área de trabalho e som para quem quiser.</dd></div>
       <div><dt>Contatos do mailcow</dt><dd>Os mesmos do SOGo e do celular, com sugestões ao escrever.</dd></div>
-      <div><dt>Mais de 40 temas</dt><dd>Claro, escuro, cores, paisagens ou uma foto sua.</dd></div>
+      <div><dt>Arrastar e soltar</dt><dd>Leve conversas para um marcador, para o spam ou para a lixeira. Errou? É só desfazer.</dd></div>
       <div><dt>Privacidade nas mensagens</dt><dd>Imagens de fora só carregam com permissão, e nunca revelam o endereço de quem abriu.</dd></div>
     </dl>
   </section>
 
   <section class="faixa duas">
     <div>
-      <h2>Não mexe no seu mailcow</h2>
-      <p>O Hmail roda em um contêiner à parte e fala com o mailcow como qualquer programa de e-mail. Se um dia você desligar o Hmail, o correio segue funcionando, e o SOGo continua lá.</p>
+      <h2>Feito para o mailcow, sem mexer nele</h2>
+      <p>O Hmail roda em um contêiner à parte e fala com o mailcow pelos caminhos que ele já oferece. Se um dia você desligar o Hmail, o correio segue funcionando, e o SOGo continua lá.</p>
       <table>
         <tr><th scope="row">Ler e organizar</th><td>IMAP</td></tr>
         <tr><th scope="row">Enviar</th><td>SMTP</td></tr>
@@ -83,15 +122,15 @@
         <li>Não tem agenda. Para calendário, siga com o SOGo ou o seu aplicativo.</li>
         <li>Não é aplicativo de celular: abre bem no navegador do telefone.</li>
         <li>As notificações dependem do Hmail aberto em uma aba e não aparecem no Android.</li>
-        <li>Não tem modo confidencial, Google Drive nem recursos de inteligência artificial.</li>
+        <li>Não tem recursos de inteligência artificial.</li>
         <li>A busca lê o nome dos anexos, mas não o conteúdo deles.</li>
       </ul>
     </div>
   </section>
 
   <section class="faixa">
-    <h2>Precisa de um mailcow, um domínio e o Portainer</h2>
-    <p>Você cola um texto no Portainer e faz o resto pelo navegador, no painel do Hmail.</p>
+    <h2>Do Portainer ao primeiro acesso</h2>
+    <p>Com um mailcow, um domínio e o Portainer, você cola um texto e faz o resto pelo navegador, no painel do Hmail.</p>
     <p class="acoes"><a class="cheio" href="/instalacao/">Abrir o manual de instalação</a></p>
   </section>
 
@@ -114,14 +153,24 @@
 
   <section class="faixa fim" id="doar">
     <div class="doar">
-      <div>
-        <h2>Ajude a manter o Hmail</h2>
-        <p>O Hmail não cobra nada e não tem versão paga. Uma doação por Pix, de qualquer valor, ajuda a pagar o servidor e o tempo de manter o projeto vivo.</p>
-        <p>Abra o aplicativo do seu banco, escolha pagar com Pix e aponte a câmera para o código. Pelo celular, copie a chave ou o código.</p>
-        <div class="bloco"><span>Chave Pix (e-mail)</span><pre><code>itau@henrique.tec.br</code></pre></div>
-        <div class="bloco"><span>Pix copia e cola</span><pre><code>00020126420014br.gov.bcb.pix0120itau@henrique.tec.br5204000053039865802BR5917HENRIQUE FAGUNDES6006BRASIL62070503***63043BAC</code></pre></div>
+      <h2>Ajude a manter o Hmail</h2>
+      <p>O Hmail não cobra nada e não tem versão paga. Uma doação de qualquer valor ajuda a pagar o servidor e o tempo de manter o projeto vivo.</p>
+      <div class="formas">
+        <div class="pix">
+          <div>
+            <h3>Pix</h3>
+            <p>No aplicativo do seu banco, escolha pagar com Pix e aponte a câmera para o código. Pelo celular, copie a chave ou o código.</p>
+            <div class="bloco"><span>Chave Pix (e-mail)</span><pre><code>itau@henrique.tec.br</code></pre></div>
+            <div class="bloco"><span>Pix copia e cola</span><pre><code>00020126420014br.gov.bcb.pix0120itau@henrique.tec.br5204000053039865802BR5917HENRIQUE FAGUNDES6006BRASIL62070503***63043BAC</code></pre></div>
+          </div>
+          <img src="/img/pix.svg" width="488" height="488" loading="lazy" alt="QR Code do Pix para doar ao Hmail, chave itau@henrique.tec.br">
+        </div>
+        <div class="paypal">
+          <h3>PayPal</h3>
+          <p>Para quem prefere o PayPal ou está fora do Brasil. A página dele abre em outra aba, e você escolhe o valor.</p>
+          <p class="acoes"><a class="cheio" href="https://www.paypal.com/donate/?business=magnatahp%40gmail.com&amp;item_name=Hmail&amp;currency_code=BRL" target="_blank" rel="noopener noreferrer">Doar pelo PayPal</a></p>
+        </div>
       </div>
-      <img src="/img/pix.svg" width="488" height="488" loading="lazy" alt="QR Code do Pix para doar ao Hmail, chave itau@henrique.tec.br">
     </div>
   </section>
 </main>

@@ -123,7 +123,7 @@ function ajuste(i: HTMLImageElement, quadro: HTMLIFrameElement, cresce?: boolean
 const PEQUENO = 200;
 const CANTOS = [["no", -1, -1], ["ne", 1, -1], ["so", -1, 1], ["se", 1, 1]] as const;
 
-/** A imagem escolhida: contorno com alças nos cantos e, logo abaixo, as opções do Gmail. */
+/** A imagem escolhida: contorno com alças nos cantos e, logo abaixo, as opções. */
 function Foto({ foto, quadro, cresce, soltar, mudou }: { foto: HTMLImageElement; quadro: RefObject<HTMLIFrameElement | null>; cresce?: boolean; soltar: () => void; mudou: () => void }) {
   const [c, setC] = useState({ x: 0, y: 0, w: 0, h: 0, larg: 0, alt: 0, barra: 0 }), [alt, setAlt] = useState<string>();
   const camada = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), puxada = useRef<{ x: number; y: number; w: number; h: number }>(null), sair = useRef(soltar);
@@ -186,7 +186,7 @@ function Foto({ foto, quadro, cresce, soltar, mudou }: { foto: HTMLImageElement;
   );
 }
 
-/** A barra que aparece com o botão "Aa", na ordem do Gmail. */
+/** A barra que aparece com o botão "Aa". */
 export function BarraFormatar({ ed, estado }: { ed: EditorApi | null; estado: Estado }) {
   const [alvo, setAlvo] = useState<"foreColor" | "hiliteColor">("foreColor");
   const b = (c: string, n: string, dica: string) => <Botao key={c} n={n} dica={dica} t={18} className={estado[c] ? "ligado" : ""} onClick={() => ed?.cmd(c)} />;
@@ -226,7 +226,7 @@ export function citar(ed: EditorApi) {
   ed.trocou();
 }
 
-/** Atalhos de teclado do Gmail dentro do texto. Devolve verdadeiro se usou a tecla. */
+/** Atalhos de teclado dentro do texto. Devolve verdadeiro se usou a tecla. */
 export function atalhoEditor(e: KeyboardEvent, ed: EditorApi | null) {
   if (!ed) return false;
   const c = e.ctrlKey || e.metaKey;

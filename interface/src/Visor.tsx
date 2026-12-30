@@ -46,7 +46,7 @@ export function Visor() {
   const [ab, setAb] = useState<Aberto | null>(null), ultimo = useRef<Aberto>(null), aberto = useRef(false);
   const por = (x: Aberto | null) => { aberto.current = !!x; if (x) ultimo.current = x; setAb(x); };
   useEffect(() => {
-    // Como no Gmail, o botão voltar do navegador (ou do celular) fecha o visualizador.
+    // O botão voltar do navegador (ou do celular) fecha o visualizador.
     semMarca();
     pedir = (as, i) => { history.pushState({ visor: true }, "", "?projector=1" + location.hash); por({ as, i }); };
     const f = () => { if (history.state?.visor) por(ultimo.current); else { por(null); semMarca(); } };

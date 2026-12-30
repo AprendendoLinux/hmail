@@ -1,4 +1,4 @@
-"""Mover entre marcadores, lixeira e desfazer, como no Gmail: python3 teste/mover.py [preparar]
+"""Mover entre marcadores, lixeira e desfazer: python3 teste/mover.py [preparar]
 
 Usa a caixa bruno@empresa-a.test (apaga tudo o que houver nela). Cada resultado é conferido
 por uma segunda conexão IMAP, que faz o papel do Outlook. Com "preparar", só enche a caixa

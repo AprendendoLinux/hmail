@@ -9,7 +9,7 @@ import { dataLista, FUSO, linkRota, nomeDe, useFora } from "./util";
 const ehLetra = (c?: string) => !!c && /[\p{L}\p{N}]/u.test(c);
 const comeca = (s: string, t: string) => sem(s).split(/[^\p{L}\p{N}]+/u).some((_, i, ps) => ps.slice(i).join(" ").startsWith(t));
 
-/** Negrito como no Gmail: o começo de uma palavra ou, se não houver, a primeira vez que aparece. No assunto, a palavra inteira. */
+/** Negrito: o começo de uma palavra ou, se não houver, a primeira vez que aparece. No assunto, a palavra inteira. */
 export function Realce({ s, termos, inteira }: { s: string; termos: string[]; inteira?: boolean }) {
   const cs = [...s], dobradas = cs.map((c) => sem(c) || c), forte = new Array<boolean>(cs.length).fill(false);
   for (const t of termos.map((x) => [...sem(x)]).filter((x) => x.length)) {
@@ -226,7 +226,7 @@ function Intervalo({ aplicar }: { aplicar: (t: string) => void }) {
   );
 }
 
-/** Os filtros da página de resultados, na ordem do Gmail. */
+/** Os filtros da página de resultados, na ordem em que aparecem. */
 export function Refinar({ busca, mudar, avancada }: { busca: string; mudar: (q: string) => void; avancada: () => void }) {
   const pessoas = usePessoas(), tem = (r: Refino) => refinos(busca, r), por = (r: Refino, novo: string) => mudar(refinar(busca, r, novo) || busca);
   const quem = (campo: "de" | "para", titulo: string, comigo: string) => {
@@ -238,7 +238,7 @@ export function Refinar({ busca, mudar, avancada }: { busca: string; mudar: (q: 
     const ts = tem(r), n = ts.length === 1 ? ops.find(([v]) => v === ts[0])?.[1] : undefined;
     return <Ficha nome={ts.length ? n ?? (r === "data" ? "Intervalo personalizado" : titulo) : titulo} ligada={!!ts.length} tirar={() => tirar(r)}>{(fechar) => <>{ops.map(([v, t]) => <button key={v} type="button" role="menuitemradio" aria-checked={ts.includes(v)} className="menu-item" onClick={() => { fechar(); por(r, v); }}><span className="marca-menu">{ts.includes(v) && <Icone n="check" t={18} />}</span>{t}</button>)}{fim?.(fechar)}</>}</Ficha>;
   };
-  // Nos enviados, quem escreveu é sempre a pessoa: o Gmail tira "De" e "Não lidas".
+  // Nos enviados, quem escreveu é sempre a pessoa: "De" e "Não lidas" saem.
   const lida = tem("lida").length > 0, anexo = tem("anexo"), enviados = /(^|\s)(em|in):(enviad[oa]s|sent)(?=\s|$)/i.test(busca);
   return (
     <div className="atalhos" role="group" aria-label="Refinar a pesquisa">

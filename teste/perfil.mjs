@@ -54,7 +54,7 @@ async function programar() {
   await j.getByLabel("Assunto").fill(T); await corpo(j).click(); await p.keyboard.type("Confirmado para amanhã.");
   await j.getByRole("button", { name: "Mais opções de envio" }).click(); await p.foto("prog-menu"); await j.getByRole("menuitem", { name: "Programar envio" }).click();
   const d = p.locator("dialog"); await d.waitFor(); await p.foto("prog-dialogo");
-  const op = await d.locator("li").allInnerTexts(); ok("sugere horários, como no Gmail", op.length >= 3 && op.some((x) => /(Amanhã|Hoje) de manhã[^]*08:00/.test(x)) && /Escolher data e hora/.test(op.at(-1)), op);
+  const op = await d.locator("li").allInnerTexts(); ok("sugere horários", op.length >= 3 && op.some((x) => /(Amanhã|Hoje) de manhã[^]*08:00/.test(x)) && /Escolher data e hora/.test(op.at(-1)), op);
   await d.getByText("Escolher data e hora").click(); await d.locator(".calendario").waitFor(); await p.foto("prog-hora");
   await d.getByLabel("Data").fill("2020-01-01"); ok("data passada não é aceita", await d.getByRole("button", { name: "Programar envio" }).isDisabled());
   await d.getByRole("button", { name: "Próximo mês" }).click(); const dia = d.locator(".dias button:not(.fora):not(:disabled)").nth(14); await dia.click();

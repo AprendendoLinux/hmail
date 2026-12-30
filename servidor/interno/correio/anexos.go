@@ -29,7 +29,7 @@ type Anexo struct {
 }
 
 const (
-	// MaxAnexos é o limite do Gmail para a soma dos anexos.
+	// MaxAnexos é o limite para a soma dos anexos.
 	MaxAnexos     = 25 << 20
 	validadeAnexo = 24 * time.Hour
 )

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { CaixaEntrada, Preferencias } from "./api";
 import { Botao, Icone } from "./pecas";
-import { aplicarTema } from "./tema";
+import { TemasRapidos, type Escolha } from "./Temas";
 
 type Mudar = (p: Partial<Preferencias>) => unknown;
 const TIPOS: [CaixaEntrada["tipo"], string, boolean, string][] = [
@@ -11,7 +11,6 @@ const TIPOS: [CaixaEntrada["tipo"], string, boolean, string][] = [
 ];
 const LEITURA: [Preferencias["leitura"], string][] = [["sem", "Sem divisão"], ["direita", "À direita da caixa de entrada"], ["abaixo", "Abaixo da caixa de entrada"]];
 const DENSIDADE: [Preferencias["densidade"], string][] = [["padrao", "Padrão"], ["normal", "Normal"], ["compacta", "Compacta"]];
-const TEMAS: [Preferencias["tema"], string][] = [["claro", "Claro"], ["escuro", "Escuro"], ["auto", "Automático"]];
 
 /** O desenho de cada opção, como no painel do Gmail. */
 function Mini({ de }: { de: string }) {
@@ -40,14 +39,14 @@ export const escolherLeitura = LEITURA;
 export const escolherDensidade = DENSIDADE;
 
 /** "Configurações Rápidas": abre ao lado da lista, e cada escolha vale na hora. */
-export function Rapidas({ pref, mudarPref, fechar }: { pref: Preferencias; mudarPref: Mudar; fechar: () => void }) {
+export function Rapidas({ pref, mudarPref, fechar, mudarTema, verTemas }: { mudarTema: (e: Escolha) => void; verTemas: () => void; pref: Preferencias; mudarPref: Mudar; fechar: () => void }) {
   return (
     <aside className="rapidas-painel" aria-label="Configurações Rápidas" onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}>
       <header><h2>Configurações Rápidas</h2><Botao n="close" dica="Fechar" onClick={fechar} /></header>
       <a className="contorno" href="#configuracoes/geral" onClick={fechar}>Ver todas as configurações</a>
       <div className="rapidas-rolagem">
         <Grupo nome="r-densidade" titulo="Densidade" lista={DENSIDADE} atual={pref.densidade} mudar={(densidade) => mudarPref({ densidade })} desenho={(v) => "d-" + v} />
-        <Grupo nome="r-tema" titulo="Tema" lista={TEMAS} atual={pref.tema} mudar={(tema) => { aplicarTema(tema); mudarPref({ tema }); }} />
+        <TemasRapidos pref={pref} mudar={mudarTema} verTudo={verTemas} />
         <Grupo nome="r-caixa" titulo="Tipo de Caixa de entrada" lista={TIPOS.map(([v, t, tem]): [CaixaEntrada["tipo"], string, ReactNode?] => [v, t, tem && <a href="#configuracoes/caixa" onClick={fechar} aria-label={"Personalizar " + t}>Personalizar</a>])} atual={pref.caixa.tipo} mudar={(tipo) => mudarPref({ caixa: { ...pref.caixa, tipo } })} desenho={(v) => v} />
         <Grupo nome="r-leitura" titulo="Painel de leitura" lista={LEITURA} atual={pref.leitura} mudar={(leitura) => mudarPref({ leitura })} desenho={(v) => v} />
         <fieldset className="rapidas-grupo"><legend>Conversa por e-mail</legend>

@@ -3,15 +3,15 @@ import { api, ler, type Eu, type AcoesFiltro, type Assinatura, type Filtro, type
 import { EditorAssinatura } from "./Compositor";
 import { Botao, Dialogo, Icone } from "./pecas";
 import { Perfil } from "./Perfil";
-import { aplicarTema, type Tema } from "./tema";
+import { TemaAtual } from "./Temas";
 import { aceitaNotificar, avisos, mudarAvisos, tocar } from "./notificar";
 import { ConfigCaixa } from "./ConfigCaixa";
 import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
 
-interface Props { aba: Aba; conta: Eu; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<void>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number }
+interface Props { aba: Aba; conta: Eu; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<void>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void }
 
-export function Configuracoes({ aba, conta, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao }: Props) {
+export function Configuracoes({ aba, conta, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao, escolherTema }: Props) {
   return (
     <div className="config">
       <h1>Configurações</h1>
@@ -21,12 +21,12 @@ export function Configuracoes({ aba, conta, verAtalhos, pref, mudarPref, pastas,
         <a href="#configuracoes/perfil" aria-current={aba === "perfil" ? "page" : undefined}>Perfil</a>
         <a href="#configuracoes/filtros" aria-current={aba === "filtros" ? "page" : undefined}>Filtros</a>
       </nav>
-      {aba === "geral" ? <Geral {...{ verAtalhos, pref, mudarPref, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+      {aba === "geral" ? <Geral {...{ escolherTema, verAtalhos, pref, mudarPref, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
     </div>
   );
 }
 
-function Geral({ verAtalhos, pref, mudarPref, avisar }: Pick<Props, "verAtalhos" | "pref" | "mudarPref" | "avisar">) {
+function Geral({ escolherTema, verAtalhos, pref, mudarPref, avisar }: Pick<Props, "escolherTema" | "verAtalhos" | "pref" | "mudarPref" | "avisar">) {
   const [tempo, setTempo] = useState(5); // o que volta ao religar
   const opcoes = <T extends string | boolean>(grupo: string, titulo: string, lista: [T, string, string][], atual: T, mudar: (v: T) => void) => (
     <fieldset className="opcoes">
@@ -36,7 +36,7 @@ function Geral({ verAtalhos, pref, mudarPref, avisar }: Pick<Props, "verAtalhos"
   );
   return (
     <>
-      {opcoes<Tema>("tema", "Tema", [["claro", "Claro", ""], ["escuro", "Escuro", ""], ["auto", "Automático", "Segue o tema do computador ou do celular."]], pref.tema, (v) => { aplicarTema(v); mudarPref({ tema: v }); })}
+      <TemaAtual pref={pref} abrir={escolherTema} />
       <section className="opcoes">
         <h2>Cancelar envio</h2>
         <label className="opcao"><input type="checkbox" checked={pref.desfazer > 0} onChange={(e) => { if (!e.target.checked) setTempo(pref.desfazer); mudarPref({ desfazer: e.target.checked ? tempo : 0 }); }} />

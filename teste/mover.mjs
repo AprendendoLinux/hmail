@@ -21,7 +21,7 @@ const placa = () => p.locator(".arrasto-placa").innerText(), chips = (l) => l.lo
 const ir = async (t, v) => { await item(t).click(); await p.waitForFunction((v) => location.hash === v || location.hash.startsWith(v + "/"), v); await p.waitForTimeout(300); };
 
 try {
-  await p.goto(URL); await p.getByLabel("Usuário").fill("bruno"); await p.getByLabel("Senha", { exact: true }).fill(process.env.SENHA); await p.getByRole("button", { name: "Entrar" }).click();
+  await p.goto(URL); await p.getByLabel("Usuário").fill("bruno"); await p.getByLabel("Senha", { exact: true }).fill(process.env.SENHA); await p.getByRole("button", { name: "Entrar" }).click(); await p.locator(".lateral").waitFor(); await p.evaluate(() => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: JSON.stringify({ tema: "auto", agrupar: true }) })); await p.reload();
   await linha("Assunto 0").waitFor(); await item("Obras").waitFor();
   await p.evaluate(() => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: JSON.stringify({ tema: "escuro" }) })); await p.reload(); await linha("Assunto 0").waitFor();
 

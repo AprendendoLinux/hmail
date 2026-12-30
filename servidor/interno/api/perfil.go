@@ -74,6 +74,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		p.c.AvisarPerfil()
 		return ou(w, ok, err)
 	}))
+	a.rotasFundos(m)
 	m.HandleFunc("GET /api/avatares", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := a.avatares(r.Context(), p)
 		return ou(w, x, err)

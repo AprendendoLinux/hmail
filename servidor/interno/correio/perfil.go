@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -27,7 +28,8 @@ type Preferencias struct {
 	Assinaturas        []Assinatura `json:"assinaturas"`
 	AssinaturaNova     string       `json:"assinaturaNova"`
 	AssinaturaResposta string       `json:"assinaturaResposta"`
-	Tema               string       `json:"tema"`      // claro | escuro | auto
+	Tema               string       `json:"tema"` // claro | escuro | auto; com um fundo, a cor atrás do texto
+	Visual             Visual       `json:"visual"`
 	Densidade          string       `json:"densidade"` // padrao | normal | compacta
 	Leitura            string       `json:"leitura"`   // painel de leitura: sem | direita | abaixo
 	Caixa              CaixaEntrada `json:"caixa"`
@@ -37,6 +39,15 @@ type Preferencias struct {
 	RemetentePadrao    string       `json:"remetentePadrao"`  // vazio é o da própria conta
 	ResponderDoMesmo   bool         `json:"responderDoMesmo"` // com o endereço que recebeu
 }
+
+// Visual é o que fica por trás de tudo: um tema do Hmail ou uma foto da pessoa.
+type Visual struct {
+	Fundo    string `json:"fundo"`    // vazio, o nome de um tema ou "foto:VERSAO"
+	Vinheta  int    `json:"vinheta"`  // cantos escurecidos, de 0 a 100
+	Desfoque int    `json:"desfoque"` // de 0 a 100
+}
+
+var fundoValido = regexp.MustCompile(`^(|[a-z][a-z-]{1,30}|foto:[0-9a-f]{12})$`)
 
 func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
 	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true}
@@ -61,6 +72,9 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 		return ErrPedido("escolha 5, 10, 20 ou 30 segundos para desfazer o envio")
 	}
 	if !slices.Contains([]string{"claro", "escuro", "auto"}, p.Tema) {
+		return ErrPedido("tema desconhecido")
+	}
+	if v := p.Visual; !fundoValido.MatchString(v.Fundo) || v.Vinheta < 0 || v.Vinheta > 100 || v.Desfoque < 0 || v.Desfoque > 100 {
 		return ErrPedido("tema desconhecido")
 	}
 	if !slices.Contains([]string{"padrao", "normal", "compacta"}, p.Densidade) || !slices.Contains([]string{"sem", "direita", "abaixo"}, p.Leitura) {

@@ -5,6 +5,7 @@ import { carregarFotos, meusEnderecos, souEu } from "./avatares";
 import { Foto } from "./Perfil";
 import { chegou } from "./notificar";
 import { aplicarTema } from "./tema";
+import { EscolherTema, Fundo, type Escolha } from "./Temas";
 import { aceita, movendo } from "./arrastar";
 import { Avatar, Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
 import { Lateral } from "./Lateral";
@@ -73,7 +74,9 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
 
   const lerEu = useCallback(() => { ler<Eu>("/eu").then((x) => { setConta(x); setPref(x.preferencias); carregarFotos(); }, () => {}); }, []);
   useEffect(carregarFotos, []);
-  useEffect(() => aplicarTema(pref.tema), [pref.tema]);
+  const [prova, setProva] = useState<Escolha>(), [temas, setTemas] = useState(false), visual = prova?.visual ?? pref.visual, tema = prova?.tema ?? pref.tema;
+  useEffect(() => aplicarTema(tema, visual), [tema, visual]); useEffect(() => () => aplicarTema(undefined, { fundo: "", vinheta: 0, desfoque: 0 }), []);
+  const mudarTema = async (e: Escolha) => { setTemas(false); setProva(e); await gravarPref(e); setProva(undefined); };
   useEffect(() => ligarAtalhos(pref.atalhos), [pref.atalhos]);
 
   const correio = rota.tela === "correio" ? rota : null;
@@ -250,6 +253,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   return (
     <Escrever value={escrever}>
     <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas ? " com-rapidas" : "") + " densidade-" + pref.densidade}>
+      <Fundo visual={visual} />
       <Visor />
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica="Menu principal" onClick={alternar} t={24} /><a href="#entrada" aria-label="Hmail, ir para a Caixa de entrada"><Marca /></a></div>
@@ -272,7 +276,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
         <Lateral importantes={usaImportancia(pref.caixa)} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
         <main className={"painel" + (divisao ? " dividido " + divisao : "")}>
           {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
-            <Configuracoes aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
+            <Configuracoes escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
           ) : correio && (
             <>
               <div hidden={correio.conversa > 0 && !divisao} className="lista-area">
@@ -293,7 +297,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
           )}
           {!divisao && rodape}
         </main>
-        {rapidas && !celular && <Rapidas pref={pref} mudarPref={mudarPref} fechar={() => setRapidas(false)} />}
+        {rapidas && !celular && <Rapidas pref={pref} mudarPref={mudarPref} fechar={() => setRapidas(false)} mudarTema={mudarTema} verTemas={() => setTemas(true)} />}
         <nav className="trilho" aria-label="Aplicativos">
           <a href="#entrada" className={correio ? "ativo" : ""} data-dica="E-mail" aria-label="E-mail"><Icone n={correio ? "mail-fill" : "mail"} /></a>
           <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica="Contatos" aria-label="Contatos"><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
@@ -309,6 +313,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       )}
       {correio && !correio.conversa && <button type="button" className="botao-escrever" onClick={() => escrever.nova()}><Icone n="edit" t={24} />Escrever</button>}
       <Janelas />
+      {temas && <EscolherTema pref={pref} provar={setProva} salvar={mudarTema} fechar={() => { setTemas(false); setProva(undefined); }} apagada={() => gravarPref({ visual: { fundo: "", vinheta: 0, desfoque: 0 } })} />}
       {foto && <Foto tem={!!conta.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
       {pergunta && (
         <Dialogo titulo={pergunta.titulo} fechar={() => setPergunta(undefined)}>

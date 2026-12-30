@@ -8,7 +8,7 @@ import { atalhoEditor, BarraFormatar, Editor, type EditorApi, type Estado } from
 import { EMOJIS } from "./emojis";
 import { Programar } from "./Programar";
 import { emailValido, Escrita, MAXIMO, useEscrita } from "./escrita";
-import { Avatar, Botao, Dialogo, Icone, Menu } from "./pecas";
+import { Avatar, Botao, Dialogo, Icone, Menu, TemaLocal } from "./pecas";
 import { dataProgramada, tamanho, useCelular } from "./util";
 
 export type Avisar = (t: string, desfazer?: () => Promise<unknown>, mais?: { ms?: number; acao?: { texto: string; ir: () => void } }) => void;
@@ -208,7 +208,7 @@ function Janela({ e }: { e: Escrita }) {
   return (
     <>
       {toda && <div className="veu-escrita" onPointerDown={() => e.mostrar({ estado: "normal" })} />}
-      <section className={`janela ${e.estado}`} role="dialog" aria-label={e.titulo}>
+      <TemaLocal value="claro"><section className={`janela ${e.estado}`} data-tema="claro" role="dialog" aria-label={e.titulo}>
         <header onClick={() => !celular && e.mostrar({ estado: min ? "normal" : toda ? "normal" : "minimizada" })}>
           {celular && <Botao n="arrow_back" dica="Salvar e fechar" t={24} onClick={() => c.fechar(e)} />}
           <h2>{e.titulo}{estado && <small className={e.salvo === "erro" ? "erro" : ""} role="status">{estado}</small>}</h2>
@@ -219,7 +219,7 @@ function Janela({ e }: { e: Escrita }) {
           </>}
         </header>
         <div className="janela-corpo" hidden={min}><Compositor key={e.giro} e={e} /></div>
-      </section>
+      </section></TemaLocal>
     </>
   );
 }
@@ -449,10 +449,10 @@ export function EditorAssinatura({ inicial, aoMudar, avisar }: { inicial: string
     r.readAsDataURL(f);
   });
   return (
-    <div className="editor-assinatura">
+    <TemaLocal value="claro"><div className="editor-assinatura" data-tema="claro">
       <Editor ref={ed} inicial={paraEditor(inicial, {}, true) || "<div><br></div>"} rotulo="Texto da assinatura" aoMudar={aoMudar} aoArquivos={por} aoTecla={(e) => atalhoEditor(e, ed.current)} aoEstado={setEstado} />
       <div className="linha-formatar"><BarraFormatar ed={ed.current} estado={estado} /><Botao n="add_photo_alternate" dica="Inserir imagem" t={18} onClick={() => foto.current?.click()} /></div>
       <input ref={foto} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Imagem da assinatura" onChange={(x) => { por([...(x.target.files ?? [])]); x.target.value = ""; }} />
-    </div>
+    </div></TemaLocal>
   );
 }

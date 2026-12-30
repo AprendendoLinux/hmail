@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Desenho do card que aparece quando alguém posta o link do site. Para gerar site/publico/img/card.jpg:
+     teste/card-site.mjs. Sem endereço na imagem: ela serve em qualquer domínio. -->
+<html lang="pt-BR"><meta charset="utf-8">
+<style>
+@font-face { font-family: Outfit; src: url(../publico/fontes/outfit.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #f6f7fc; color: #1f1f2a; font-family: Outfit; }
+.texto { position: absolute; left: 64px; top: 64px; width: 500px; height: 502px; display: flex; flex-direction: column; justify-content: space-between; }
+.marca { display: flex; align-items: center; gap: 18px; font-size: 54px; font-weight: 500; letter-spacing: -.015em; color: #3f4350; }
+.marca img { width: 74px; height: 74px; }
+h1 { font-size: 71px; font-weight: 600; line-height: 1.02; letter-spacing: -.03em; }
+p { font-size: 31px; font-weight: 400; color: #555a69; }
+.envelope { position: absolute; left: 612px; top: 64px; width: 760px; height: 700px; }
+.envelope > img { position: absolute; left: 74px; top: 0; width: 1000px; border-radius: 18px 0 0 0; }
+.pilar { position: absolute; left: 0; top: 0; width: 74px; height: 700px; border-radius: 37px 37px 0 0; background: linear-gradient(#5b61f2, #3a3fbd); }
+svg { position: absolute; left: 74px; top: 356px; }
+</style>
+<div class="texto">
+  <div class="marca"><img src="../publico/img/hmail.svg" alt="">Hmail</div>
+  <h1>O webmail desenhado para o mailcow</h1>
+  <p>Gratuito e de código aberto</p>
+</div>
+<div class="envelope">
+  <img src="../publico/img/capa-entrada.webp" alt="">
+  <svg width="600" height="240" viewBox="0 0 600 240"><path fill="#4a50d8" d="M0 70 600 260V300H0z"/><path fill="#ff8a62" d="M0 0 600 190V278L0 88z"/></svg>
+  <div class="pilar"></div>
+</div>
+</html>

@@ -49,7 +49,7 @@ const PADRAO = { tema: "claro", visual: { fundo: "", vinheta: 0, desfoque: 0 }, 
 if (etapa === "base") {
   const p = await pagina(1200, 750); await entrar(p); await p.mouse.move(600, 5); await p.foto("entrada");
   await p.setViewportSize({ width: 1200, height: 710 }); await p.locator(".linha", { hasText: em("Mesa de jantar", "Dining table") }).locator(".linha-link").click(); await p.locator(".mensagem").nth(2).waitFor(); await p.waitForTimeout(2000); await p.foto("conversa");
-  await p.setViewportSize({ width: M[0], height: M[1] }); await p.goto(U + "/#configuracoes/perfil"); await p.reload(); await p.locator(".perfil").waitFor(); await p.waitForTimeout(900); await p.getByRole("heading", { name: g("Segurança") }).evaluate((x) => x.scrollIntoView({ block: "center" })); await p.foto("perfil");
+  await p.setViewportSize({ width: M[0], height: M[1] }); await p.goto(U + "/#configuracoes/perfil"); await p.reload(); await p.locator(".perfil").waitFor(); await p.waitForTimeout(900); await p.foto("perfil");
 }
 
 if (etapa === "temas") {

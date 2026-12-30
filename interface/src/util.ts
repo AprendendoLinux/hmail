@@ -56,13 +56,16 @@ export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];
 
 export type Rota = { tela: "correio"; visao: string; busca: string; pagina: number; conversa: number } | { tela: "contatos" } | { tela: "configuracoes"; aba: Aba };
-export type Aba = "geral" | "caixa" | "perfil" | "filtros";
+export type Aba = "geral" | "caixa" | "perfil" | "filtros" | "temas";
+const ABAS: Aba[] = ["geral", "caixa", "perfil", "filtros", "temas"];
+/** Quando há mudanças por salvar, quem cuida delas recebe o endereço de destino em vez de a tela trocar. */
+export const guarda: { sair?: (destino: string) => void } = {};
 
 export function lerRota(): Rota {
   const [caminho, q] = location.hash.slice(1).split("?");
   const p = caminho.split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   if (p[0] === "contatos") return { tela: "contatos" };
-  if (p[0] === "configuracoes") return { tela: "configuracoes", aba: p[1] === "filtros" || p[1] === "perfil" || p[1] === "caixa" ? p[1] : "geral" };
+  if (p[0] === "configuracoes") return { tela: "configuracoes", aba: ABAS.find((a) => a === p[1]) ?? "geral" };
   const pagina = Math.max(1, Number(new URLSearchParams(q).get("p")) || 1);
   if (p[0] === "marcador") return { tela: "correio", visao: "marcador:" + p[1], busca: "", pagina, conversa: Number(p[2]) || 0 };
   if (p[0] === "busca") return { tela: "correio", visao: incluiDescarte(p[1] ?? "") ? "qualquer" : "todos", busca: p[1] ?? "", pagina, conversa: Number(p[2]) || 0 };
@@ -77,7 +80,16 @@ export function linkRota(visao: string, busca = "", pagina = 1, conversa = 0) {
 export function useRota() {
   const [r, setR] = useState(lerRota);
   useEffect(() => {
-    const f = () => setR(lerRota());
+    let antes = location.hash;
+    const tela = (r: Rota) => (r.tela === "configuracoes" ? r.aba : r.tela);
+    const f = () => {
+      const nova = lerRota(), h = location.hash;
+      if (guarda.sair) {
+        history.replaceState(null, "", antes); const velha = tela(lerRota()); history.replaceState(null, "", h);
+        if (tela(nova) !== velha) { history.pushState(null, "", antes); return guarda.sair(h || "#entrada"); }
+      }
+      antes = h; setR(nova);
+    };
     addEventListener("hashchange", f);
     return () => removeEventListener("hashchange", f);
   }, []);

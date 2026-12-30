@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { api, type Ferias, type Preferencias } from "./api";
+import type { Ferias } from "./api";
 import { textoDe, textoParaHTML } from "./citacao";
 import { EditorDeTexto } from "./Compositor";
+import { Linha, Opcao, Opcoes } from "./Ajustes";
 import { tr } from "./idioma";
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
@@ -19,50 +20,35 @@ export function FaixaFerias({ encerrar }: { encerrar: () => Promise<void> }) {
   );
 }
 
-export function ConfigFerias({ pref, salvas, avisar }: { pref: Preferencias; salvas: (f: Ferias) => void; avisar: (t: string) => void }) {
-  const de = (f: Ferias): Ferias => ({ ...f, inicio: f.inicio || diaDe(new Date()) });
-  const [f, setF] = useState(() => de(pref.ferias)), [temFim, setTemFim] = useState(!!pref.ferias.fim), [indo, setIndo] = useState(false), [erro, setErro] = useState(""), [giro, setGiro] = useState(0);
-  const mudar = (x: Partial<Ferias>) => { setErro(""); setF((y) => ({ ...y, ...x })); };
-  const mudou = JSON.stringify({ ...f, fim: temFim ? f.fim : "", fuso: "" }) !== JSON.stringify({ ...de(pref.ferias), fuso: "" });
+/** O que falta para a resposta automática poder ser ligada. */
+export function faltaNasFerias(f: Ferias, temFim: boolean) {
   const vazia = !f.assunto.trim() && !(f.simples ? f.texto.trim() : textoDe(f.html).trim() || /<img/i.test(f.html));
-  const salvar = async () => {
-    if (f.ativa && vazia) return setErro(tr("Escreva o assunto ou a mensagem da resposta automática."));
-    if (f.ativa && temFim && !f.fim) return setErro(tr("Informe o último dia, ou desmarque essa opção."));
-    setIndo(true);
-    try {
-      const r = await api<Ferias>("PUT", "/ferias", { ...f, fim: temFim ? f.fim : "", fuso: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      salvas(r); setF(r); setTemFim(!!r.fim);
-      avisar(r.ativa ? tr("Resposta automática ativada.") : tr("Resposta automática salva. Ela está desativada."));
-    } catch (e) { setErro((e as Error).message); }
-    setIndo(false);
-  };
+  return f.ativa && vazia ? tr("Escreva o assunto ou a mensagem da resposta automática.") : f.ativa && temFim && !f.fim ? tr("Informe o último dia, ou desmarque essa opção.") : "";
+}
+
+export function ConfigFerias({ f, mudar, temFim, mudarTemFim, erro, avisar }: { f: Ferias; mudar: (x: Partial<Ferias>) => void; temFim: boolean; mudarTemFim: (v: boolean) => void; erro: string; avisar: (t: string) => void }) {
+  const [giro, setGiro] = useState(0);
   const alternarSimples = () => {
     if (f.simples) mudar({ simples: false, html: textoParaHTML(f.texto) }); else mudar({ simples: true, texto: textoDe(f.html) });
     setGiro(giro + 1);
   };
   return (
-    <section className="opcoes ferias" id="ferias">
-      <h2>{tr("Resposta automática de férias")}</h2>
-      <p className="explica">{tr("Responde sozinha a quem escrever para você, mesmo com o Hmail fechado. Quem mandar várias mensagens recebe a resposta no máximo uma vez a cada 4 dias.")}</p>
-      {([[false, tr("Resposta automática de férias desativada")], [true, tr("Resposta automática de férias ativada")]] as const).map(([v, t]) => (
-        <label key={t} className="opcao"><input type="radio" name="ferias" checked={f.ativa === v} onChange={() => mudar({ ativa: v })} /><span><strong>{t}</strong></span></label>))}
+    <Linha id="ferias" classe="ferias" t={tr("Resposta automática de férias")} nota={tr("envia uma resposta automática às mensagens recebidas, mesmo com o Hmail fechado. Quem mandar várias mensagens recebe a resposta no máximo uma vez a cada 4 dias. Spam e listas de e-mail não recebem")}>
+      <Opcoes nome="ferias" atual={f.ativa} mudar={(ativa) => mudar({ ativa })} lista={[[false, tr("Resposta automática de férias desativada")], [true, tr("Resposta automática de férias ativada")]]} />
       <div className="ferias-campos">
-        <div className="ferias-dias">
-          <label>{tr("Primeiro dia:")}<input type="date" required value={f.inicio} onChange={(e) => mudar({ inicio: e.target.value })} /></label>
-          <span><label className="ferias-fim"><input type="checkbox" checked={temFim} onChange={(e) => { setErro(""); setTemFim(e.target.checked); }} />{tr("Último dia:")}</label>
-            <input type="date" aria-label={tr("Último dia")} disabled={!temFim} min={f.inicio} value={temFim ? f.fim : ""} onChange={(e) => mudar({ fim: e.target.value })} /></span>
-        </div>
-        <label className="ferias-assunto">{tr("Assunto:")}<input type="text" maxLength={200} value={f.assunto} onChange={(e) => mudar({ assunto: e.target.value })} /></label>
-        <div className="ferias-mensagem"><span>{tr("Mensagem:")}</span>
-          {f.simples ? <textarea aria-label={tr("Mensagem da resposta automática")} rows={8} value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
+        <label htmlFor="ferias-de">{tr("Primeiro dia:")}</label>
+        <div className="ferias-dias"><input id="ferias-de" type="date" required value={f.inicio} onChange={(e) => mudar({ inicio: e.target.value })} />
+          <span><label><input type="checkbox" checked={temFim} onChange={(e) => mudarTemFim(e.target.checked)} />{tr("Último dia:")}</label>
+            <input type="date" aria-label={tr("Último dia")} disabled={!temFim} min={f.inicio} value={temFim ? f.fim : ""} onChange={(e) => mudar({ fim: e.target.value })} /></span></div>
+        <label htmlFor="ferias-assunto">{tr("Assunto:")}</label><input id="ferias-assunto" type="text" maxLength={200} value={f.assunto} onChange={(e) => mudar({ assunto: e.target.value })} />
+        <span>{tr("Mensagem:")}</span>
+        <div className="ferias-mensagem">
+          {f.simples ? <textarea aria-label={tr("Mensagem da resposta automática")} rows={6} value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
             : <EditorDeTexto key={giro} inicial={f.html} rotulo={tr("Mensagem da resposta automática")} limite={300} avisar={avisar} aoMudar={(html) => mudar({ html })} />}
-          <button type="button" className="texto" onClick={alternarSimples}>{f.simples ? tr("Formatação avançada »") : tr("« Texto sem formatação")}</button></div>
-        <label className="opcao"><input type="checkbox" checked={f.soContatos} onChange={(e) => mudar({ soContatos: e.target.checked })} /><span><strong>{tr("Enviar resposta apenas às pessoas que estão nos meus Contatos")}</strong></span></label>
+          <button type="button" className="elo" onClick={alternarSimples}>{f.simples ? tr("Formatação avançada »") : tr("« Texto sem formatação")}</button></div>
       </div>
-      <p className="explica">{tr("Spam e listas de e-mail não recebem a resposta.")}</p>
+      <div className="ferias-contatos"><Opcao tipo="checkbox" t={tr("Enviar resposta apenas às pessoas que estão nos meus Contatos")} marcada={f.soContatos} mudar={(soContatos) => mudar({ soContatos })} /></div>
       {erro && <p className="erro" role="alert">{erro}</p>}
-      {(mudou || indo) && <div className="salvar-assinaturas"><button type="button" className="cheio" disabled={indo} onClick={salvar}>{tr("Salvar alterações")}</button>
-        <button type="button" className="texto" disabled={indo} onClick={() => { setErro(""); setF(de(pref.ferias)); setTemFim(!!pref.ferias.fim); setGiro(giro + 1); }}>{tr("Cancelar")}</button></div>}
-    </section>
+    </Linha>
   );
 }

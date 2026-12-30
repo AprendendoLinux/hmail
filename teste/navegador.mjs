@@ -92,13 +92,13 @@ async function filtros() {
   // Sobras de uma execução interrompida: volta ao modo agrupado.
   await p.evaluate(() => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1" }, body: '{"agrupar":true}' })); await p.reload(); await papo.first().waitFor();
   ok("agrupadas: a conversa é uma linha", (await papo.count()) === 1);
-  await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Mensagens individuais").check(); await p.getByText("uma por linha").waitFor(); await p.foto("geral");
+  await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Mensagens individuais").check(); await p.foto("geral"); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor();
   await p.locator(".item", { hasText: "Caixa de entrada" }).first().click(); await papo.nth(1).waitFor(); await p.foto("individuais");
   const antes = await papo.count(); ok("individuais: uma linha por mensagem", antes > 1, String(antes));
   await papo.first().locator("a").click(); await p.locator(".conteudo-email").waitFor(); ok("a leitura mostra só a mensagem", (await p.locator(".mensagem").count()) === 1); await p.goBack();
   await papo.first().hover(); await papo.first().getByRole("button", { name: "Arquivar" }).click(); await p.getByText("Mensagem arquivada.").waitFor(); await p.waitForTimeout(500);
   ok("arquivar tira só ela", (await papo.count()) === antes - 1); await p.getByRole("button", { name: "Desfazer" }).click(); await papo.nth(antes - 1).waitFor(); ok("desfazer traz de volta", true);
-  await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Agrupar por conversa").check(); await p.getByText("agrupadas por conversa.").waitFor();
+  await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Agrupar por conversa").check(); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor();
   await p.locator(".item", { hasText: "Caixa de entrada" }).first().click(); await papo.first().waitFor(); await p.waitForTimeout(400); ok("e volta a agrupar", (await papo.count()) === 1);
 
   await p.getByRole("button", { name: "Mostrar opções de pesquisa" }).click(); await painel.getByLabel("De", { exact: true }).fill("ana@x.test"); await painel.getByLabel("Assunto").fill("orcamento"); await painel.getByLabel("Tem anexo").check(); await p.foto("avancada");
@@ -114,7 +114,7 @@ async function filtros() {
 
   await linha(p, "Orçamento do site").getByRole("checkbox").click(); await p.getByRole("button", { name: "Mais", exact: true }).click(); await p.getByRole("menuitem", { name: "Filtrar mensagens assim" }).click();
   ok("filtrar mensagens assim preenche o remetente", (await painel.getByLabel("De", { exact: true }).inputValue()) === "ana@x.test"); await p.keyboard.press("Escape"); await painel.waitFor({ state: "detached" });
-  await p.goto(URL_A + "#configuracoes/geral"); await p.getByRole("link", { name: "Filtros" }).click(); const li = p.locator(".filtros li", { hasText: nome }); await li.waitFor(); await p.foto("filtros");
+  await p.goto(URL_A + "#configuracoes/geral"); await p.getByRole("link", { name: "Filtros", exact: true }).click(); const li = p.locator(".filtros li", { hasText: nome }); await li.waitFor(); await p.foto("filtros");
   await li.getByRole("button", { name: "Editar" }).click(); await painel.getByLabel("Assunto").fill("proposta"); await painel.getByRole("button", { name: "Continuar" }).click(); ok("editar mantém as ações", await painel.getByLabel("Pular a entrada").isChecked()); await painel.getByLabel("Marcar com estrela").check();
   await painel.getByRole("button", { name: "Atualizar filtro" }).click(); await li.getByText(/assunto:proposta/).waitFor(); ok("altera", await li.getByText(/Marcar com estrela/).isVisible());
   await li.getByRole("button", { name: "Excluir" }).click(); await p.getByRole("button", { name: "Excluir filtro" }).click(); await li.waitFor({ state: "detached" }); ok("exclui", true);
@@ -125,7 +125,7 @@ async function filtros() {
   const c = await entrar({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, "celf", URL_A, "dora");
   await c.getByRole("button", { name: "Mostrar opções de pesquisa" }).tap(); await c.foto("avancada"); const larga = () => c.evaluate(() => document.documentElement.scrollWidth > innerWidth); const l1 = await larga();
   await c.locator(".painel-busca").getByLabel("Assunto").fill("papo"); await c.locator(".painel-busca").getByRole("button", { name: "Criar filtro" }).tap(); await c.getByLabel("Pular a entrada").waitFor(); await c.foto("acoes"); const l2 = await larga();
-  await c.goto(URL_A + "#configuracoes/filtros"); await c.getByText("Os filtros organizam").waitFor(); ok("celular: telas novas cabem", !l1 && !l2 && !(await larga()));
+  await c.goto(URL_A + "#configuracoes/filtros"); await c.getByText("Os filtros a seguir").waitFor(); ok("celular: telas novas cabem", !l1 && !l2 && !(await larga()));
 }
 
 async function outroDominio() {

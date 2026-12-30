@@ -53,11 +53,12 @@ const partes = {
   },
   async desfazer() {
     const p = await entrar(); await p.api("PUT", "/preferencias", { desfazer: 20, simples: false, cheia: false, assinaturaNova: "" });
-    await p.goto(URL_A + "#configuracoes/geral"); await p.reload(); const c = p.getByRole("checkbox", { name: /Dar um tempo para desfazer/ }), s = p.getByRole("combobox", { name: "Tempo para desfazer o envio" }); await c.waitFor(); ok("começa ligado, com o tempo escolhido", await c.isChecked() && await s.inputValue() === "20"); await foto(p, "ligado");
-    await c.click(); await s.waitFor({ state: "detached" }); await foto(p, "desligado"); await p.waitForTimeout(500); await p.reload(); await c.waitFor(); ok("desativado continua depois de recarregar", !(await c.isChecked()));
+    const tela = async () => { await p.goto(URL_A + "#configuracoes/geral"); await s.waitFor(); }, s = p.getByRole("combobox", { name: "Período de cancelamento de envio" }), por = async (v) => { await s.selectOption(v); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor(); };
+    await tela(); await p.reload(); await s.waitFor(); ok("começa ligado, com o tempo escolhido", await s.inputValue() === "20"); await foto(p, "ligado");
+    await s.selectOption("0"); await foto(p, "desligado"); await por("0"); await tela(); await p.reload(); await s.waitFor(); ok("desativado continua depois de recarregar", await s.inputValue() === "0");
     const mandar = async (a) => { await p.getByRole("button", { name: "Escrever" }).first().click(); const j = p.locator(".janela"); await j.waitFor(); await j.getByLabel("Para", { exact: true }).fill("bruno@empresa-a.test"); await p.keyboard.press("Enter"); await j.getByLabel("Assunto").fill(a); const f = j.frameLocator(".editor iframe").locator("body"); await f.click(); await p.keyboard.type("oi"); await j.getByRole("button", { name: "Enviar", exact: true }).click(); return Date.now(); };
     const t = await mandar("Sem espera " + U); await p.getByRole("button", { name: "Ver mensagem" }).waitFor(); const dt = Date.now() - t; ok("sai na hora, sem o botão Desfazer", dt < 5000 && !(await p.getByRole("button", { name: "Desfazer", exact: true }).count()), dt);
-    await c.click(); await s.waitFor(); ok("religar volta com um tempo", await s.inputValue() === "5"); await p.waitForTimeout(500); await mandar("Com espera " + U); await p.getByRole("button", { name: "Desfazer", exact: true }).click(); await p.locator(".janela").waitFor(); ok("e o Desfazer volta a funcionar", true); await p.locator(".janela").getByRole("button", { name: /^Descartar/ }).click(); await p.waitForTimeout(500);
+    await tela(); await por("5"); await mandar("Com espera " + U); await p.getByRole("button", { name: "Desfazer", exact: true }).click(); await p.locator(".janela").waitFor(); ok("e o Desfazer volta a funcionar", true); await p.locator(".janela").getByRole("button", { name: /^Descartar/ }).click(); await p.waitForTimeout(500);
     await p.fim();
   },
 };

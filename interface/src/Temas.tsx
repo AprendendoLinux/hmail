@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ler, type Preferencias, type Visual } from "./api";
+import { Linha } from "./Ajustes";
 import { Botao, Dialogo, Icone, Menu } from "./pecas";
 import type { Tema } from "./tema";
 import { fundoValido, GRUPOS, horaAgora, nomeDoTema, pintura, temaDe, TEMAS, type Hora } from "./temas";
@@ -56,7 +57,7 @@ export function TemasRapidos({ pref, mudar, verTudo }: { pref: Preferencias; mud
 
 /** "Tema", na aba Geral das configurações. */
 export const TemaAtual = ({ pref, abrir }: { pref: Preferencias; abrir: () => void }) => (
-  <section className="opcoes tema-atual"><h2>{tr("Tema")}</h2><div><Amostra tema={fundoValido(pref.visual) ? "" : pref.tema} fundo={fundoValido(pref.visual)} /><p><strong>{nomeDoTema(pref.tema, pref.visual)}</strong><button type="button" className="contorno" onClick={abrir}>{tr("Escolher tema")}</button></p></div></section>
+  <Linha t={tr("Tema")} classe="tema-atual"><div><Amostra tema={fundoValido(pref.visual) ? "" : pref.tema} fundo={fundoValido(pref.visual)} /><p><strong>{nomeDoTema(pref.tema, pref.visual)}</strong><button type="button" className="elo" onClick={abrir}>{tr("Escolher tema")}</button></p></div></Linha>
 );
 
 /** Deixa a foto num tamanho de tela antes de mandar: a do celular tem vários megabytes. */

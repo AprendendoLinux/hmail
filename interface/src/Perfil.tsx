@@ -1,36 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ler, type Aparelho, type Eu, type Pessoa, type Preferencias } from "./api";
-import { Avatar, Botao, Dialogo, Icone } from "./pecas";
+import { Linha, Opcoes } from "./Ajustes";
+import { Avatar, Dialogo, Icone } from "./pecas";
 import { dataCompleta } from "./util";
 import { tr, trServidor } from "./idioma";
 
-interface Props { eu: Eu; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<void>; avisar: (t: string) => void }
+interface Props { eu: Eu; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; avisar: (t: string) => void }
 
 export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
   const [nome, setNome] = useState(pref.nome), [foto, setFoto] = useState(false), [senha, setSenha] = useState(false), [seg, setSeg] = useState(false), [tiraSeg, setTiraSeg] = useState(false);
   useEffect(() => setNome(pref.nome), [pref.nome]);
   return (
     <div className="perfil">
-      <section className="opcoes perfil-topo">
-        <button type="button" className="foto-grande" aria-label={eu.avatar ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => setFoto(true)}><Avatar nome={pref.nome} email={eu.email} t={96} /><span><Icone n="photo_camera" t={18} /></span></button>
-        <div>
-          <h2>{tr("Seu nome")}</h2>
-          <form className="nome-linha" onSubmit={async (e) => { e.preventDefault(); await mudarPref({ nome: nome.trim() }); avisar(tr("Nome salvo.")); }}>
-            <span className="campo"><input aria-label={tr("Seu nome")} maxLength={200} value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></span><button className="contorno" disabled={nome.trim() === pref.nome}>{tr("Salvar")}</button>
-          </form>
-          <p className="explica">{tr("Quem recebe vê:")} {nome.trim() ? `${nome.trim()} <${eu.email}>` : eu.email}</p>
-        </div>
-      </section>
+      <Linha t={tr("Seu nome")}>
+        <form className="nome-linha" onSubmit={async (e) => { e.preventDefault(); if (await mudarPref({ nome: nome.trim() })) avisar(tr("Nome salvo.")); }}>
+          <input type="text" aria-label={tr("Seu nome")} maxLength={200} value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /><button className="simples" disabled={nome.trim() === pref.nome}>{tr("Salvar")}</button>
+        </form>
+        <p>{tr("Quem recebe vê:")} {nome.trim() ? `${nome.trim()} <${eu.email}>` : eu.email}</p>
+      </Linha>
+      <Linha t={tr("Minha foto")}><div className="minha-foto"><button type="button" className="foto-grande" aria-label={eu.avatar ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => setFoto(true)}><Avatar nome={pref.nome} email={eu.email} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
+        <p>{tr("Sua foto do perfil fica visível para quem também usa este Hmail.")}</p></div></Linha>
       <Remetentes {...{ eu, pref, mudarPref, avisar }} />
-      <section className="opcoes">
-        <h2>{tr("Segurança")}</h2>
-        <ul className="itens">
-          <li><Icone n="key" /><div><strong>{tr("Senha")}</strong><p>{eu.trocaSenha ? tr("A mesma do Outlook e do celular. Ao trocar aqui, atualize-a neles também.") : tr("Para trocar a senha, fale com o administrador do e-mail.")}</p></div>
-            {eu.trocaSenha && <button type="button" className="contorno" onClick={() => setSenha(true)}>{tr("Trocar senha")}</button>}</li>
-          <li><Icone n="shield" /><div><strong>{tr("E-mail de segurança")}</strong><p>{eu.seguranca ? <>{tr("Se você esquecer a senha, o link para criar outra vai para")} <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? tr("Cadastre o endereço de outra conta sua, como a pessoal. Se você esquecer a senha, é para lá que vai o link para criar outra.") : tr("O administrador ainda não ligou a recuperação de senha.")}</p></div>
-            {eu.recuperaSenha && <span className="botoes"><button type="button" className="contorno" onClick={() => setSeg(true)}>{eu.seguranca ? tr("Mudar") : tr("Cadastrar")}</button>{eu.seguranca && <button type="button" className="texto" onClick={() => setTiraSeg(true)}>{tr("Remover")}</button>}</span>}</li>
-        </ul>
-      </section>
+      <Linha t={tr("Senha")}><p>{eu.trocaSenha ? tr("A mesma do Outlook e do celular. Ao trocar aqui, atualize-a neles também.") : tr("Para trocar a senha, fale com o administrador do e-mail.")}</p>
+        {eu.trocaSenha && <button type="button" className="elo" onClick={() => setSenha(true)}>{tr("Trocar senha")}</button>}</Linha>
+      <Linha t={tr("E-mail de segurança")}><p>{eu.seguranca ? <>{tr("Se você esquecer a senha, o link para criar outra vai para")} <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? tr("Cadastre o endereço de outra conta sua, como a pessoal. Se você esquecer a senha, é para lá que vai o link para criar outra.") : tr("O administrador ainda não ligou a recuperação de senha.")}</p>
+        {eu.recuperaSenha && <span className="elos"><button type="button" className="elo" onClick={() => setSeg(true)}>{eu.seguranca ? tr("Mudar") : tr("Cadastrar")}</button>{eu.seguranca && <button type="button" className="elo" onClick={() => setTiraSeg(true)}>{tr("Remover")}</button>}</span>}</Linha>
       <Aparelhos avisar={avisar} />
       {foto && <Foto tem={!!eu.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
       {senha && <TrocarSenha fechar={() => setSenha(false)} avisar={avisar} email={eu.email} />}
@@ -102,20 +96,16 @@ function Remetentes({ eu, pref, mudarPref, avisar }: Props) {
   useEffect(() => { ler<string[]>("/remetentes/sugestoes").then(setSugestoes, () => {}); }, [n]);
   const linhas = [{ nome: pref.nome, email: eu.email }, ...pref.remetentes], padrao = pref.remetentePadrao || eu.email;
   return (
-    <section className="opcoes">
-      <h2>{tr("Enviar e-mail como")}</h2>
-      <p className="explica">{tr("Os endereços que você pode escolher no campo “De” ao escrever.")}</p>
-      <ul className="itens">{linhas.map((r, i) => (
-        <li key={r.email}><Icone n="alternate_email" /><div><strong>{r.nome || pref.nome || r.email}</strong><p>{r.email}</p></div>
-          <span className="botoes">{r.email === padrao ? n > 0 && <small>{tr("padrão")}</small> : <button type="button" className="texto" onClick={() => mudarPref({ remetentePadrao: i ? r.email : "" })}>{tr("Tornar padrão")}</button>}
-            {i > 0 && <><Botao n="edit" dica={tr`Editar ${r.email}`} t={18} onClick={() => setNovo({ ...r, edita: true })} /><Botao n="delete" dica={tr`Remover ${r.email}`} t={18} onClick={async () => { await mudarPref({ remetentes: pref.remetentes.filter((x) => x.email !== r.email) }); avisar(tr`${r.email} não aparece mais no campo “De”.`); }} /></>}</span></li>
-      ))}</ul>
-      <button type="button" className="contorno" onClick={() => setNovo({})}><Icone n="add" />{tr("Adicionar outro endereço")}</button>
-      {n > 0 && (
-        <fieldset className="opcoes ao-responder"><legend>{tr("Ao responder")}</legend>
-          {([[true, tr("Usar o endereço que recebeu a mensagem")], [false, tr("Usar sempre o endereço padrão")]] as const).map(([v, t]) => <label key={t} className="opcao"><input type="radio" name="mesmo" checked={pref.responderDoMesmo === v} onChange={() => mudarPref({ responderDoMesmo: v })} /><span><strong>{t}</strong></span></label>)}
-        </fieldset>
-      )}
+    <>
+      <Linha t={tr("Enviar e-mail como")} nota={tr("os endereços que você pode escolher no campo “De” ao escrever")}>
+        <ul className="itens">{linhas.map((r, i) => (
+          <li key={r.email}><div><strong>{r.nome || pref.nome || r.email}</strong><p>{r.email}</p></div>
+            <span className="elos">{r.email === padrao ? n > 0 && <span>{tr("padrão")}</span> : <button type="button" className="elo" onClick={() => mudarPref({ remetentePadrao: i ? r.email : "" })}>{tr("Tornar padrão")}</button>}
+              {i > 0 && <><button type="button" className="elo" aria-label={tr`Editar ${r.email}`} onClick={() => setNovo({ ...r, edita: true })}>{tr("Editar")}</button><button type="button" className="elo" aria-label={tr`Remover ${r.email}`} onClick={async () => { if (await mudarPref({ remetentes: pref.remetentes.filter((x) => x.email !== r.email) })) avisar(tr`${r.email} não aparece mais no campo “De”.`); }}>{tr("Remover")}</button></>}</span></li>
+        ))}</ul>
+        <button type="button" className="elo" onClick={() => setNovo({})}>{tr("Adicionar outro endereço")}</button>
+      </Linha>
+      {n > 0 && <Linha t={tr("Ao responder")}><Opcoes nome="mesmo" atual={pref.responderDoMesmo} mudar={(responderDoMesmo) => mudarPref({ responderDoMesmo })} lista={[[true, tr("Usar o endereço que recebeu a mensagem")], [false, tr("Usar sempre o endereço padrão")]]} /></Linha>}
       {novo && (
         <Formulario titulo={novo.edita ? tr("Editar o endereço") : tr("Adicionar outro endereço")} botao={novo.edita ? tr("Salvar") : tr("Adicionar")} fechar={() => setNovo(undefined)} enviar={async (d) => {
           const r = { nome: String(d.get("nome")).trim(), email: novo.edita ? novo.email! : String(d.get("email")).trim() };
@@ -128,7 +118,7 @@ function Remetentes({ eu, pref, mudarPref, avisar }: Props) {
             <p className="explica">{tr("O Hmail confere com o servidor se a sua conta pode usar esse endereço.")}</p></>}
         </Formulario>
       )}
-    </section>
+    </>
   );
 }
 
@@ -145,12 +135,11 @@ function Aparelhos({ avisar }: { avisar: (t: string) => void }) {
   const sair = async (id = "") => { try { await api("DELETE", "/perfil/aparelhos" + (id && "?id=" + id)); avisar(id ? tr("Aparelho desconectado.") : tr("Os outros aparelhos foram desconectados.")); } catch (e) { avisar((e as Error).message); } carregar(); };
   if (!as?.length) return null;
   return (
-    <section className="opcoes">
-      <h2>{tr("Onde você entrou no Hmail")}</h2>
+    <Linha t={tr("Onde você entrou no Hmail")}>
       <ul className="itens">{as.map((a) => { const d = descreverAparelho(a.navegador); return (
-        <li key={a.id}><Icone n={d.movel ? "phone" : "computer"} /><div><strong>{d.nome}</strong><p>{a.este ? tr("Este aparelho") : tr("Usado em ") + dataCompleta(a.visto)}</p></div>{!a.este && <button type="button" className="texto" onClick={() => sair(a.id)}>{tr("Desconectar")}</button>}</li>); })}</ul>
-      {as.length > 1 && <button type="button" className="contorno" onClick={() => sair()}><Icone n="logout" />{tr("Desconectar todos os outros")}</button>}
-    </section>
+        <li key={a.id}><Icone n={d.movel ? "phone" : "computer"} /><div><strong>{d.nome}</strong><p>{a.este ? tr("Este aparelho") : tr("Usado em ") + dataCompleta(a.visto)}</p></div>{!a.este && <span className="elos"><button type="button" className="elo" onClick={() => sair(a.id)}>{tr("Desconectar")}</button></span>}</li>); })}</ul>
+      {as.length > 1 && <button type="button" className="elo" onClick={() => sair()}>{tr("Desconectar todos os outros")}</button>}
+    </Linha>
   );
 }
 

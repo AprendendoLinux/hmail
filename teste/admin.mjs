@@ -91,7 +91,7 @@ async function notificacao() {
   const p = await pagina({}, espiar); await p.goto(RAIZ); await p.getByLabel("Usuário").fill("lia"); await p.getByLabel("Senha", { exact: true }).fill(process.env.SENHA); await p.getByRole("button", { name: "Entrar" }).click(); await p.locator(".painel").waitFor();
   await p.evaluate(() => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: JSON.stringify({ tema: "claro", agrupar: true }) }));
   await p.goto(RAIZ + "#configuracoes/geral"); await p.getByLabel(/Mostrar uma notificação/).check(); ok("ativar mostra uma de exemplo", (await p.evaluate(() => vistas.map((v) => v.t).join())) === "Notificações ativadas");
-  await p.getByLabel("Tocar um som").check(); await p.waitForFunction(() => notas === 2); ok("ligar o som toca uma vez", true); await p.locator("legend", { hasText: "Quando chegar" }).scrollIntoViewIfNeeded(); await p.foto("avisos-config");
+  await p.getByLabel(/^Tocar um som/).check(); await p.waitForFunction(() => notas === 2); ok("ligar o som toca uma vez", true); await p.getByRole("heading", { name: "Notificações na área de trabalho" }).scrollIntoViewIfNeeded(); await p.foto("avisos-config"); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor(); ok("e a escolha fica guardada no navegador", await p.evaluate(() => /"som":true/.test(localStorage.getItem("hmail.avisos"))));
   await p.goto(RAIZ + "#entrada"); await p.waitForTimeout(2500);
   // Quem envia não precisa de outra página aberta: usa a API direto.
   const hugo = await pw.request.newContext({ baseURL: "http://127.0.0.1:20001", extraHTTPHeaders: { "X-Hmail": "1" } });

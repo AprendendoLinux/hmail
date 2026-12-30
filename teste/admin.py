@@ -82,6 +82,14 @@ ok("sem pedir, o mailcow não muda", {k: redis("GET", k) for k in antigo} == ant
 s, r = p("POST", "/remetente", {"email": "noreply@mail.fora.test", "mailcow": True}); CRIADAS.add(r["ajustes"]["avisos"]); ok("pedindo, a recuperação do mailcow usa o mesmo", s == 200 and redis("GET", "PW_RESET_FROM") == "noreply@mail.fora.test" and "{{hostname}}" in redis("GET", "PW_RESET_SUBJ"), (r, redis("GET", "PW_RESET_FROM")))
 s, r = p("POST", "/remetente", {"email": "noreply@mail.fora.test", "mailcow": True, "visual": True, "tema": "escuro"})
 ok("a carta do mailcow ganha o visual e o tema do Hmail", s == 200 and r["ajustes"]["noMailcow"] and r["ajustes"]["visualHmail"] and r["ajustes"]["temaEmails"] == "escuro" and "background:#1d1e26" in redis("GET", "PW_RESET_HTML") and "hmail-email.png" in redis("GET", "PW_RESET_HTML") and "Recebemos" in redis("GET", "PW_RESET_TEXT"), r)
+import email, email.policy
+def carta_teste(**x):
+    limpar(m); s, r = t("avisos", para="lia@empresa-a.test", **x); esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30)
+    c = email.message_from_bytes(m.fetch("1", "(RFC822)")[1][0][1], policy=email.policy.default); limpar(m); return c["Subject"], c.get_body(("html",)).get_content()
+site = "http://" + p("GET", "/ajustes")[1]["ajustes"]["dominios"][0]["host"]; aj1 = p("GET", "/ajustes")[1]
+for tema, cor in ((None, "background:#14151b"), ("claro", "background:#f6f7fc"), ("auto", "prefers-color-scheme: dark")):
+    a, h = carta_teste(**({"temaEmails": tema} if tema else {})); ok(f"o teste manda a carta da prévia, com o logotipo pelo endereço completo (tema {tema or 'salvo'})", a.startswith("Teste do Hmail") and f'src="{site}/hmail-email.png"' in h and f'href="{site}"' in h and "Criar senha nova" in h and "teste" in h and cor in h, (a, site, h[:1500]))
+ok("testar outro tema não o salva", p("GET", "/ajustes")[1] == aj1)
 # o caminho de verdade: a página do próprio mailcow manda a carta
 import ssl, urllib.parse, urllib.request
 from comum import RAIZ
@@ -100,7 +108,7 @@ try:
     pf = hg("GET", "/eu")[1]["preferencias"]
     for tema, cor in (("claro", "background:#f6f7fc"), ("escuro", "background:#14151b")):
         hg("PUT", "/preferencias", pf | {"tema": tema}); s, r = hg("POST", "/recuperar", {"email": "lia@empresa-a.test"}); esperar(lambda: m.select("INBOX")[1] != [b"0"] or m.select("Junk")[1] != [b"0"], 30)
-        x = email.message_from_bytes(m.fetch("1", "(RFC822)")[1][0][1], policy=email.policy.default); h = x.get_body(("html",)).get_content(); limpar(m); ok(f"a carta do Hmail segue o tema {tema} da pessoa", s == 200 and cor in h and "/hmail-email.png" in h, (s, r))
+        x = email.message_from_bytes(m.fetch("1", "(RFC822)")[1][0][1], policy=email.policy.default); h = x.get_body(("html",)).get_content(); limpar(m); ok(f"a carta do Hmail segue o tema {tema} da pessoa", s == 200 and cor in h and re.search(r'src="http://[^/"]+/hmail-email.png"', h), (s, r))
     hg("PUT", "/preferencias", pf)
 finally: mailcow("edit/mailbox", {"items": ["hugo@empresa-b.test"], "attr": {"pw_recovery_email": seg}})
 s, r = p("GET", "/carta?tema=auto"); ok("a prévia usa dados de exemplo", s == 200 and "maria@" in r["html"] and "{{" not in r["html"] and "prefers-color-scheme" in r["html"])

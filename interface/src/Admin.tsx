@@ -224,17 +224,19 @@ function Carta({ tema, mudar }: { tema: Tema; mudar: (t: Tema) => void }) {
   );
 }
 
+const aVista = (x: HTMLElement | null) => x?.scrollIntoView({ block: "nearest" });
+
 /** O remetente dos e-mails de recuperação. A caixa que envia, com a permissão dela, é por conta do Hmail. */
 function Remetente({ tela, atualizar, avisar }: { tela: Tela; atualizar: (t: Tela) => void; avisar: (t: string) => void }) {
   const a = tela.ajustes, ligado = tela.temSenha && !!a.mailcow, [email, setEmail] = useState(a.remetente || "noreply@" + new URL(a.mailcow).hostname);
   const [junto, setJunto] = useState(a.noMailcow), [visual, setVisual] = useState(a.visualHmail || !a.noMailcow), [tema, setTema] = useState<Tema>(a.temaEmails || (localStorage.getItem("hmail.tema") as Tema | null) || "claro");
-  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [certeza, setCerteza] = useState(false), [para, setPara] = useState(""), [r, setR] = useState<{ ok: boolean; t: string }>();
+  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [certeza, setCerteza] = useState(false), [para, setPara] = useState(""), [r, setR] = useState<{ ok: boolean; t: string }>(), [enviando, setEnviando] = useState("");
   const salvar = async () => {
     setErro(""); setR(undefined); setIndo(true); setCerteza(false);
     try { atualizar(await api<Tela>("POST", "/admin/remetente", { email, mailcow: junto, visual, tema })); avisar(junto ? "Salvo no Hmail e no mailcow." : "Remetente salvo."); } catch (e) { setErro((e as Error).message); }
     setIndo(false);
   };
-  const testar = async () => { setR(undefined); try { setR({ ok: true, t: (await api<{ detalhe: string }>("POST", "/admin/testar", { que: "avisos", para })).detalhe }); } catch (e) { setR({ ok: false, t: (e as Error).message }); } };
+  const testar = async () => { if (enviando) return; setR(undefined); setEnviando(para); try { setR({ ok: true, t: (await api<{ detalhe: string }>("POST", "/admin/testar", { que: "avisos", para, temaEmails: tema })).detalhe }); } catch (e) { setR({ ok: false, t: (e as Error).message }); } setEnviando(""); };
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (junto && !a.noMailcow) setCerteza(true); else salvar(); }}>
       <p className="explica">{ligado ? <>Ligado: os e-mails saem de <b>{a.remetente}</b>.</> : "Desligado: escolha o remetente e salve."}</p>
@@ -254,8 +256,9 @@ function Remetente({ tela, atualizar, avisar }: { tela: Tela; atualizar: (t: Tel
         <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setCerteza(false)}>Cancelar</button><button type="button" className="cheio" onClick={salvar}>Substituir</button></div></Dialogo>}
       {ligado && <><label htmlFor="a-para">Mandar uma mensagem de teste para</label>
         <div className="linha-teste"><div className="campo"><input id="a-para" type="email" value={para} onChange={(e) => { setPara(e.target.value); setR(undefined); }} placeholder="voce@gmail.com" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (para) testar(); } }} /></div>
-          <button type="button" className="contorno" disabled={!para} onClick={testar}>Enviar teste</button></div>
-        {r && <Situacao estado={r.ok ? "ok" : "ruim"}>{r.t}</Situacao>}</>}
+          <button type="button" className="contorno" disabled={!para || !!enviando} onClick={testar}>{enviando ? "Enviando..." : "Enviar teste"}</button></div>
+        {(enviando || r) && <div ref={aVista}>{enviando ? <p className="situacao gira" role="status"><Icone n="refresh" t={18} /><span>Enviando para {enviando}...</span></p>
+          : r && <Situacao estado={r.ok ? "ok" : "ruim"}>{r.t}</Situacao>}</div>}</>}
     </form>
   );
 }

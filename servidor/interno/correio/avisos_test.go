@@ -5,6 +5,19 @@ import (
 	"testing"
 )
 
+func TestCartaDeTeste(t *testing.T) {
+	c := CartaDeTeste("escuro", "https://webmail.x.com.br", "maria@x.com.br")
+	html, err := c.html()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []string{`src="https://webmail.x.com.br/hmail-email.png"`, `href="https://webmail.x.com.br"`, "maria@x.com.br", "Criar senha nova", "só um teste", "background:#14151b"} {
+		if !strings.Contains(html, x) {
+			t.Errorf("falta %s", x)
+		}
+	}
+}
+
 func TestCartaDoMailcow(t *testing.T) {
 	for tema, quer := range map[string][2]string{"claro": {"#f6f7fc", "#14151b"}, "": {"#f6f7fc", "#14151b"}, "escuro": {"#14151b", "#f6f7fc"}} {
 		assunto, texto, html, err := CartaDoMailcow(tema, "https://webmail.x.com.br")

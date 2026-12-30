@@ -84,13 +84,25 @@ func (c Carta) html() (string, error) {
 	return b.String(), err
 }
 
+func cartaDeSenha(tema, site, conta, link, minutos string) Carta {
+	return Carta{Tema: tema, Site: site, Assunto: "Crie uma senha nova para " + conta,
+		Texto: "Olá!\n\nRecebemos um pedido para criar uma senha nova para a conta " + conta + ".", Botao: "Criar senha nova", Link: link,
+		Fim: "O link vale por " + minutos + " minutos e só pode ser usado uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma."}
+}
+
+// CartaDeTeste é a mesma carta da prévia do painel. O botão só abre o webmail.
+func CartaDeTeste(tema, site, conta string) Carta {
+	c := cartaDeSenha(tema, site, conta, site, "15")
+	c.Assunto = "Teste do Hmail: " + c.Assunto
+	c.Fim += "\n\nEste é só um teste do painel do Hmail: nenhuma senha foi pedida, e o botão abre a página do webmail."
+	return c
+}
+
 // CartaDoMailcow é a carta de recuperação que o próprio mailcow manda, com a identidade do Hmail. O
 // mailcow troca {{username}}, {{link}} e {{token_lifetime}}; a data ficaria em inglês, e não entra.
 func CartaDoMailcow(tema, site string) (assunto, texto, html string, err error) {
 	const lugar = "https://link.invalid/" // as chaves não passariam pelo modelo dentro de um endereço
-	c := Carta{Tema: tema, Site: site, Assunto: "Crie uma senha nova para {{username}}",
-		Texto: "Olá!\n\nRecebemos um pedido para criar uma senha nova para a conta {{username}}.", Botao: "Criar senha nova", Link: lugar,
-		Fim: "O link vale por {{token_lifetime}} minutos e só pode ser usado uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma."}
+	c := cartaDeSenha(tema, site, "{{username}}", lugar, "{{token_lifetime}}")
 	html, err = c.html()
 	return c.Assunto, strings.ReplaceAll(c.simples(), lugar, "{{link}}") + "\n", strings.ReplaceAll(html, lugar, "{{link}}"), err
 }

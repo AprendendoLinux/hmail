@@ -65,7 +65,7 @@ function Editar({ c, fechar, salvo }: { c: Contato; fechar: () => void; salvo: (
   );
   const um = (k: "nome" | "empresa" | "cargo", nome: string, foco = false) => (<div><label htmlFor={"c-" + k}>{nome}</label><div className="campo"><input id={"c-" + k} autoFocus={foco} value={x[k]} onChange={(e) => setX({ ...x, [k]: e.target.value })} /></div></div>);
   return (
-    <Dialogo titulo={c.id ? tr("Editar contato") : tr("Criar contato")} fechar={fechar}>
+    <Dialogo firme titulo={c.id ? tr("Editar contato") : tr("Criar contato")} fechar={fechar}>
       <form onSubmit={async (e) => {
         e.preventDefault();
         setIndo(true);

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import { useEscuro } from "./tema";
 import { corPessoa, rotulo, useFora } from "./util";
 import { useFoto } from "./avatares";
@@ -82,10 +82,13 @@ export function Rodape({ versao }: { versao: string }) {
   );
 }
 
-export function Dialogo({ titulo, children, fechar, classe = "" }: { classe?: string; titulo: string; children: ReactNode; fechar: () => void }) {
+/** `firme`: onde a pessoa digita, só os botões fecham. Um clique fora ou o Esc perderia o que foi escrito. */
+export function Dialogo({ titulo, children, fechar, classe = "", firme }: { classe?: string; titulo: string; children: ReactNode; fechar: () => void; firme?: boolean }) {
+  // O navegador fecha por conta própria no segundo Esc seguido (ou no segundo "voltar" do celular): aí ela reabre.
+  const travas = firme && { closedby: "none" as const, onKeyDown: (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); }, onClose: (e: SyntheticEvent<HTMLDialogElement>) => { if (e.target === e.currentTarget && e.currentTarget.isConnected) e.currentTarget.showModal(); } };
   return (
-    <dialog className={"dialogo " + classe} ref={(d) => { if (d && !d.open) d.showModal(); }} onCancel={(e) => { e.preventDefault(); fechar(); }}
-      onPointerDown={(e) => { if (e.target === e.currentTarget) fechar(); }}>
+    <dialog className={"dialogo " + classe} ref={(d) => { if (d && !d.open) d.showModal(); }} onCancel={(e) => { e.preventDefault(); if (!firme) fechar(); }}
+      onPointerDown={(e) => { if (e.target === e.currentTarget && !firme) fechar(); }} {...travas}>
       <div className="dialogo-corpo"><h2>{titulo}</h2>{children}</div>
     </dialog>
   );

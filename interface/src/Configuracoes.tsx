@@ -93,7 +93,7 @@ function Assinaturas({ v, mudar, avisar }: { v: Preferencias; mudar: (p: Partial
       <button type="button" className="criar-assinatura" onClick={() => setNome({ id: "", nome: "" })}><Icone n="add" />{tr("Criar nova")}</button>
       {as.length > 0 && <><h3>{tr("Padrões de assinatura")}</h3><div className="assinaturas-padrao">{padrao(tr("Para novos e-mails"), "assinaturaNova")}{padrao(tr("Para responder ou encaminhar"), "assinaturaResposta")}</div></>}
       {nome && (
-        <Dialogo titulo={nome.id ? tr("Mudar o nome da assinatura") : tr("Dar nome à nova assinatura")} fechar={() => setNome(undefined)}>
+        <Dialogo firme titulo={nome.id ? tr("Mudar o nome da assinatura") : tr("Dar nome à nova assinatura")} fechar={() => setNome(undefined)}>
           <form onSubmit={(e) => {
             e.preventDefault();
             const n = nome.nome.trim(), id = nome.id || Date.now().toString(36);

@@ -38,11 +38,11 @@ const partes = {
     const p = await entrar({ viewport: { width: 1366, height: 900 } }, "fora"), q = p.frameLocator(".conteudo-email");
     const abrir = async () => { await p.goto(URL_A + "#entrada"); await p.locator(".linha", { hasText: "Imagem de fora" }).first().locator(".linha-link").click(); await q.getByText("Oferta").waitFor(); await p.waitForTimeout(400); };
     await abrir(); ok("por padrão, pergunta e não busca nada", (await p.getByRole("button", { name: "Exibir agora" }).count()) === 1 && !p.pedidas.length);
-    await p.goto(URL_A + "#configuracoes/geral"); await p.getByText("Imagens", { exact: true }).scrollIntoViewIfNeeded(); await p.foto("opcao"); await p.getByLabel("Sempre exibir imagens externas").check(); await p.waitForTimeout(300);
+    await p.goto(URL_A + "#configuracoes/geral"); await p.getByText("Imagens", { exact: true }).scrollIntoViewIfNeeded(); await p.foto("opcao"); await p.getByLabel("Sempre exibir imagens externas").check(); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor();
     await abrir(); await p.waitForFunction(() => document.querySelector(".conteudo-email").contentDocument.querySelector("img")?.naturalWidth === 300); ok("ligada, mostra sem perguntar e pelo servidor do Hmail", (await p.getByRole("button", { name: "Exibir agora" }).count()) === 0 && p.pedidas.length > 0); await p.foto("exibida");
     await p.reload(); await q.getByText("Oferta").waitFor(); await p.goto(URL_A + "#configuracoes/geral"); ok("a escolha fica guardada na conta", await p.getByLabel("Sempre exibir imagens externas").isChecked());
     p.pedidas.length = 0; await p.goto(URL_A + "#spam"); await p.locator(".linha", { hasText: "Spam com imagem" }).first().locator(".linha-link").click(); await q.getByText("Oferta").waitFor(); await p.waitForTimeout(400); ok("no spam continua bloqueada", (await p.getByRole("button", { name: "Exibir agora" }).count()) === 1 && !p.pedidas.length);
-    await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Perguntar antes de exibir imagens externas").check(); await p.waitForTimeout(300); await abrir(); ok("desligada, volta a perguntar", (await p.getByRole("button", { name: "Exibir agora" }).count()) === 1);
+    await p.goto(URL_A + "#configuracoes/geral"); await p.getByLabel("Perguntar antes de exibir imagens externas").check(); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor(); await abrir(); ok("desligada, volta a perguntar", (await p.getByRole("button", { name: "Exibir agora" }).count()) === 1);
     ok("sem erros no console", !p.erros.length, p.erros.join(" | ")); await p.context().close();
   },
   async texto() {
@@ -77,7 +77,7 @@ const partes = {
   async assinatura() {
     const p = await entrar({ viewport: { width: 1366, height: 900 } }, "assinatura"); await p.goto(URL_A + "#configuracoes/geral"); await p.getByRole("button", { name: "Criar nova" }).click(); await p.getByLabel("Nome da assinatura").fill("Logo"); await p.locator("dialog").getByRole("button", { name: "Criar" }).click();
     const ed = p.locator(".editor-assinatura").first(), i = ed.frameLocator("iframe").locator("img"); await ed.waitFor(); await ed.locator("input[type=file]").setInputFiles({ name: "l.png", mimeType: "image/png", buffer: png(400, 100) }); await i.waitFor(); await i.click(); await bt(ed, "Pequeno").click(); await puxar(p, "se", -40, 0); const l = await larg(i); ok("a imagem da assinatura também tem as opções", Math.abs(l - 160) < 3, l); await p.foto("assinatura");
-    await p.locator(".salvar-assinaturas").getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Assinaturas salvas.").waitFor(); const as = (await p.api("GET", "/eu")).preferencias.assinaturas; ok("e o tamanho fica salvo", as[0].html.includes(`width="${l}"`) && !as[0].html.includes("data-ajustar"));
+    await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor(); const as = (await p.api("GET", "/eu")).preferencias.assinaturas; ok("e o tamanho fica salvo", as[0].html.includes(`width="${l}"`) && !as[0].html.includes("data-ajustar"));
     await p.api("PUT", "/preferencias", { assinaturas: [], assinaturaNova: "", assinaturaResposta: "" }); ok("sem erros no console", !p.erros.length, p.erros.join(" | ")); await p.context().close();
   },
   async celular() {

@@ -243,7 +243,9 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     setPainel({ busca: es.length ? `${campo}:${es.length > 1 ? `(${es.join(" OR ")})` : es[0]}` : "", passo: "criterios" });
   };
   async function mudarPref(p: Partial<Preferencias>) {
-    if (await gravarPref(p) && p.agrupar !== undefined) avisar(p.agrupar ? tr("As mensagens agora aparecem agrupadas por conversa.") : tr("As mensagens agora aparecem uma por linha."));
+    const foi = await gravarPref(p);
+    if (foi && p.agrupar !== undefined) avisar(p.agrupar ? tr("As mensagens agora aparecem agrupadas por conversa.") : tr("As mensagens agora aparecem uma por linha."));
+    return foi;
   }
 
   // Um rascunho avulso abre na janela de escrever; o de uma conversa, dentro dela.
@@ -290,7 +292,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
         <Lateral importantes={usaImportancia(pref.caixa)} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
         <main className={"painel" + (divisao ? " dividido " + divisao : "")}>
           {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
-            <Configuracoes feriasSalvas={(ferias) => setPref((x) => ({ ...x, ferias }))} escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
+            <Configuracoes rodape={rodape} feriasSalvas={(ferias) => setPref((x) => ({ ...x, ferias }))} escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
           ) : correio && (
             <>
               <div hidden={correio.conversa > 0 && !divisao} className="lista-area">
@@ -309,7 +311,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
               ) : divisao && <p className="vazio sem-conversa">{tr("Nenhuma")} {o1} {tr("selecionada")}</p>}
             </>
           )}
-          {!divisao && rodape}
+          {!divisao && rota.tela !== "configuracoes" && rodape}
         </main>
         {rapidas && !celular && <Rapidas pref={pref} mudarPref={mudarPref} fechar={() => setRapidas(false)} mudarTema={mudarTema} verTemas={() => setTemas(true)} />}
         <nav className="trilho" aria-label={tr("Aplicativos")}>

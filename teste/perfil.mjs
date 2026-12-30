@@ -93,11 +93,11 @@ async function extras() {
   ok("o apelido entra na lista", await p.locator(".itens li", { hasText: APELIDO }).waitFor().then(() => true, () => false)); await conferir(p, "claro perfil"); await p.foto("perfil");
 
   // tema
-  await p.goto(p.url().split("#")[0] + "#configuracoes/geral"); await p.getByRole("button", { name: "Escolher tema" }).click(); await p.getByRole("radio", { name: "Escuro" }).click(); await p.getByRole("button", { name: "Salvar" }).click(); await p.locator("dialog").waitFor({ state: "detached" }); ok("tema escuro na hora", (await html(p).getAttribute("data-tema")) === "escuro"); await p.foto("escuro-config"); await conferir(p, "escuro config");
+  await p.goto(p.url().split("#")[0] + "#configuracoes/temas"); await p.getByRole("button", { name: "Escolher tema" }).click(); await p.getByRole("radio", { name: "Escuro" }).click(); await p.getByRole("button", { name: "Salvar" }).click(); await p.locator("dialog").waitFor({ state: "detached" }); ok("tema escuro na hora", (await html(p).getAttribute("data-tema")) === "escuro"); await p.foto("escuro-config"); await conferir(p, "escuro config");
   await p.route("**/api/eu", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"email":' })); await p.reload(); await p.getByText("Sem conexão").waitFor();
   await p.unroute("**/api/eu"); await p.getByRole("button", { name: "Tentar de novo" }).click(); await p.locator(".lateral").waitFor(); ok("resposta cortada no meio avisa e deixa tentar de novo", true);
   await p.reload(); await p.locator(".lateral").waitFor(); ok("e continua depois de recarregar", (await html(p).getAttribute("data-tema")) === "escuro");
-  await p.locator("label.opcao", { hasText: /^Ativados/ }).locator("input").check(); await p.waitForTimeout(300);
+  await p.goto(p.url().split("#")[0] + "#configuracoes/geral"); await p.getByLabel("Atalhos do teclado ativados").check(); await conferir(p, "escuro geral"); await p.getByRole("button", { name: "Salvar alterações" }).click(); await p.getByText("Suas preferências foram salvas.").waitFor();
 
   // atalhos
   const tecla = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(60); } };
@@ -156,13 +156,13 @@ async function perfil() {
   const cx = await d.locator(".recorte-area").boundingBox(); await p.mouse.move(cx.x + 100, cx.y + 100); await p.mouse.down(); await p.mouse.move(cx.x + 40, cx.y + 100, { steps: 4 }); await p.mouse.up(); await d.getByLabel("Zoom").fill("1.4"); await p.foto("foto");
   await d.getByRole("button", { name: "Salvar foto" }).click(); await d.waitFor({ state: "detached" }); await p.locator(".conta img.avatar").waitFor();
   ok("a foto aparece no topo", await p.locator(".conta img.avatar").evaluate((x) => new Promise((r) => { const f = () => r(x.naturalWidth === 320); if (x.complete) f(); else x.onload = f; })));
-  await p.getByLabel("Seu nome").fill("Lia Campos"); await p.locator(".perfil form button").click(); ok("o nome é salvo", await aviso(p, "Nome salvo"));
+  await p.getByRole("textbox", { name: "Seu nome" }).fill("Lia Campos"); await p.locator(".perfil form button").click(); ok("o nome é salvo", await aviso(p, "Nome salvo"));
 
-  let antes = await codigos(); await p.locator(".itens li", { hasText: "E-mail de segurança" }).getByRole("button", { name: "Cadastrar" }).click();
+  let antes = await codigos(); await p.getByRole("group", { name: "E-mail de segurança" }).getByRole("button", { name: "Cadastrar" }).click();
   await d.getByLabel("Endereço de outra conta sua").fill(JOEL); await d.getByLabel("Sua senha atual").fill("errada"); await d.getByRole("button", { name: "Enviar código" }).click(); await d.locator("[role=alert]").waitFor();
   ok("senha errada é avisada no diálogo", /não confere/.test(await d.locator("[role=alert]").innerText()));
   await d.getByLabel("Sua senha atual").fill(S0); await d.getByRole("button", { name: "Enviar código" }).click(); await d.getByLabel("Código").waitFor(); await p.foto("codigo"); await d.getByLabel("Código").fill(await pegar(antes)); await d.getByRole("button", { name: "Confirmar" }).click(); await d.waitFor({ state: "detached" });
-  await p.locator(".itens b", { hasText: JOEL }).waitFor(); ok("o e-mail de segurança fica no perfil", true); await p.foto("perfil-completo");
+  await p.locator(".perfil b", { hasText: JOEL }).waitFor(); ok("o e-mail de segurança fica no perfil", true); await p.foto("perfil-completo");
 
   await p.getByRole("button", { name: "Trocar senha" }).click(); await d.getByLabel("Senha atual").fill(S0); await d.getByLabel(/^Senha nova/).fill(S1); await d.getByLabel("Repita a senha nova").fill(S1 + "x"); await d.getByRole("button", { name: "Trocar senha" }).click(); await d.locator("[role=alert]").waitFor();
   ok("senhas diferentes são avisadas", /não são iguais/.test(await d.locator("[role=alert]").innerText())); await p.foto("senha");

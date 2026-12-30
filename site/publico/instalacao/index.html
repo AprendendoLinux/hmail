@@ -21,7 +21,7 @@
 <p>No Portainer, abra o seu servidor, entre em <b>Stacks</b> e clique em <b>Add stack</b>. Dê o nome <code>hmail</code>, deixe em <b>Web editor</b> e cole este texto:</p>
 <div class="bloco"><span>Stack hmail</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.16.0
+    image: ghcr.io/aprendendolinux/hmail:0.17.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -175,7 +175,7 @@ docker compose restart nginx-mailcow
 <h2 id="atualizar">Atualizar e voltar atrás</h2>
 <ol>
 <li>No Portainer, em <b>Stacks</b>, abra a <code>hmail</code> e vá para <b>Editor</b>.</li>
-<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.16.0</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
+<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.17.0</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
 <li>Clique em <b>Update the stack</b> e confirme.</li>
 </ol>
 <p>As pessoas continuam conectadas. Para voltar, ponha o número anterior e repita. Use sempre um número de versão, e não <code>latest</code>, para saber o que está rodando.</p>

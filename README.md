@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.16.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.17.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -100,7 +100,7 @@ Para ligar a troca e a recuperação de senha, no painel, em *Senhas*:
 2. Em *Remetente dos e-mails de recuperação*, escolha o endereço e salve. Pode ser qualquer um, mesmo que não exista como caixa, como o `noreply@` do próprio mailcow. O Hmail cria no mailcow uma caixa que só envia, com uma senha que só ele conhece, e a libera para usar esse endereço.
 3. A página do próprio mailcow também tem um “Esqueceu a senha?”, com um e-mail à parte. A opção *Usar também na recuperação de senha do mailcow* grava lá o mesmo remetente e, com *Com a identidade visual do Hmail*, a carta no idioma em que o painel está aberto, com o logotipo e no tema claro, escuro ou automático. O que estava em *Sistema > Configuração > Opções > Configurações de senha* é substituído, sem volta: a API do mailcow só deixa gravar essa parte, não ler. O painel avisa antes.
 
-Os e-mails que o Hmail manda (códigos, links e avisos) seguem o tema que cada pessoa escolheu em *Configurações > Geral*. O logotipo vem do primeiro endereço de webmail cadastrado.
+Os e-mails que o Hmail manda (códigos, links e avisos) seguem o tema que cada pessoa escolheu em *Configurações > Temas*. O logotipo vem do primeiro endereço de webmail cadastrado.
 
 O domínio do remetente precisa de SPF que autorize o servidor do mailcow; o painel avisa se não houver.
 
@@ -166,7 +166,7 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/temas.py` | Temas no servidor: o que é aceito, fotos próprias, limite e que ninguém vê a foto de outra pessoa |
 | `teste/temas.mjs MOTOR [partes]` | Temas: escolha, foto própria, mensagem clara no escuro e contraste do menu em cada um. Partes: `escuro,escolher,foto,celular,leitura1,leitura2,leitura3` |
 | `python3 teste/opcoes.py` | Resposta de férias (com entregas reais), Outros contatos e tamanho da página. Usa gil, lia e elis |
-| `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,envio,ferias,idioma,busca,celular` |
+| `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,salvar,envio,ferias,idioma,busca,celular` |
 | `node teste/idiomas.mjs` | Todo texto da interface e toda mensagem do servidor têm tradução |
 | `teste/site.mjs MOTOR [telas]` | O site nas duas línguas (antes: subir o site na porta 20002) |
 | `teste/site-idioma.mjs MOTOR` | A língua da primeira visita e as bandeiras |

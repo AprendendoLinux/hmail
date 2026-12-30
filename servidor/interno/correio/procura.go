@@ -280,8 +280,17 @@ func (t *tradutor) folha(n *busca.No) string {
 			return strings.Replace(importante, "%s", "m.id", 1)
 		}
 		return t.lugar(v)
-	case "em", "marcador":
+	case "em":
 		return t.lugar(v)
+	case "marcador":
+		if busca.Lugar(v) == "" {
+			return t.lugar(v)
+		}
+		// Um marcador pode se chamar "Entrada" ou "Programados": existindo, ele vale mais que a pasta do sistema.
+		n := strings.NewReplacer(" ", "-", "/", "-").Replace(v)
+		t.args = append(t.args, n, t.conta.ID, n)
+		const nome = "papel = 'marcador' AND REPLACE(REPLACE(%s.caminho, ' ', '-'), '/', '-') COLLATE utf8mb4_0900_ai_ci = ?"
+		return "(" + t.temPasta("p2."+fmt.Sprintf(nome, "p2")) + " OR (NOT EXISTS (SELECT 1 FROM pastas p3 WHERE p3.conta_id = ? AND p3." + fmt.Sprintf(nome, "p3") + ") AND " + t.lugar(v) + "))"
 	case "maior", "menor":
 		b, ok := busca.Tamanho(v)
 		if !ok {

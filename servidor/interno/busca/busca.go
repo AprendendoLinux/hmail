@@ -311,5 +311,7 @@ var Extensoes = map[string]string{
 	"pdf": "pdf", "document": "docx?|odt|rtf|txt|pages", "documento": "docx?|odt|rtf|txt|pages",
 	"spreadsheet": "xlsx?|xlsm|ods|csv|numbers", "planilha": "xlsx?|xlsm|ods|csv|numbers",
 	"presentation": "pptx?|odp|key", "apresentacao": "pptx?|odp|key", "apresentação": "pptx?|odp|key",
+	"zip": "zip|rar|7z|gz|tgz|tar|bz2|xz", "compactado": "zip|rar|7z|gz|tgz|tar|bz2|xz",
+	"video": "mp4|m4v|mov|avi|mkv|webm|wmv|mpe?g|3gp", "vídeo": "mp4|m4v|mov|avi|mkv|webm|wmv|mpe?g|3gp",
 	"image": "jpe?g|png|gif|webp|bmp|heic|svg", "imagem": "jpe?g|png|gif|webp|bmp|heic|svg",
 }

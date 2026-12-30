@@ -17,7 +17,7 @@ import { Configuracoes } from "./Configuracoes";
 import { Busca } from "./Busca";
 import { Visor } from "./Visor";
 import type { EstadoPainel } from "./Pesquisa";
-import { usaImportancia, vistas } from "./caixa";
+import { usaImportancia, vistas, textoDaVisao, visaoDoTexto } from "./caixa";
 import { Rapidas } from "./Rapidas";
 import { Divisoria } from "./Divisoria";
 import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
@@ -222,6 +222,9 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   });
 
   const pesquisar = (q: string) => { setPainel(undefined); location.hash = q ? linkRota("todos", q) : "#entrada"; };
+  // Aberta uma pasta, a pesquisa parte dela: "em:enviados". Tirado o último filtro, volta para a pasta.
+  const filtro = correio ? correio.busca || textoDaVisao(correio.visao, pastas) : "";
+  const refinada = (q: string) => { const v = q ? visaoDoTexto(q, pastas) : "todos"; if (v) { setPainel(undefined); location.hash = linkRota(v); } else pesquisar(q); };
   // Parte de quem mandou; se fui eu, de quem recebeu.
   const filtrarAssim = (cs: Conversa[]) => {
     const unicos = (es: string[]) => [...new Set(es.filter((e) => e && e !== eu && !souEu(e)))].slice(0, 20);
@@ -257,7 +260,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       <Visor />
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica="Menu principal" onClick={alternar} t={24} /><a href="#entrada" aria-label="Hmail, ir para a Caixa de entrada"><Marca /></a></div>
-        <Busca chave={chave} atual={correio?.busca ?? ""} eu={eu} pastas={pastas} individual={individual} versao={versao} painel={painel} mudarPainel={setPainel} pesquisar={pesquisar} abrirRascunho={abrirRascunho}
+        <Busca chave={chave} atual={correio?.busca || (celular ? "" : filtro)} pasta={!correio?.busca} eu={eu} pastas={pastas} individual={individual} versao={versao} painel={painel} mudarPainel={setPainel} pesquisar={pesquisar} abrirRascunho={abrirRascunho}
           alternarMenu={alternar} avisar={avisar} salvouFiltro={() => setVersaoFiltros((v) => v + 1)} />
         <button type="button" className="redondo so-mesa engrenagem" aria-label="Configurações" aria-expanded={rapidas} data-dica="Configurações" onClick={() => setRapidas(!rapidas)}><Icone n="settings" t={24} /></button>
         <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
@@ -280,8 +283,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
           ) : correio && (
             <>
               <div hidden={correio.conversa > 0 && !divisao} className="lista-area">
-                <ListaConversas key={tela + individual} listas={visiveis} pref={pref} mudarPref={mudarPref} dividida={!!divisao} visao={correio.visao} busca={correio.busca} titulo={tituloVisao} pastas={pastas} eu={eu} individual={individual} agir={agir} levar={levar} esvaziar={esvaziar} aoArrastar={setArrastando} abrirRascunho={abrirRascunho}
-                  mudarBusca={pesquisar} avancada={() => setPainel({ busca: correio.busca, passo: "criterios" })} filtrar={filtrarAssim}
+                <ListaConversas key={tela + individual} listas={visiveis} pref={pref} mudarPref={mudarPref} dividida={!!divisao} visao={correio.visao} busca={correio.busca} filtro={filtro} titulo={tituloVisao} pastas={pastas} eu={eu} individual={individual} agir={agir} levar={levar} esvaziar={esvaziar} aoArrastar={setArrastando} abrirRascunho={abrirRascunho}
+                  mudarBusca={refinada} avancada={() => setPainel({ busca: filtro, passo: "criterios" })} filtrar={filtrarAssim}
                   ativa={!correio.conversa} atalhos={pref.atalhos} lendo={correio.conversa}
                   carregando={carregando} atualizar={() => { api("POST", "/sincronizar").catch(() => {}); atualizar(); }} sinc={sinc} link={(id) => linkRota(correio.visao, correio.busca, correio.pagina, id)}
                   linkPagina={(p) => linkRota(correio.visao, correio.busca, p)} />

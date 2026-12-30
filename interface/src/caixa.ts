@@ -1,4 +1,5 @@
 import type { CaixaEntrada, Lista, Pasta, Secao } from "./api";
+import { marcadorNaBusca } from "./consulta";
 import { linkRota } from "./util";
 
 /** Uma lista da tela. As telas comuns têm uma só; a Caixa de entrada pode ter várias. */
@@ -30,3 +31,9 @@ export function vistas(visao: string, busca: string, pagina: number, caixa: Caix
     vazio: SECOES[s.tipo]?.[1] ?? "Nenhuma mensagem com este marcador na sua caixa de entrada.", ver: SECOES[s.tipo] ? linkRota("todos", "em:entrada " + SECOES[s.tipo][2]) : "#" + s.tipo.replace(":", "/"),
   })), { ...simples, id: "resto", titulo: "Todas as demais", params: simples.params + `&fora=${e(tipos.join())}`, vazio: "Nenhuma outra mensagem na sua caixa de entrada.", resto: true }];
 }
+
+const TEXTOS: Record<string, string> = { estrela: "está:com-estrela", importante: "está:importante", enviados: "em:enviados", rascunhos: "em:rascunhos", programados: "em:programados", spam: "em:spam", lixeira: "em:lixeira" };
+/** O que a caixa de pesquisa mostra quando a pessoa abre uma pasta ou um marcador. */
+export const textoDaVisao = (visao: string, pastas: Pasta[]) => { const m = pastas.find((p) => "marcador:" + p.id === visao); return TEXTOS[visao] ?? (m ? marcadorNaBusca(m.nome) : ""); };
+/** O contrário: a pasta ou o marcador que o texto sozinho representa. */
+export const visaoDoTexto = (q: string, pastas: Pasta[]) => Object.keys(TEXTOS).find((v) => TEXTOS[v] === q) ?? pastas.filter((p) => p.papel === "marcador").map((p) => "marcador:" + p.id).find((v) => textoDaVisao(v, pastas) === q);

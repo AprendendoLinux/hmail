@@ -211,7 +211,7 @@ function QuaisPessoas({ marcadas, aplicar, comigo }: { marcadas: string[]; aplic
 }
 
 const DATAS: [string, string][] = [["mais_novo_que:7d", "Últimos 7 dias"], ["mais_antigo_que:7d", "Mais antigas que uma semana"], ["mais_antigo_que:1m", "Mais antigas que um mês"], ["mais_antigo_que:6m", "Mais antigas que 6 meses"], ["mais_antigo_que:1y", "Mais antigas que um ano"]];
-const ANEXOS: [string, string][] = [["tem:anexo", "Qualquer anexo"], ...COMPLETAR.tem.slice(1).map(([v, n]): [string, string] => ["tem:" + v, n])];
+const ANEXOS: Record<string, string> = Object.fromEntries(COMPLETAR.tem.slice(1).map(([v, n]) => ["tem:" + v, n]));
 
 function Intervalo({ aplicar }: { aplicar: (t: string) => void }) {
   const [de, setDe] = useState(""), [ate, setAte] = useState("");
@@ -236,16 +236,17 @@ export function Refinar({ busca, mudar, avancada }: { busca: string; mudar: (q: 
   const tirar = (r: Refino) => { const q = refinar(busca, r, ""); if (q) mudar(q); else location.hash = "#todos"; };
   const escolha = (r: Refino, titulo: string, ops: [string, string][], fim?: (f: () => void) => ReactNode) => {
     const ts = tem(r), n = ts.length === 1 ? ops.find(([v]) => v === ts[0])?.[1] : undefined;
-    return <Ficha nome={ts.length ? (n === "Qualquer anexo" ? titulo : n ?? (r === "data" ? "Intervalo personalizado" : titulo)) : titulo} ligada={!!ts.length} tirar={() => tirar(r)}>{(fechar) => <>{ops.map(([v, t]) => <button key={v} type="button" role="menuitemradio" aria-checked={ts.includes(v)} className="menu-item" onClick={() => { fechar(); por(r, v); }}><span className="marca-menu">{ts.includes(v) && <Icone n="check" t={18} />}</span>{t}</button>)}{fim?.(fechar)}</>}</Ficha>;
+    return <Ficha nome={ts.length ? n ?? (r === "data" ? "Intervalo personalizado" : titulo) : titulo} ligada={!!ts.length} tirar={() => tirar(r)}>{(fechar) => <>{ops.map(([v, t]) => <button key={v} type="button" role="menuitemradio" aria-checked={ts.includes(v)} className="menu-item" onClick={() => { fechar(); por(r, v); }}><span className="marca-menu">{ts.includes(v) && <Icone n="check" t={18} />}</span>{t}</button>)}{fim?.(fechar)}</>}</Ficha>;
   };
-  const lida = tem("lida").length > 0;
+  // Nos enviados, quem escreveu é sempre a pessoa: o Gmail tira "De" e "Não lidas".
+  const lida = tem("lida").length > 0, anexo = tem("anexo"), enviados = /(^|\s)(em|in):(enviad[oa]s|sent)(?=\s|$)/i.test(busca);
   return (
     <div className="atalhos" role="group" aria-label="Refinar a pesquisa">
-      {quem("de", "De", "Mim")}
-      {escolha("data", "Qualquer data", DATAS, (fechar) => <><hr /><Intervalo aplicar={(t) => { fechar(); por("data", t); }} /></>)}
-      {escolha("anexo", "Com anexo", ANEXOS)}
+      {!enviados && quem("de", "De", "Mim")}
+      {escolha("data", "Qualquer período", DATAS, (fechar) => <><hr /><Intervalo aplicar={(t) => { fechar(); por("data", t); }} /></>)}
+      <button type="button" className="atalho" aria-pressed={!!anexo.length} onClick={() => (anexo.length ? tirar("anexo") : por("anexo", "tem:anexo"))}>{anexo.length > 0 && <Icone n="check" t={16} />}{(anexo.length === 1 && ANEXOS[anexo[0]]) || "Com anexo"}</button>
       {quem("para", "Para", "Mim")}
-      <button type="button" className="atalho" aria-pressed={lida} onClick={() => (lida ? tirar("lida") : por("lida", "está:não-lida"))}>{lida && <Icone n="check" t={16} />}Não lidas</button>
+      {!enviados && <button type="button" className="atalho" aria-pressed={lida} onClick={() => (lida ? tirar("lida") : por("lida", "está:não-lida"))}>{lida && <Icone n="check" t={16} />}Não lidas</button>}
       <button type="button" className="texto" onClick={avancada}>Pesquisa avançada</button>
     </div>
   );

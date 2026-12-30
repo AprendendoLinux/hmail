@@ -4,7 +4,7 @@ import { useFoto } from "./avatares";
 import type { Etiqueta } from "./api";
 
 const arquivos = import.meta.glob<string>([
-  "/node_modules/@material-symbols/svg-400/outlined/{inbox,star,star-fill,send,draft,all_inbox,report,delete,label,label-fill,edit,menu,search,close,refresh,more_vert,archive,mark_email_unread,mark_email_read,chevron_left,chevron_right,arrow_back,check_box,check_box_outline_blank,indeterminate_check_box,attach_file,download,contacts,mail,add,logout,move_to_inbox,image,arrow_drop_down,visibility,visibility_off,check,phone,description,picture_as_pdf,person_add,inbox-fill,send-fill,draft-fill,report-fill,delete-fill,all_inbox-fill,contacts-fill,mail-fill,business,notes,tune,settings,filter_alt,undo,redo,schedule_send,schedule_send-fill,event,print,photo_camera,key,shield,alternate_email,computer,keyboard,manage_accounts,dashboard,language,dns,group,admin_panel_settings,api,bolt,check_circle-fill,error-fill,do_not_disturb_on,format_size,format_bold,format_italic,format_underlined,format_color_text,format_align_left,format_align_center,format_align_right,format_list_numbered,format_list_bulleted,format_indent_decrease,format_indent_increase,format_quote,strikethrough_s,format_clear,match_case,link,mood,add_photo_alternate,ink_pen,minimize,open_in_full,close_fullscreen,open_in_new,reply,reply_all,forward,folder_zip,table,movie,music_note,more_horiz,code,drive_file_move,drag_indicator,delete_forever,radar,history,attachment}.svg",
+  "/node_modules/@material-symbols/svg-400/outlined/{inbox,star,star-fill,send,draft,all_inbox,report,delete,label,label-fill,edit,menu,search,close,refresh,more_vert,archive,mark_email_unread,mark_email_read,chevron_left,chevron_right,arrow_back,check_box,check_box_outline_blank,indeterminate_check_box,attach_file,download,contacts,mail,add,logout,move_to_inbox,image,arrow_drop_down,visibility,visibility_off,check,phone,description,picture_as_pdf,person_add,inbox-fill,send-fill,draft-fill,report-fill,delete-fill,all_inbox-fill,contacts-fill,mail-fill,business,notes,tune,settings,filter_alt,undo,redo,schedule_send,schedule_send-fill,event,print,photo_camera,key,shield,alternate_email,computer,keyboard,manage_accounts,dashboard,language,dns,group,admin_panel_settings,api,bolt,check_circle-fill,error-fill,do_not_disturb_on,format_size,format_bold,format_italic,format_underlined,format_color_text,format_align_left,format_align_center,format_align_right,format_list_numbered,format_list_bulleted,format_indent_decrease,format_indent_increase,format_quote,strikethrough_s,format_clear,match_case,link,mood,add_photo_alternate,ink_pen,minimize,open_in_full,close_fullscreen,open_in_new,reply,reply_all,forward,folder_zip,table,movie,music_note,more_horiz,code,drive_file_move,drag_indicator,delete_forever,radar,history,attachment,fullscreen,fullscreen_exit,remove,youtube_searched_for,left_panel_close,left_panel_open,image-fill,slideshow}.svg",
 ], { query: "?raw", import: "default", eager: true });
 const icones: Record<string, string> = {};
 for (const [k, v] of Object.entries(arquivos)) icones[k.split("/").pop()!.replace(".svg", "")] = v.match(/ d="([^"]+)"/)?.[1] ?? "";
@@ -48,16 +48,17 @@ export function Chip({ e, tirar }: { e: Etiqueta; tirar?: () => void }) {
   );
 }
 
-/** Ícone e cor pelo tipo do arquivo. */
-export function tipoDeArquivo(nome: string): [string, string] {
+/** Ícone e cor pelo tipo do arquivo. Sem uma extensão conhecida, vale o tipo que veio na mensagem. */
+export function tipoDeArquivo(nome: string, tipo = ""): [string, string] {
   const x = nome.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
-  if (x === "pdf") return ["picture_as_pdf", "#c5221f"];
-  if (/^(png|jpe?g|gif|webp|bmp|heic|svg)$/.test(x)) return ["image", "#c5221f"];
-  if (/^(xlsx?|csv|ods)$/.test(x)) return ["table", "#188038"];
-  if (/^(zip|rar|7z|gz|tar)$/.test(x)) return ["folder_zip", "#5b5f6b"];
-  if (/^(mp4|mov|avi|mkv|webm)$/.test(x)) return ["movie", "#c5221f"];
-  if (/^(mp3|wav|ogg|m4a)$/.test(x)) return ["music_note", "#c26401"];
-  return ["description", "#2a6fd1"];
+  if (x === "pdf" || (!x && tipo === "application/pdf")) return ["picture_as_pdf", "#ea4335"];
+  if (/^(png|jpe?g|jfif|gif|webp|bmp|ico|heic|tiff?|svg)$/.test(x) || (!x && tipo.startsWith("image/"))) return ["image", "#ea4335"];
+  if (/^(xls[xm]?|csv|tsv|ods)$/.test(x)) return ["table", "#188038"];
+  if (/^(pptx?|odp)$/.test(x)) return ["slideshow", "#e37400"];
+  if (/^(zip|rar|7z|gz|tar)$/.test(x)) return ["folder_zip", "#5f6368"];
+  if (/^(mp4|m4v|mov|avi|mkv|webm)$/.test(x)) return ["movie", "#ea4335"];
+  if (/^(mp3|m4a|aac|wav|og[ga]|opus|flac)$/.test(x)) return ["music_note", "#e37400"];
+  return ["notes", "#1a73e8"];
 }
 
 export function Marca({ grande }: { grande?: boolean }) {

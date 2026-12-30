@@ -2,6 +2,8 @@
 package api
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -284,6 +286,7 @@ func (a *API) Rotas() http.Handler {
 		return ou(w, x, err)
 	}))
 	m.HandleFunc("GET /api/mensagens/{id}/partes/{n}", a.logado(a.parte))
+	m.HandleFunc("GET /api/mensagens/{id}/anexos.zip", a.logado(a.todosAnexos))
 	a.rotasEscrever(m)
 	a.rotasPerfil(m)
 	a.rotasAdmin(m)
@@ -330,7 +333,7 @@ func (a *API) protecoes(h http.Handler) http.Handler {
 		c.Set("Referrer-Policy", "no-referrer")
 		c.Set("X-Frame-Options", "DENY")
 		c.Set("Cross-Origin-Opener-Policy", "same-origin")
-		c.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "+
+		c.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; "+
 			"font-src 'self' data:; connect-src 'self'; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			c.Set("Cache-Control", "no-store")
@@ -532,11 +535,21 @@ func (a *API) parte(w http.ResponseWriter, r *http.Request, p pedido) error {
 	return nil
 }
 
+// Vídeo e áudio tocam na página; o navegador só os abre com o tipo certo.
+var tiposMidia = map[string]string{
+	".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm",
+	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac",
+}
+
 func servirArquivo(w http.ResponseWriter, r *http.Request, nome string, dados []byte) {
-	// Só imagens comuns abrem na página; o resto (HTML, SVG, PDF...) sempre é baixado.
+	// Só imagens comuns, vídeo e áudio abrem direto; o resto (HTML, SVG, PDF...) sempre é
+	// baixado. Quem mostra PDF, Word e planilhas é a interface, que os lê como dados.
 	disp, tipo := "attachment", "application/octet-stream"
 	det, _, _ := strings.Cut(http.DetectContentType(dados), ";")
-	if tiposImagem[det] {
+	if m := tiposMidia[strings.ToLower(path.Ext(nome))]; m != "" && (det == tipo || det == "application/ogg" || strings.HasPrefix(det, "video/") || strings.HasPrefix(det, "audio/")) {
+		det = m
+	}
+	if tiposImagem[det] || strings.HasPrefix(det, "video/") || strings.HasPrefix(det, "audio/") {
 		tipo = det
 		if r.URL.Query().Get("baixar") == "" {
 			disp = "inline"
@@ -547,8 +560,49 @@ func servirArquivo(w http.ResponseWriter, r *http.Request, nome string, dados []
 	h.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": nome}))
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	h.Set("Cache-Control", "private, max-age=3600")
-	h.Set("Content-Length", strconv.Itoa(len(dados)))
-	w.Write(dados)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(dados)) // aceita pedidos de um trecho, que o vídeo faz
+}
+
+// todosAnexos entrega os anexos da mensagem num arquivo só.
+func (a *API) todosAnexos(w http.ResponseWriter, r *http.Request, p pedido) error {
+	k, err := p.c.Corpo(r.Context(), numero(r.PathValue("id")))
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/zip")
+	h.Set("Content-Disposition", `attachment; filename="anexos.zip"`)
+	z := zip.NewWriter(w)
+	usados := map[string]bool{}
+	for i := range k.Partes {
+		x := &k.Partes[i]
+		if x.Embutida {
+			continue
+		}
+		f, err := z.CreateHeader(&zip.FileHeader{Name: nomeLivre(x.Nome, usados), Method: zip.Deflate, Modified: time.Now()})
+		if err != nil {
+			return err
+		}
+		if _, err := f.Write(x.Dados()); err != nil {
+			return nil // a pessoa cancelou
+		}
+	}
+	z.Close()
+	return nil
+}
+
+// nomeLivre evita dois arquivos com o mesmo nome: "nota.pdf", "nota (1).pdf".
+func nomeLivre(nome string, usados map[string]bool) string {
+	if strings.Trim(nome, ". ") == "" {
+		nome = "anexo"
+	}
+	ext := path.Ext(nome)
+	base, n := strings.TrimSuffix(nome, ext), nome
+	for i := 1; usados[strings.ToLower(n)]; i++ {
+		n = fmt.Sprintf("%s (%d)%s", base, i, ext)
+	}
+	usados[strings.ToLower(n)] = true
+	return n
 }
 
 // eventos mantém o canal que avisa o navegador das mudanças (SSE).

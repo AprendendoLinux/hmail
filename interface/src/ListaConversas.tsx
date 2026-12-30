@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Conversa, Evento, Lista, Pasta } from "./api";
 import type { Agir } from "./Caixa";
-import { Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
+import { Botao, Chip, Icone, Menu } from "./pecas";
+import { Selo, verArquivos } from "./Visor";
 import { Refinar } from "./Busca";
 import { apertar, useAtalhos } from "./atalhos";
 import { aceita, arrastar, movendo } from "./arrastar";
@@ -64,6 +65,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
 
   return (
     <>
+      {busca && <Refinar busca={busca} mudar={mudarBusca} avancada={avancada} />}
       <div className={"barra" + (marcadas.length ? " com-selecao" : "")}>
         <div className="grupo-sel">
           <Botao n={estado} dica="Selecionar" onClick={() => (marcadas.length ? setSel(new Set()) : escolher(() => true))} desligado={!cs.length} />
@@ -89,10 +91,7 @@ export function ListaConversas({ lista, visao, busca, titulo, pastas, eu, indivi
       </div>
       {sinc && <div className="sinc" role="status"><span>Trazendo suas mensagens: {sinc.feito?.toLocaleString("pt-BR")} de {sinc.total?.toLocaleString("pt-BR")}</span><progress value={sinc.feito} max={sinc.total} /></div>}
       {(visao === "lixeira" || visao === "spam") && !busca && total > 0 && <div className="faixa-lixeira"><span>As mensagens que ficarem na pasta “{visao === "spam" ? "Spam" : "Lixeira"}” por mais de 30 dias serão excluídas automaticamente.</span><button type="button" className="texto" onClick={esvaziar}>{visao === "spam" ? "Excluir todas as mensagens de spam agora" : "Esvaziar a lixeira agora"}</button></div>}
-      <h1 className={visao === "entrada" && !busca ? "titulo-visao so-movel" : "titulo-visao"}>{titulo}</h1>
-      {busca && (
-        <Refinar busca={busca} mudar={mudarBusca} avancada={avancada} />
-      )}
+      <h1 className={busca ? "so-leitor" : visao === "entrada" ? "titulo-visao so-movel" : "titulo-visao"}>{titulo}</h1>
       {lista?.parcial && <p className="parcial" role="status">Ainda procurando no texto completo das mensagens. A lista se completa sozinha.</p>}
       {!lista ? <div className="carregando" aria-label="Carregando" /> : !cs.length ? <Vazio visao={visao} busca={busca} o={individual ? "mensagem" : "conversa"} parcial={lista.parcial} /> : (
         <ul className="lista" aria-label={individual ? "Mensagens" : "Conversas"}>
@@ -125,6 +124,8 @@ function Quem({ c, visao, eu }: { c: Conversa; visao: string; eu: string }) {
   ))}{c.rascunhos > 0 && <>, <em className="rascunho">Rascunho</em></>}{c.quantas > 1 && <span className="n">{c.quantas}</span>}</>;
 }
 
+const enderecoPeloNome = (a: { mensagem: number; nome: string }) => `/api/mensagens/${a.mensagem}/partes/0?nome=${encodeURIComponent(a.nome)}`;
+
 function Linha({ c, visao, busca, eu, cursor, sel, marcar, href, agir, abrir, pegar, arrastada }: { pegar: (e: React.PointerEvent<HTMLElement>) => void; arrastada: boolean; abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; cursor: boolean; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
   const chips = c.etiquetas.filter((e) => "marcador:" + e.id !== visao && (e.papel === "marcador" || (e.papel === "entrada" && (busca || visao !== "entrada"))));
   const descarte = visao === "lixeira" || visao === "spam";
@@ -145,8 +146,8 @@ function Linha({ c, visao, busca, eu, cursor, sel, marcar, href, agir, abrir, pe
       </a>
       {c.arquivos.length > 0 && (
         <span className="linha-anexos">
-          {c.arquivos.slice(0, 2).map((a, i) => { const [ic, cor] = tipoDeArquivo(a.nome); return (
-            <a key={i} href={`/api/mensagens/${a.mensagem}/partes/0?nome=${encodeURIComponent(a.nome)}`} target="_blank" rel="noreferrer" title={a.nome}><span style={{ color: cor }}><Icone n={ic} t={16} /></span><span>{a.nome}</span></a>); })}
+          {c.arquivos.slice(0, 2).map((a, i) => (
+            <a key={i} href={enderecoPeloNome(a)} title={a.nome} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); verArquivos(c.arquivos.map((x) => ({ url: enderecoPeloNome(x), nome: x.nome })), i); }}><Selo nome={a.nome} t={16} /><span>{a.nome}</span></a>))}
           {c.arquivos.length > 2 && <a href={href} className="mais-anexos">+{c.arquivos.length - 2}</a>}
         </span>
       )}

@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.9.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.10.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -46,6 +46,13 @@ Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separada
 - **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
 
 Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER` e `DBPASSWD`), `HMAIL_SEGREDO`, `HMAIL_ESCUTA` e `HMAIL_COOKIE_SEGURO`. A forma antiga dos dados do banco, `HMAIL_BANCO_DSN`, continua valendo.
+
+## Anexos
+
+- Cada anexo tem um cartão com a miniatura da primeira página. Clicar nele, ou na ficha da lista, abre o visualizador em tela cheia: páginas, zoom, busca no PDF, impressão e as setas para passar de um anexo a outro.
+- Mostra PDF (inclusive com senha), imagens, Word (`.docx`), Excel (`.xlsx`), CSV, textos, vídeo e áudio. Os outros tipos oferecem o download.
+- Tudo é aberto no navegador da pessoa; nenhum arquivo vai para serviços de fora. Scripts dentro de PDF, HTML, SVG ou documentos não rodam.
+- O Hmail não procura vírus: isso é com o servidor de e-mail.
 
 ## Escrever
 
@@ -120,6 +127,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/filtros.py` | Busca, filtros (com entregas reais) e modo individual. **Apaga tudo da caixa dora@empresa-a.test** |
 | `python3 teste/pesquisa.py` | Sugestões a cada letra e pesquisas recentes (caixa da Ana) |
 | `teste/pesquisa.mjs MOTOR [partes]` | O mesmo pela interface. Partes: `mesa,resultados,celular` |
+| `python3 teste/anexos.py` | Entrega na caixa da Ana mensagens com vários tipos de anexo, inclusive hostis, e confere como o servidor os entrega |
+| `teste/anexos.mjs MOTOR [partes]` | Miniaturas e visualizador. Partes: `pdf,outros,hostis,celular` (antes: `anexos.py`) |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |

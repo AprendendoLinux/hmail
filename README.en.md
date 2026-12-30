@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve and CardDAV), without changing anything in it.
 
-**Version 0.18.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.18.1.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 

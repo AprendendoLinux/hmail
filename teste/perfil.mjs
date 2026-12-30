@@ -161,7 +161,10 @@ async function perfil() {
   let antes = await codigos(); await p.getByRole("group", { name: "E-mail de segurança" }).getByRole("button", { name: "Cadastrar" }).click();
   await d.getByLabel("Endereço de outra conta sua").fill(JOEL); await d.getByLabel("Sua senha atual").fill("errada"); await d.getByRole("button", { name: "Enviar código" }).click(); await d.locator("[role=alert]").waitFor();
   ok("senha errada é avisada no diálogo", /não confere/.test(await d.locator("[role=alert]").innerText()));
-  await d.getByLabel("Sua senha atual").fill(S0); await d.getByRole("button", { name: "Enviar código" }).click(); await d.getByLabel("Código").waitFor(); await p.foto("codigo"); await d.getByLabel("Código").fill(await pegar(antes)); await d.getByRole("button", { name: "Confirmar" }).click(); await d.waitFor({ state: "detached" });
+  await d.getByLabel("Sua senha atual").fill(S0); await d.getByRole("button", { name: "Enviar código" }).click(); await d.getByLabel("Código").waitFor(); await p.foto("codigo"); await d.getByLabel("Código").fill(await pegar(antes));
+  const cod = await d.getByLabel("Código").inputValue(); for (const [x, y] of [[20, 400], [700, 15], [1200, 700]]) await p.mouse.click(x, y); for (let i = 0; i < 4; i++) await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  ok("clicar fora ou Esc não fecha a janela nem perde o código", await d.isVisible() && (await d.getByLabel("Código").inputValue()) === cod);
+  await d.getByRole("button", { name: "Confirmar" }).click(); await d.waitFor({ state: "detached" });
   await p.locator(".perfil b", { hasText: JOEL }).waitFor(); ok("o e-mail de segurança fica no perfil", true); await p.foto("perfil-completo");
 
   await p.getByRole("button", { name: "Trocar senha" }).click(); await d.getByLabel("Senha atual").fill(S0); await d.getByLabel(/^Senha nova/).fill(S1); await d.getByLabel("Repita a senha nova").fill(S1 + "x"); await d.getByRole("button", { name: "Trocar senha" }).click(); await d.locator("[role=alert]").waitFor();

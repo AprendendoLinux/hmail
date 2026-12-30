@@ -42,7 +42,7 @@ export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
 export function Formulario({ titulo, botao, fechar, enviar, children, cancelar = tr("Cancelar") }: { titulo: string; botao: string; fechar: () => void; enviar: (d: FormData) => Promise<void>; children: React.ReactNode; cancelar?: string }) {
   const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
   return (
-    <Dialogo titulo={titulo} fechar={fechar}>
+    <Dialogo firme titulo={titulo} fechar={fechar}>
       <form onSubmit={async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); setErro(""); setIndo(true); try { await enviar(d); } catch (x) { setErro((x as Error).message); } setIndo(false); }}>
         {children}
         {erro && <p className="erro" role="alert">{erro}</p>}

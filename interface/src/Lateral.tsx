@@ -134,7 +134,7 @@ export function NovoMarcador({ pai, edita, marcadores: todos, fechar, avisar }: 
   const [erro, setErro] = useState("");
   const [indo, setIndo] = useState(false);
   return (
-    <Dialogo titulo={edita ? tr("Editar marcador") : tr("Novo marcador")} fechar={fechar}>
+    <Dialogo firme titulo={edita ? tr("Editar marcador") : tr("Novo marcador")} fechar={fechar}>
       <form onSubmit={async (e) => {
         e.preventDefault();
         setIndo(true);

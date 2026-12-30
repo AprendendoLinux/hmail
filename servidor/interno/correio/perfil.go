@@ -29,6 +29,7 @@ type Preferencias struct {
 	AssinaturaResposta string       `json:"assinaturaResposta"`
 	Tema               string       `json:"tema"`    // claro | escuro | auto
 	Atalhos            bool         `json:"atalhos"` // atalhos de teclado
+	Imagens            bool         `json:"imagens"` // sempre exibir as imagens de fora
 	Remetentes         []Pessoa     `json:"remetentes"`
 	RemetentePadrao    string       `json:"remetentePadrao"`  // vazio é o da própria conta
 	ResponderDoMesmo   bool         `json:"responderDoMesmo"` // com o endereço que recebeu

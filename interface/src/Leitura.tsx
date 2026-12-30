@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api, ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta } from "./api";
 import { apertar, useAtalhos } from "./atalhos";
 import { souEu } from "./avatares";
-import { corpoLimpo, exibidas, permitidos } from "./conteudo";
+import { corpoLimpo, exibidas, mostraImagens, permitidos } from "./conteudo";
 import { imprimir } from "./imprimir";
 import { PAPEL_ESCURO, temCores, useEscuro } from "./tema";
 import { RespostaNaConversa, useEscrever } from "./Compositor";
@@ -78,7 +78,7 @@ export function Leitura({ id, individual, filtrar, visao, voltar, eu, versao, pa
     if (acao === "nao-lida") location.hash = voltar;
   };
   const prontas = ms?.filter((m) => !m.rascunho) ?? [];
-  const papel = (quais: Mensagem[]) => imprimir(conversa?.assunto ?? "", quais, { nome: c.pref.nome, email: eu }, (m) => exibidas.has(m.id) || (visao !== "spam" && permitidos().has(m.de.email))).catch((e) => setErro(e.message));
+  const papel = (quais: Mensagem[]) => imprimir(conversa?.assunto ?? "", quais, { nome: c.pref.nome, email: eu }, (m) => mostraImagens(m.id, m.de.email, visao === "spam", c.pref.imagens)).catch((e) => setErro(e.message));
   // Teclado: "n" e "p" andam pelas mensagens da conversa.
   const [foco, setFoco] = useState(-1);
   const focar = (n: number) => { const k = Math.max(0, Math.min(prontas.length - 1, (foco < 0 ? prontas.length - 1 : foco) + n)); setFoco(k); document.getElementById("mensagem-" + prontas[k]?.id)?.scrollIntoView({ block: "nearest" }); };
@@ -220,9 +220,8 @@ function Anexos({ id, partes }: { id: number; partes: Parte[] }) {
 }
 
 function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; remetente: string; spam: boolean }) {
-  const [imagens, setImagens] = useState(() => exibidas.has(id) || (!spam && permitidos().has(remetente)));
+  const { nova, pref } = useEscrever(), [pediu, setImagens] = useState(false), imagens = pediu || mostraImagens(id, remetente, spam, pref.imagens);
   const ref = useRef<HTMLIFrameElement>(null);
-  const { nova } = useEscrever();
   const escuro = useEscuro();
   const { doc, bloqueadas, papel } = useMemo(() => {
     const r = corpoLimpo(corpo, id, imagens), papel = escuro && temCores(corpo.html), noEscuro = escuro && !papel;

@@ -69,6 +69,8 @@ function textoEmHTML(t: string) {
 export const permitidos = () => new Set<string>(JSON.parse(localStorage.getItem("hmail.imagens") ?? "[]"));
 /** Mensagens cujas imagens a pessoa mandou exibir nesta visita. */
 export const exibidas = new Set<number>();
+/** Se as imagens de fora desta mensagem aparecem sem perguntar. No spam, só pedindo na própria mensagem. */
+export const mostraImagens = (id: number, remetente: string, spam: boolean, sempre: boolean) => exibidas.has(id) || (!spam && (sempre || permitidos().has(remetente)));
 
 /** O corpo pronto para mostrar, seja HTML ou texto, e quantas imagens de fora ficaram bloqueadas. */
 export function corpoLimpo(corpo: Corpo, id: number, imagens: boolean) {

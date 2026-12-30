@@ -232,11 +232,7 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 	// Como fica a carta que o mailcow manda, com dados de exemplo.
 	m.HandleFunc("GET /api/admin/carta", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
 		_, _, html, err := correio.CartaDoMailcow(r.URL.Query().Get("tema"), "")
-		dom := "empresa.com.br"
-		if ds := a.sv().Cfg.Dominios; len(ds) > 0 {
-			dom = ds[0].Dominio
-		}
-		return ou(w, map[string]string{"html": strings.NewReplacer("{{username}}", "maria@"+dom, "{{token_lifetime}}", "15", "{{link}}", "#").Replace(html)}, err)
+		return ou(w, map[string]string{"html": strings.NewReplacer("{{username}}", contaDeExemplo(a.sv().Cfg), "{{token_lifetime}}", "15", "{{link}}", "#").Replace(html)}, err)
 	}))
 	m.HandleFunc("DELETE /api/admin/ajustes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		salvando.Lock()
@@ -279,6 +275,7 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		if err != nil {
 			return correio.ErrPedido(err.Error())
 		}
+		cfg.Dominios = a.sv().Cfg.Dominios // o endereço do logotipo e do botão da carta de teste
 		ctx, cancela := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancela()
 		t, err := testar(ctx, cfg, e.Que, strings.TrimSpace(e.Para))
@@ -373,7 +370,7 @@ func testar(ctx context.Context, c *config.Config, que, para string) (string, er
 			return "", correio.ErrPedido("informe um e-mail para receber o teste")
 		}
 		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha, De: c.Remetente}
-		if err := av.Enviar(para, correio.Carta{Assunto: "Teste do Hmail", Texto: "Olá!\n\nEsta é uma mensagem de teste do painel do Hmail. Se ela chegou, a recuperação de senha já consegue mandar e-mails.", Tema: c.TemaEmails, Site: c.Site("")}); err != nil {
+		if err := av.Enviar(para, correio.CartaDeTeste(c.TemaEmails, c.Site(""), contaDeExemplo(c))); err != nil {
 			if errors.Is(err, correio.ErrSenhaEnvio) {
 				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de envio")
 			}
@@ -382,6 +379,14 @@ func testar(ctx context.Context, c *config.Config, que, para string) (string, er
 		return "Mensagem de teste enviada para " + para, nil
 	}
 	return "", correio.ErrPedido("teste desconhecido")
+}
+
+// contaDeExemplo aparece na prévia e na carta de teste.
+func contaDeExemplo(c *config.Config) string {
+	if len(c.Dominios) == 0 {
+		return "maria@empresa.com.br"
+	}
+	return "maria@" + c.Dominios[0].Dominio
 }
 
 type situacao struct {

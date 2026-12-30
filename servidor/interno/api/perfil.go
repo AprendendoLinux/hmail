@@ -177,7 +177,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		}
 		a.gastarCodigo(r.Context(), p.s.ContaID, usoSeguranca)
 		a.gastarRecuperacao(r.Context(), p.s.ContaID) // um código já mandado ao endereço antigo
-		a.avisarSeguranca(p.s.Email, antes, "O e-mail de segurança da sua conta mudou", "O e-mail de segurança da conta "+p.s.Email+" agora é "+disfarcar(destino)+".")
+		a.avisarSeguranca(r.Context(), p.s.Email, antes, "O e-mail de segurança da sua conta mudou", "O e-mail de segurança da conta "+p.s.Email+" agora é "+disfarcar(destino)+".")
 		p.c.AvisarPerfil()
 		return responder(w, map[string]string{"email": destino})
 	}))
@@ -194,7 +194,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 			return err
 		}
 		a.gastarRecuperacao(r.Context(), p.s.ContaID)
-		a.avisarSeguranca(p.s.Email, antes, "O e-mail de segurança da sua conta foi removido", "A conta "+p.s.Email+" não tem mais e-mail de segurança.")
+		a.avisarSeguranca(r.Context(), p.s.Email, antes, "O e-mail de segurança da sua conta foi removido", "A conta "+p.s.Email+" não tem mais e-mail de segurança.")
 		p.c.AvisarPerfil()
 		return responder(w, ok)
 	}))
@@ -228,7 +228,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 			return err
 		}
 		a.Gerente.Conta(p.s.ContaID, p.s.Email, e.Nova)
-		a.avisarSeguranca(p.s.Email, a.emailSeguranca(ctx, p.s.ContaID), "A senha da sua conta mudou", "A senha da conta "+p.s.Email+" foi trocada no Hmail. Os outros aparelhos precisam entrar de novo com a senha nova.")
+		a.avisarSeguranca(r.Context(), p.s.Email, a.emailSeguranca(ctx, p.s.ContaID), "A senha da sua conta mudou", "A senha da conta "+p.s.Email+" foi trocada no Hmail. Os outros aparelhos precisam entrar de novo com a senha nova.")
 		return responder(w, ok)
 	}))
 
@@ -343,17 +343,33 @@ func (a *API) mandarRecuperacao(ctx context.Context, d config.Dominio, c mailcow
 		Fim: "O link e o código valem por 15 minutos e só podem ser usados uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma. Ninguém da equipe vai pedir esse código."})
 }
 
+type chaveIdioma struct{}
+
+// comIdioma guarda no pedido a língua da tela, que a interface informa em Accept-Language.
+func comIdioma(r *http.Request) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), chaveIdioma{}, strings.HasPrefix(r.Header.Get("Accept-Language"), "en")))
+}
+
+func emIngles(ctx context.Context) bool { x, _ := ctx.Value(chaveIdioma{}).(bool); return x }
+
 // enviarCarta manda um e-mail do Hmail sobre uma conta, no tema que a pessoa escolheu.
 func (a *API) enviarCarta(ctx context.Context, conta, para string, c correio.Carta) error {
 	cfg := a.sv().Cfg
 	_, dom, _ := strings.Cut(conta, "@")
 	c.Tema, c.Site = cfg.TemaEmails, cfg.Site(dom)
+	ingles := emIngles(ctx) // sem escolha na conta, vale a língua de quem está pedindo
 	var j []byte
 	if a.Sessoes.BD.QueryRowContext(ctx, `SELECT preferencias FROM contas WHERE email = ?`, conta).Scan(&j) == nil && len(j) > 0 {
-		var p struct{ Tema string }
+		var p struct{ Tema, Idioma string }
 		if json.Unmarshal(j, &p); p.Tema != "" {
 			c.Tema = p.Tema
 		}
+		if p.Idioma != "" {
+			ingles = p.Idioma == "en"
+		}
+	}
+	if ingles {
+		c = c.EmIngles()
 	}
 	return a.sv().Avisos.Enviar(para, c)
 }
@@ -467,7 +483,7 @@ func (a *API) recuperarConfirmar(w http.ResponseWriter, r *http.Request) {
 		if err := a.Sessoes.EncerrarDaConta(ctx, id); err != nil {
 			slog.Error("encerrando as sessões", "erro", err)
 		}
-		a.avisarSeguranca(email, destino, "A senha da sua conta mudou", "Uma senha nova foi criada para a conta "+email+", a partir do e-mail de segurança. Todos os aparelhos precisam entrar de novo.")
+		a.avisarSeguranca(r.Context(), email, destino, "A senha da sua conta mudou", "Uma senha nova foi criada para a conta "+email+", a partir do e-mail de segurança. Todos os aparelhos precisam entrar de novo.")
 		return responder(w, map[string]string{"email": email})
 	})
 }
@@ -609,7 +625,7 @@ func (a *API) gastarRecuperacao(ctx context.Context, id int64) {
 }
 
 // avisarSeguranca conta à pessoa, na caixa e no e-mail de segurança, o que mudou.
-func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
+func (a *API) avisarSeguranca(ctx context.Context, email, seguranca, assunto, texto string) {
 	if !a.sv().Cfg.RecuperaSenha() {
 		return
 	}
@@ -619,7 +635,7 @@ func (a *API) avisarSeguranca(email, seguranca, assunto, texto string) {
 			if para == "" {
 				continue
 			}
-			if err := a.enviarCarta(context.Background(), email, para, carta); err != nil {
+			if err := a.enviarCarta(context.WithoutCancel(ctx), email, para, carta); err != nil {
 				slog.Error("mandando o aviso de segurança", "erro", err)
 			}
 		}

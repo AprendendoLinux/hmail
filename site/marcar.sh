@@ -8,5 +8,5 @@ marca() { # marca ARQUIVO_CITADO ONDE...
   sed -i "s#$e\([\")]\)#$f?v=$v\1#g" "$@"
 }
 paginas="$(find . -name '*.html') $(find ../partes -name '*.html')"
-for f in img/*; do marca "/$f" estilo.css $paginas; done
+for f in $(find img -type f | sort); do marca "/$f" estilo.css $paginas; done
 marca /estilo.css $paginas; marca /site.js $paginas

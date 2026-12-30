@@ -1,8 +1,14 @@
+<p align="right">
+  <img src="site/publico/img/br.svg" width="28" height="20" alt=""> <b>Português</b>
+  &nbsp;|&nbsp;
+  <a href="README.en.md"><img src="site/publico/img/us.svg" width="28" height="20" alt=""> English</a>
+</p>
+
 # Hmail
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.15.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.16.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -35,6 +41,12 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 - **Senha:** fica cifrada na sessão com uma chave que depende do cookie do navegador e do `HMAIL_SEGREDO`.
 - **E-mail em HTML é tratado como hostil:** limpeza (DOMPurify), quadro sem scripts e CSP. Imagens de fora só com permissão e sempre pelo proxy do Hmail.
 
+## Idioma
+
+O Hmail abre no idioma do navegador: português do Brasil ou inglês, e inglês para quem usa outra língua. Cada pessoa pode escolher um em *Configurações > Geral*, e a escolha acompanha a conta. Os e-mails que o Hmail manda (códigos, links e avisos) seguem o mesmo idioma. O registro (log) do servidor é só em português.
+
+Os textos da interface ficam em português no código, dentro de `tr()`, e os em inglês, em `interface/src/en.ts`. Ao acrescentar um texto, acrescente a tradução: `node teste/idiomas.mjs` aponta o que falta.
+
 ## Painel do administrador
 
 Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separadas das caixas de e-mail).
@@ -62,6 +74,9 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - Janela no canto (até três lado a lado, minimizar, tela cheia), resposta dentro da conversa, encaminhar com anexos, formatação, links, emojis, imagens no texto, assinaturas e sugestões de destinatários.
 - **Rascunhos** são gravados sozinhos na pasta de rascunhos do mailcow e podem ser continuados no Outlook ou no celular, e vice-versa.
 - **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe, ou desativa e ela sai na hora) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
+- **Enviar e arquivar:** botão opcional nas respostas, que também tira a conversa da Caixa de entrada.
+- **Outros contatos:** quem recebe uma mensagem pela primeira vez é guardado (tabela `outros_contatos`) e passa a ser sugerido. Cada pessoa pode desligar isso, e excluir ou promover quem quiser na tela de contatos.
+- **Resposta automática de férias:** em *Configurações > Geral*, com primeiro e último dia. Quem responde é o mailcow, no máximo uma vez a cada 4 dias para cada pessoa; listas e spam não recebem.
 - **Se o servidor recusar**, a mensagem volta para os rascunhos e a pessoa vê o motivo em português.
 - **Programar envio:** na seta ao lado de Enviar. A mensagem fica em *Programados* (pasta `Envios programados` do mailcow) e sai na hora marcada, mesmo com o Hmail fechado no navegador. Para isso a senha fica cifrada no banco com o `HMAIL_SEGREDO` até o envio, e é apagada em seguida. Se a senha mudar antes, a mensagem volta para os rascunhos com um aviso.
 - **Remetente (De):** cada pessoa cadastra em *Configurações > Perfil* os outros endereços que pode usar. Quem decide se pode é o Postfix: no apelido do mailcow, marque a permissão de enviar como ele.
@@ -83,7 +98,7 @@ Para ligar a troca e a recuperação de senha, no painel, em *Senhas*:
 
 1. No mailcow, em *Sistema > Configuração > Acesso à API*, crie uma chave de **leitura e escrita** e libere o IP do Hmail (se não souber qual é, o botão *Testar* mostra). Essa chave administra o mailcow inteiro: guarde-a como uma senha de administrador.
 2. Em *Remetente dos e-mails de recuperação*, escolha o endereço e salve. Pode ser qualquer um, mesmo que não exista como caixa, como o `noreply@` do próprio mailcow. O Hmail cria no mailcow uma caixa que só envia, com uma senha que só ele conhece, e a libera para usar esse endereço.
-3. A página do próprio mailcow também tem um “Esqueceu a senha?”, com um e-mail à parte. A opção *Usar também na recuperação de senha do mailcow* grava lá o mesmo remetente e, com *Com a identidade visual do Hmail*, a carta em português, com o logotipo e no tema claro, escuro ou automático. O que estava em *Sistema > Configuração > Opções > Configurações de senha* é substituído, sem volta: a API do mailcow só deixa gravar essa parte, não ler. O painel avisa antes.
+3. A página do próprio mailcow também tem um “Esqueceu a senha?”, com um e-mail à parte. A opção *Usar também na recuperação de senha do mailcow* grava lá o mesmo remetente e, com *Com a identidade visual do Hmail*, a carta no idioma em que o painel está aberto, com o logotipo e no tema claro, escuro ou automático. O que estava em *Sistema > Configuração > Opções > Configurações de senha* é substituído, sem volta: a API do mailcow só deixa gravar essa parte, não ler. O painel avisa antes.
 
 Os e-mails que o Hmail manda (códigos, links e avisos) seguem o tema que cada pessoa escolheu em *Configurações > Geral*. O logotipo vem do primeiro endereço de webmail cadastrado.
 
@@ -150,16 +165,22 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/caixa.mjs MOTOR [partes]` | Configurações Rápidas, tipos de caixa, painel de leitura e imagem que abre ao clicar. Partes: `rapidas,secoes,prioritaria,varias,direita,abaixo,imagem,celular` |
 | `teste/temas.py` | Temas no servidor: o que é aceito, fotos próprias, limite e que ninguém vê a foto de outra pessoa |
 | `teste/temas.mjs MOTOR [partes]` | Temas: escolha, foto própria, mensagem clara no escuro e contraste do menu em cada um. Partes: `escuro,escolher,foto,celular,leitura1,leitura2,leitura3` |
+| `python3 teste/opcoes.py` | Resposta de férias (com entregas reais), Outros contatos e tamanho da página. Usa gil, lia e elis |
+| `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,envio,ferias,idioma,busca,celular` |
+| `node teste/idiomas.mjs` | Todo texto da interface e toda mensagem do servidor têm tradução |
+| `teste/site.mjs MOTOR [telas]` | O site nas duas línguas (antes: subir o site na porta 20002) |
+| `teste/site-idioma.mjs MOTOR` | A língua da primeira visita e as bandeiras |
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
 A senha das contas de teste está em `dados/senha-contas-teste`.
 
 ## Site
 
-Em `site/`: páginas estáticas em um nginx, com o topo e o rodapé em `site/partes/`. Para ver: `docker build -t hmail-site:dev site && docker run --rm -p 20002:8080 hmail-site:dev`.
+Em `site/`: páginas estáticas em um nginx, em português e em inglês (`site/publico/en/`), com o topo e o rodapé em `site/partes/`. Para ver: `docker build -t hmail-site:dev site && docker run --rm -p 20002:8080 hmail-site:dev`.
 
 - Ao mudar algo em `site/` no ramo `main`, o GitHub Actions publica `ghcr.io/aprendendolinux/hmail-site:latest`. Em produção, atualize a stack `hmail-site` (`docker-compose.site.yml`) pelo Portainer.
-- As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`.
+- **Idioma:** a primeira visita abre na língua do navegador. Se não for português nem inglês, vale o país informado pela Cloudflare. As bandeiras no topo trocam, e a escolha fica guardada. Ao mudar uma página, mude também a da outra língua.
+- As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`. Para as telas em inglês, `demonstracao.py PORTA en` e `LINGUA=en`.
 - Ao publicar uma versão, troque o número no rodapé, em `site/partes/`, e no manual de instalação. A publicação confere.
 
 - O QR Code do Pix sai de `site/pix.py`, que explica como gerar de novo.

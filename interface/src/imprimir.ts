@@ -2,6 +2,7 @@ import { ler, type Corpo, type Mensagem, type Pessoa } from "./api";
 import { escapar } from "./citacao";
 import { corpoLimpo } from "./conteudo";
 import { dataCompleta, tamanho } from "./util";
+import { idioma, tr } from "./idioma";
 
 const ender = (p: Pessoa) => (p.nome ? `${escapar(p.nome)} &lt;${escapar(p.email)}&gt;` : escapar(p.email));
 
@@ -15,18 +16,18 @@ export async function montarImpressao(assunto: string, ms: Mensagem[], eu: Pesso
   const partes = ms.map((m, i) => {
     const c = corpos[i], d = new DOMParser().parseFromString(corpoLimpo(c, m.id, comImagens(m)).html, "text/html");
     for (const x of d.querySelectorAll("details")) {
-      if (ms.length > 1) x.outerHTML = '<p style="color:#666">[Texto das mensagens anteriores oculto]</p>';
+      if (ms.length > 1) x.outerHTML = tr("<p style=\"color:#666\">[Texto das mensagens anteriores oculto]</p>");
       else { x.querySelector("summary")?.remove(); x.replaceWith(...x.childNodes); }
     }
     const anexos = c.partes.filter((p) => !p.embutida);
     return `<section><header><div><strong>${escapar(m.de.nome || m.de.email)}</strong>${m.de.nome ? ` &lt;${escapar(m.de.email)}&gt;` : ""}</div><time>${escapar(dataCompleta(m.data))}</time></header>`
       + (m.para.length ? `<div>Para: ${m.para.map(ender).join(", ")}</div>` : "") + (m.cc.length ? `<div>Cc: ${m.cc.map(ender).join(", ")}</div>` : "")
       + `<div class="corpo"><template shadowrootmode="open"><style>:host{display:block;font:13px/1.5 Arial,Helvetica,sans-serif;color:#222;overflow-wrap:anywhere}img{max-width:100%;height:auto}.tx{white-space:pre-wrap}table{max-width:100%}</style>${d.head.innerHTML}${d.body.innerHTML}</template></div>`
-      + (anexos.length ? `<div class="anexos"><strong>${anexos.length === 1 ? "Um anexo" : `${anexos.length} anexos`}</strong>${anexos.map((a) => `<div>${escapar(a.nome)} (${tamanho(a.tamanho)})</div>`).join("")}</div>` : "") + "</section>";
+      + (anexos.length ? `<div class="anexos"><strong>${anexos.length === 1 ? tr("Um anexo") : tr`${anexos.length} anexos`}</strong>${anexos.map((a) => `<div>${escapar(a.nome)} (${tamanho(a.tamanho)})</div>`).join("")}</div>` : "") + "</section>";
   });
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${o}/api/ ${o}/hmail.svg data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><title>Hmail - ${escapar(assunto || "(sem assunto)")}</title>`
-    + `<style>@page{margin:14mm 12mm}body{margin:0;font:12px/1.5 Arial,Helvetica,sans-serif;color:#222;background:#fff}.topo{display:flex;justify-content:space-between;align-items:center;font-size:12px}.topo span{display:flex;align-items:center;gap:7px;font-size:19px;color:#3f4350}h1{font-size:18px;margin:12px 0 2px;overflow-wrap:anywhere}hr{border:0;border-top:1px solid #bbb;margin:8px 0}section{border-top:1px solid #bbb;padding:10px 0 14px}h1+div+section{margin-top:10px}section header{display:flex;justify-content:space-between;gap:20px;break-after:avoid}time{white-space:nowrap}.corpo{padding:14px 0 4px}.anexos{border-top:1px solid #ddd;margin-top:10px;padding-top:8px;break-inside:avoid}</style></head>`
-    + `<body><div class="topo"><span><img src="${o}/hmail.svg" width="26" height="26" alt="">Hmail</span><strong>${ender(eu)}</strong></div><hr><h1>${escapar(assunto || "(sem assunto)")}</h1><div>${ms.length === 1 ? "Uma mensagem" : `${ms.length} mensagens`}</div>${partes.join("")}</body></html>`;
+  return `<!doctype html><html lang="${idioma}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${o}/api/ ${o}/hmail.svg data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><title>Hmail - ${escapar(assunto || tr("(sem assunto)"))}</title>`
+    + "<style>@page{margin:14mm 12mm}body{margin:0;font:12px/1.5 Arial,Helvetica,sans-serif;color:#222;background:#fff}.topo{display:flex;justify-content:space-between;align-items:center;font-size:12px}.topo span{display:flex;align-items:center;gap:7px;font-size:19px;color:#3f4350}h1{font-size:18px;margin:12px 0 2px;overflow-wrap:anywhere}hr{border:0;border-top:1px solid #bbb;margin:8px 0}section{border-top:1px solid #bbb;padding:10px 0 14px}h1+div+section{margin-top:10px}section header{display:flex;justify-content:space-between;gap:20px;break-after:avoid}time{white-space:nowrap}.corpo{padding:14px 0 4px}.anexos{border-top:1px solid #ddd;margin-top:10px;padding-top:8px;break-inside:avoid}</style></head>"
+    + `<body><div class="topo"><span><img src="${o}/hmail.svg" width="26" height="26" alt="">Hmail</span><strong>${ender(eu)}</strong></div><hr><h1>${escapar(assunto || tr("(sem assunto)"))}</h1><div>${ms.length === 1 ? tr("Uma mensagem") : tr`${ms.length} mensagens`}</div>${partes.join("")}</body></html>`;
 }
 
 export async function imprimir(...a: Parameters<typeof montarImpressao>) {

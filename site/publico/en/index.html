@@ -1,0 +1,179 @@
+<!--#set var="titulo" value="Hmail: the webmail designed for mailcow" --><!--#set var="resumo" value="A new way to use the email on your mailcow server: search from the first letter, attachments that open without downloading, labels, themes and password recovery. Free and open source." --><!--#set var="caminho" value="/en/" --><!--#set var="outra" value="/" --><!--#set var="pagina" value="inicio" -->
+<!--#include virtual="/partes/topo-en.html" -->
+<main id="conteudo">
+  <section class="capa">
+    <h1>The webmail designed for mailcow</h1>
+    <p>A new way to use the email on your own server. Search answers from the first letter, attachments open without downloading and the screen looks the way you like. It is free, open source, and the messages stay with you.</p>
+    <p class="acoes"><a class="cheio" href="/en/install/">Install on my server</a><a class="contorno" href="/en/guide/">See how it works</a></p>
+    <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
+    <div class="envelope">
+      <picture>
+        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="/img/en/celular-escuro.webp" width="780" height="1500">
+        <source media="(max-width: 640px)" srcset="/img/en/celular.webp" width="780" height="1500">
+        <img src="/img/en/capa-entrada.webp" width="2400" height="1500" alt="Hmail inbox in the Mountains theme, with colored labels, attachments and grouped conversations" fetchpriority="high">
+      </picture>
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path class="bolso" d="M0 60 600 250 1200 60V300H0z"/><path class="aba" d="M0 0 600 190 1200 0V78L600 268 0 78z"/></svg>
+      <i></i><i></i>
+    </div>
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Organize once, see it everywhere</h2>
+      <p>Each Hmail label is a real folder in mailcow. What you tidy up in the browser looks the same in Outlook, in Thunderbird and on your phone, and vice versa.</p>
+      <p>A message can have several labels, and archiving never deletes anything.</p>
+    </div>
+    <img src="/img/en/conversa.webp" width="2000" height="1183" loading="lazy" alt="Conversation open in Hmail, with the Clients label and an attachment thumbnail">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>One letter starts the search</h2>
+      <p>People and messages appear as you type. To be more precise, use terms such as <code>from:maria</code>, <code>has:attachment</code> and <code>older_than:1y</code>.</p>
+      <p>Like the result? Turn the search into a filter. mailcow runs it, so it works even with the browser closed.</p>
+    </div>
+    <img src="/img/en/busca.webp" width="2000" height="1183" loading="lazy" alt="Hmail search with the letters w and o typed and suggested messages">
+  </section>
+
+  <section class="palco">
+    <div>
+      <h2>Attachments open right away, no download</h2>
+      <p>PDF, photos, Word, Excel, video and audio open in full screen, with zoom, printing and search inside PDFs. Everything happens in your browser: no file goes through outside services.</p>
+    </div>
+    <img src="/img/en/anexo.webp" width="2000" height="1183" loading="lazy" alt="Drawing of a table in a PDF, open in full screen in Hmail">
+  </section>
+
+  <section class="faixa temas" id="temas">
+    <h2>Make it yours</h2>
+    <p>There are more than 40 themes, and some change with the time of day. You can use a photo of your own too. Try it:</p>
+    <fieldset>
+      <legend class="oculto">Theme shown in the image</legend>
+      <label><input type="radio" name="tema" value="aurora" checked><i class="amostra aurora"></i>Northern lights</label>
+      <label><input type="radio" name="tema" value="dunas"><i class="amostra dunas"></i>Dunes</label>
+      <label><input type="radio" name="tema" value="planetas"><i class="amostra planetas"></i>Planets</label>
+      <label><input type="radio" name="tema" value="cerejeira"><i class="amostra cerejeira"></i>Cherry blossom</label>
+      <label><input type="radio" name="tema" value="escuro"><i class="amostra escuro"></i>Dark</label>
+      <label><input type="radio" name="tema" value="padrao"><i class="amostra padrao"></i>Default</label>
+    </fieldset>
+    <div class="telas">
+      <img class="aurora" src="/img/en/tema-aurora.webp" width="2000" height="1125" loading="lazy" alt="Hmail inbox in the Northern lights theme">
+      <img class="dunas" src="/img/en/tema-dunas.webp" width="2000" height="1125" loading="lazy" alt="Hmail inbox in the Dunes theme">
+      <img class="planetas" src="/img/en/tema-planetas.webp" width="2000" height="1125" loading="lazy" alt="Hmail inbox in the Planets theme">
+      <img class="cerejeira" src="/img/en/tema-cerejeira.webp" width="2000" height="1125" loading="lazy" alt="Hmail inbox in the Cherry blossom theme">
+      <img class="escuro" src="/img/en/tema-escuro.webp" width="2000" height="1125" loading="lazy" alt="Hmail inbox in the Dark theme">
+      <img class="padrao" src="/img/en/tema-padrao.webp" width="2000" height="1125" loading="lazy" alt="Hmail inbox in the Default theme">
+    </div>
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Everyone sets up their own inbox</h2>
+      <p>Important first, unread first or several inboxes on the same screen. A roomy or a compact list. The conversation can open beside the list, below it or in full view.</p>
+      <p>Each choice applies right away, with one click on the gear.</p>
+    </div>
+    <img class="direita" src="/img/en/rapidas.webp" width="2000" height="1183" loading="lazy" alt="Hmail with the list, a conversation beside it and the Quick settings panel">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Sent it by mistake? You can take it back</h2>
+      <p>Sending waits 5 to 30 seconds before it goes out. You can also schedule the message for tomorrow morning: it leaves on time with your computer turned off.</p>
+      <p>There are also signatures, images in the text, replies inside the conversation and drafts you can continue on another device.</p>
+    </div>
+    <img class="direita" src="/img/en/escrever.webp" width="2000" height="1180" loading="lazy" alt="Hmail compose window with the schedule send menu open">
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>A forgotten password is not a support ticket</h2>
+      <p>Each person registers a security email. If they forget the password, they get a link there to create a new one, without depending on anyone.</p>
+      <p>The address is kept in mailcow's own field. Whatever was already registered there also works here.</p>
+    </div>
+    <img class="centro" src="/img/en/recuperar.webp" width="2000" height="1180" loading="lazy" alt="Hmail email with the Create new password button and a code">
+  </section>
+
+  <section class="faixa">
+    <h2>What else comes with it</h2>
+    <dl class="lista">
+      <div><dt>One address per company</dt><dd>At <code>webmail.example.com</code> each person signs in with just their username. One Hmail serves several domains.</dd></div>
+      <div><dt>Administrator panel</dt><dd>Domains, server and passwords on one screen, with a button to test each item before saving.</dd></div>
+      <div><dt>Instant notice</dt><dd>New messages show up on their own, with a desktop notification and a sound for those who want them.</dd></div>
+      <div><dt>mailcow contacts</dt><dd>The same ones as in SOGo and on your phone, with suggestions as you write.</dd></div>
+      <div><dt>Drag and drop</dt><dd>Take conversations to a label, to spam or to the trash. Made a mistake? Just undo it.</dd></div>
+      <div><dt>Privacy in messages</dt><dd>External images only load with permission, and never reveal the address of the person who opened them.</dd></div>
+      <div><dt>Vacation responder</dt><dd>Answers people while you are away, between the dates you choose, even with Hmail closed.</dd></div>
+      <div><dt>English and Portuguese</dt><dd>Hmail opens in the language of the browser, and each person can choose another one.</dd></div>
+    </dl>
+  </section>
+
+  <section class="faixa duas">
+    <div>
+      <h2>Made for mailcow, without touching it</h2>
+      <p>Hmail runs in a separate container and talks to mailcow through the paths it already offers. If you turn Hmail off one day, email keeps working, and SOGo is still there.</p>
+      <table>
+        <tr><th scope="row">Read and organize</th><td>IMAP</td></tr>
+        <tr><th scope="row">Send</th><td>SMTP</td></tr>
+        <tr><th scope="row">Filters</th><td>ManageSieve</td></tr>
+        <tr><th scope="row">Contacts</th><td>CardDAV</td></tr>
+        <tr><th scope="row">Passwords</th><td>mailcow API</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>What it doesn't do</h2>
+      <ul>
+        <li>It has no calendar. For that, keep using SOGo or your own app.</li>
+        <li>It is not a phone app: it works well in the phone's browser.</li>
+        <li>Notifications depend on Hmail being open in a tab and don't appear on Android.</li>
+        <li>It has no artificial intelligence features.</li>
+        <li>Search reads the names of attachments, but not their content.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa">
+    <h2>From Portainer to the first sign-in</h2>
+    <p>With a mailcow, a domain and Portainer, you paste one text and do the rest in the browser, in the Hmail panel.</p>
+    <p class="acoes"><a class="cheio" href="/en/install/">Open the installation guide</a></p>
+  </section>
+
+  <section class="faixa duas" id="colaborar">
+    <div>
+      <h2>Hmail is open source</h2>
+      <p>Hmail has an MIT license: you can use, study, change and distribute it, including at your company. If it solved a problem for you, help solve the next person's.</p>
+      <p class="acoes"><a class="cheio" href="https://github.com/AprendendoLinux/hmail/blob/main/README.en.md" target="_blank" rel="noopener noreferrer">See the code on GitHub</a><a class="contorno" href="https://github.com/AprendendoLinux/hmail/issues" target="_blank" rel="noopener noreferrer">Report a problem</a></p>
+    </div>
+    <div>
+      <h3>How to contribute</h3>
+      <ul>
+        <li>Tell us what didn't work with your mailcow, with the version and the steps to reproduce it.</li>
+        <li>Fix or improve something and send a pull request. The <a href="https://github.com/AprendendoLinux/hmail/blob/main/README.en.md#contributing" target="_blank" rel="noopener noreferrer">README</a> explains how to set up the environment.</li>
+        <li>Point out confusing parts of these guides.</li>
+        <li>Review the English translation, or start one into another language.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa fim" id="doar">
+    <div class="doar">
+      <h2>Help keep Hmail going</h2>
+      <p>Hmail charges nothing and has no paid version. A donation of any amount helps pay for the server and for the time it takes to keep the project alive.</p>
+      <div class="formas">
+        <div class="paypal">
+          <h3>PayPal</h3>
+          <p>Works from any country. PayPal's page opens in another tab, and you choose the amount, in Brazilian reais.</p>
+          <p class="acoes"><a class="cheio" href="https://www.paypal.com/donate/?business=magnatahp%40gmail.com&amp;item_name=Hmail&amp;currency_code=BRL" target="_blank" rel="noopener noreferrer">Donate with PayPal</a></p>
+        </div>
+        <div class="pix">
+          <div>
+            <h3>Pix (in Brazil)</h3>
+            <p>In your Brazilian bank's app, choose to pay with Pix and point the camera at the code. On your phone, copy the key or the code.</p>
+            <div class="bloco"><span>Pix key (email)</span><pre><code>itau@henrique.tec.br</code></pre></div>
+            <div class="bloco"><span>Pix copy and paste</span><pre><code>00020126420014br.gov.bcb.pix0120itau@henrique.tec.br5204000053039865802BR5917HENRIQUE FAGUNDES6006BRASIL62070503***63043BAC</code></pre></div>
+          </div>
+          <img src="/img/pix.svg" width="488" height="488" loading="lazy" alt="Pix QR code to donate to Hmail">
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<!--#include virtual="/partes/rodape-en.html" -->

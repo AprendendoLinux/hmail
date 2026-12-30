@@ -2,15 +2,16 @@ import type { ReactNode } from "react";
 import type { CaixaEntrada, Preferencias } from "./api";
 import { Botao, Icone } from "./pecas";
 import { TemasRapidos, type Escolha } from "./Temas";
+import { tr } from "./idioma";
 
 type Mudar = (p: Partial<Preferencias>) => unknown;
 const TIPOS: [CaixaEntrada["tipo"], string, boolean, string][] = [
-  ["padrao", "Padrão", false, "Todas as mensagens em uma lista só."], ["importantes", "Importantes primeiro", false, "As importantes em cima, e o resto embaixo."],
-  ["nao-lidas", "Não lidas primeiro", false, "As que faltam ler em cima, e o resto embaixo."], ["estrela", "Com estrela primeiro", false, "As marcadas com estrela em cima, e o resto embaixo."],
-  ["prioritaria", "Caixa prioritária", true, "Até três seções que você escolhe, e o resto embaixo."], ["varias", "Várias Caixas de entrada", true, "A Caixa de entrada ao lado de pesquisas que você escolhe."],
+  ["padrao", tr("Padrão"), false, tr("Todas as mensagens em uma lista só.")], ["importantes", tr("Importantes primeiro"), false, tr("As importantes em cima, e o resto embaixo.")],
+  ["nao-lidas", tr("Não lidas primeiro"), false, tr("As que faltam ler em cima, e o resto embaixo.")], ["estrela", tr("Com estrela primeiro"), false, tr("As marcadas com estrela em cima, e o resto embaixo.")],
+  ["prioritaria", tr("Caixa prioritária"), true, tr("Até três seções que você escolhe, e o resto embaixo.")], ["varias", tr("Várias Caixas de entrada"), true, tr("A Caixa de entrada ao lado de pesquisas que você escolhe.")],
 ];
-const LEITURA: [Preferencias["leitura"], string][] = [["sem", "Sem divisão"], ["direita", "À direita da caixa de entrada"], ["abaixo", "Abaixo da caixa de entrada"]];
-const DENSIDADE: [Preferencias["densidade"], string][] = [["padrao", "Padrão"], ["normal", "Normal"], ["compacta", "Compacta"]];
+const LEITURA: [Preferencias["leitura"], string][] = [["sem", tr("Sem divisão")], ["direita", tr("À direita da caixa de entrada")], ["abaixo", tr("Abaixo da caixa de entrada")]];
+const DENSIDADE: [Preferencias["densidade"], string][] = [["padrao", tr("Padrão")], ["normal", tr("Normal")], ["compacta", tr("Compacta")]];
 
 /** O desenho de cada opção. */
 function Mini({ de }: { de: string }) {
@@ -41,17 +42,17 @@ export const escolherDensidade = DENSIDADE;
 /** "Configurações Rápidas": abre ao lado da lista, e cada escolha vale na hora. */
 export function Rapidas({ pref, mudarPref, fechar, mudarTema, verTemas }: { mudarTema: (e: Escolha) => void; verTemas: () => void; pref: Preferencias; mudarPref: Mudar; fechar: () => void }) {
   return (
-    <aside className="rapidas-painel" aria-label="Configurações Rápidas" onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}>
-      <header><h2>Configurações Rápidas</h2><Botao n="close" dica="Fechar" onClick={fechar} /></header>
-      <a className="contorno" href="#configuracoes/geral" onClick={fechar}>Ver todas as configurações</a>
+    <aside className="rapidas-painel" aria-label={tr("Configurações Rápidas")} onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}>
+      <header><h2>{tr("Configurações Rápidas")}</h2><Botao n="close" dica={tr("Fechar")} onClick={fechar} /></header>
+      <a className="contorno" href="#configuracoes/geral" onClick={fechar}>{tr("Ver todas as configurações")}</a>
       <div className="rapidas-rolagem">
-        <Grupo nome="r-densidade" titulo="Densidade" lista={DENSIDADE} atual={pref.densidade} mudar={(densidade) => mudarPref({ densidade })} desenho={(v) => "d-" + v} />
+        <Grupo nome="r-densidade" titulo={tr("Densidade")} lista={DENSIDADE} atual={pref.densidade} mudar={(densidade) => mudarPref({ densidade })} desenho={(v) => "d-" + v} />
         <TemasRapidos pref={pref} mudar={mudarTema} verTudo={verTemas} />
-        <Grupo nome="r-caixa" titulo="Tipo de Caixa de entrada" lista={TIPOS.map(([v, t, tem]): [CaixaEntrada["tipo"], string, ReactNode?] => [v, t, tem && <a href="#configuracoes/caixa" onClick={fechar} aria-label={"Personalizar " + t}>Personalizar</a>])} atual={pref.caixa.tipo} mudar={(tipo) => mudarPref({ caixa: { ...pref.caixa, tipo } })} desenho={(v) => v} />
-        <Grupo nome="r-leitura" titulo="Painel de leitura" lista={LEITURA} atual={pref.leitura} mudar={(leitura) => mudarPref({ leitura })} desenho={(v) => v} />
-        <fieldset className="rapidas-grupo"><legend>Conversa por e-mail</legend>
-          <div className="rapidas-opcao"><label><input type="checkbox" checked={pref.agrupar} onChange={(e) => mudarPref({ agrupar: e.target.checked })} /><span>Visualização de conversas</span>
-            <span className="ajuda" title="Ligada, as respostas ficam juntas, em uma linha só. Desligada, cada mensagem aparece em sua própria linha."><Icone n="help" t={18} /></span></label></div>
+        <Grupo nome="r-caixa" titulo={tr("Tipo de Caixa de entrada")} lista={TIPOS.map(([v, t, tem]): [CaixaEntrada["tipo"], string, ReactNode?] => [v, t, tem && <a href="#configuracoes/caixa" onClick={fechar} aria-label={tr("Personalizar ") + t}>{tr("Personalizar")}</a>])} atual={pref.caixa.tipo} mudar={(tipo) => mudarPref({ caixa: { ...pref.caixa, tipo } })} desenho={(v) => v} />
+        <Grupo nome="r-leitura" titulo={tr("Painel de leitura")} lista={LEITURA} atual={pref.leitura} mudar={(leitura) => mudarPref({ leitura })} desenho={(v) => v} />
+        <fieldset className="rapidas-grupo"><legend>{tr("Conversa por e-mail")}</legend>
+          <div className="rapidas-opcao"><label><input type="checkbox" checked={pref.agrupar} onChange={(e) => mudarPref({ agrupar: e.target.checked })} /><span>{tr("Visualização de conversas")}</span>
+            <span className="ajuda" title={tr("Ligada, as respostas ficam juntas, em uma linha só. Desligada, cada mensagem aparece em sua própria linha.")}><Icone n="help" t={18} /></span></label></div>
         </fieldset>
       </div>
     </aside>

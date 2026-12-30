@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { escapar } from "./citacao";
+import { tr, local } from "./idioma";
 
 /** Um anexo que se pode ver: de uma mensagem ou de uma que está sendo escrita. */
 export interface Arquivo { url: string; nome: string; tipo?: string; tamanho?: number }
@@ -22,8 +23,8 @@ export const paraBaixar = (a: Arquivo) => a.url + (a.url.includes("?") ? "&" : "
 
 export class ErroArquivo extends Error {}
 export async function ler(a: Arquivo, sinal?: AbortSignal) {
-  const r = await fetch(a.url, { signal: sinal, credentials: "same-origin" }).catch((e) => { if (sinal?.aborted) throw e; throw new ErroArquivo("Sem conexão. Confira a internet e tente de novo."); });
-  if (!r.ok) throw new ErroArquivo(r.status === 404 ? "Este anexo não existe mais." : "Não deu para abrir o anexo. Tente de novo.");
+  const r = await fetch(a.url, { signal: sinal, credentials: "same-origin" }).catch((e) => { if (sinal?.aborted) throw e; throw new ErroArquivo(tr("Sem conexão. Confira a internet e tente de novo.")); });
+  if (!r.ok) throw new ErroArquivo(r.status === 404 ? tr("Este anexo não existe mais.") : tr("Não deu para abrir o anexo. Tente de novo."));
   return r.arrayBuffer();
 }
 
@@ -69,7 +70,7 @@ function pagina(corpo: string, estilo: string) {
     }
   });
   const limpo = p.sanitize(`<body>${corpo}</body>`, { ADD_TAGS: ["style"], ADD_ATTR: ["target"], FORBID_TAGS: ["form", "input", "button", "select", "textarea", "meta", "link", "base", "iframe", "object", "embed", "video", "audio", "source", "template"] });
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">`
+  return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\"><meta name=\"referrer\" content=\"no-referrer\">"
     + `<style>html{color-scheme:light}body{margin:0;padding:16px;color:#1f1f1f;font:14px/1.5 Roboto,Arial,sans-serif}${estilo}@media print{body{padding:0!important}}</style></head><body>${limpo}</body></html>`;
 }
 const FOLHA = ".folha{box-sizing:border-box;width:max-content;min-width:min(800px,100%);max-width:100%;margin:0 auto;background:#fff;padding:40px 48px;overflow-wrap:anywhere}@media(max-width:700px){.folha{padding:16px}}@media print{.folha{padding:0;max-width:none}}";
@@ -80,7 +81,7 @@ interface Celula { t: string; n?: boolean }
 function grade(linhas: Celula[][], total: number) {
   const larg = Math.min(COLUNAS, linhas.reduce((m, l) => Math.max(m, l.length), 0)), cols = Array.from({ length: larg }, (_, i) => i);
   return `<div class="grade"><table><tr><th></th>${cols.map((i) => `<th>${letra(i)}</th>`).join("")}</tr>${linhas.map((l, k) => `<tr><th>${k + 1}</th>${cols.map((i) => `<td${l[i]?.n ? ' class="n"' : ""}>${escapar(l[i]?.t ?? "")}</td>`).join("")}</tr>`).join("")}</table>`
-    + (total > linhas.length ? `<p class="mais">Mostrando as primeiras ${linhas.length.toLocaleString("pt-BR")} linhas de ${total.toLocaleString("pt-BR")}. Baixe o arquivo para ver tudo.</p>` : "") + "</div>";
+    + (total > linhas.length ? `<p class="mais">${tr`Mostrando as primeiras ${linhas.length.toLocaleString(local)} linhas de ${total.toLocaleString(local)}. Baixe o arquivo para ver tudo.`}</p>` : "") + "</div>";
 }
 
 /** CSV separado por vírgula, ponto e vírgula ou tabulação, com aspas. */
@@ -106,7 +107,7 @@ async function abrirZip(d: ArrayBuffer) {
   const { default: JSZip } = await import("jszip"), z = await JSZip.loadAsync(d);
   let n = 0;
   z.forEach((_, f) => { n += (f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0; });
-  if (n > TAMANHO_ABERTO) throw new ErroArquivo("O arquivo é grande demais para ver aqui. Baixe para abrir.");
+  if (n > TAMANHO_ABERTO) throw new ErroArquivo(tr("O arquivo é grande demais para ver aqui. Baixe para abrir."));
   return z;
 }
 
@@ -120,19 +121,19 @@ function mostrarNumero(v: string, id: number, codigo: string, de1904: boolean) {
     const d = new Date(Math.round((x + (de1904 ? 1462 : 0) - 25569) * 86400) * 1000);
     if (Number.isNaN(+d)) return v;
     const temHora = [18, 19, 20, 21, 22, 45, 46, 47].includes(id) || /[hs]/i.test(limpo), temDia = ([14, 15, 16, 17, 22].includes(id) || /[dy]/i.test(limpo)) && x >= 1;
-    return [temDia && d.toLocaleDateString("pt-BR", { timeZone: "UTC" }), temHora && d.toLocaleTimeString("pt-BR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" ") || v;
+    return [temDia && d.toLocaleDateString(local, { timeZone: "UTC" }), temHora && d.toLocaleTimeString(local, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" ") || v;
   }
   const casas = limpo.split(";")[0].match(/\.([0#]+)/)?.[1].length ?? 0, porcento = id === 9 || id === 10 || limpo.includes("%");
-  if (porcento) return (x * 100).toLocaleString("pt-BR", { maximumFractionDigits: id === 10 ? 2 : casas, minimumFractionDigits: id === 10 ? 2 : casas }) + "%";
-  if ([2, 4].includes(id) || casas) return x.toLocaleString("pt-BR", { minimumFractionDigits: casas || 2, maximumFractionDigits: casas || 2, useGrouping: id === 4 || limpo.includes(",") });
-  if (id === 1 || id === 3 || /^[#,0 ]+$/.test(limpo)) return x.toLocaleString("pt-BR", { maximumFractionDigits: 0, useGrouping: id === 3 || limpo.includes(",") });
-  return x.toLocaleString("pt-BR", { maximumFractionDigits: 10, useGrouping: false });
+  if (porcento) return (x * 100).toLocaleString(local, { maximumFractionDigits: id === 10 ? 2 : casas, minimumFractionDigits: id === 10 ? 2 : casas }) + "%";
+  if ([2, 4].includes(id) || casas) return x.toLocaleString(local, { minimumFractionDigits: casas || 2, maximumFractionDigits: casas || 2, useGrouping: id === 4 || limpo.includes(",") });
+  if (id === 1 || id === 3 || /^[#,0 ]+$/.test(limpo)) return x.toLocaleString(local, { maximumFractionDigits: 0, useGrouping: id === 3 || limpo.includes(",") });
+  return x.toLocaleString(local, { maximumFractionDigits: 10, useGrouping: false });
 }
 
 export async function lerPlanilha(d: ArrayBuffer) {
   const z = await abrirZip(d), abrir = async (n: string) => { const t = await z.file(n.replace(/^\//, ""))?.async("string"); return t ? xml(t) : undefined; };
   const livro = await abrir("xl/workbook.xml"), rels = await abrir("xl/_rels/workbook.xml.rels"), textos = await abrir("xl/sharedStrings.xml"), estilos = await abrir("xl/styles.xml");
-  if (!livro || !rels) throw new ErroArquivo("Não deu para ler esta planilha.");
+  if (!livro || !rels) throw new ErroArquivo(tr("Não deu para ler esta planilha."));
   const juntar = (n: Element) => filhos(n, "t").filter((t) => (t.parentNode as Element).localName !== "rPh").map((t) => t.textContent).join("");
   const comuns = textos ? filhos(textos, "si").map(juntar) : [];
   const codigos = new Map(estilos ? filhos(estilos, "numFmt").map((n) => [Number(n.getAttribute("numFmtId")), n.getAttribute("formatCode") ?? ""]) : []);
@@ -177,7 +178,7 @@ export async function emPagina(f: Forma, d: ArrayBuffer) {
     const abas = await lerPlanilha(d);
     return pagina(abas.map((a) => `<section>${abas.length > 1 ? `<h2>${escapar(a.nome)}</h2>` : ""}${grade(a.linhas, a.total)}</section>`).join(""), TABELA);
   }
-  const t = decodificar(d.slice(0, MAXIMO)).replace(/\0/g, ""), cortado = d.byteLength > MAXIMO ? '<p class="mais">Mostrando só o começo. Baixe o arquivo para ver tudo.</p>' : "";
+  const t = decodificar(d.slice(0, MAXIMO)).replace(/\0/g, ""), cortado = d.byteLength > MAXIMO ? `<p class="mais">${tr("Mostrando só o começo. Baixe o arquivo para ver tudo.")}</p>` : "";
   if (f === "tabela") { const l = lerCSV(t); return pagina(grade(l.slice(0, LINHAS).map((x) => x.map((c) => ({ t: c, n: /^-?[\d.,]+%?$/.test(c) }))), l.length) + cortado, TABELA); }
   return pagina(`<div class="folha"><pre>${escapar(t)}</pre>${cortado}</div>`, FOLHA + "pre{margin:0;white-space:pre-wrap;font:13px/1.5 'Roboto Mono',Consolas,monospace}");
 }

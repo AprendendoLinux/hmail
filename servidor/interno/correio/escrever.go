@@ -525,11 +525,11 @@ func (c *Conta) entregar(ctx context.Context, m *Composicao) error {
 			}
 		}
 	}
-	return c.despacharPronta(ctx, m, para, msg, copia)
+	return c.despacharPronta(ctx, m, slices.Concat(m.Para, m.Cc, m.Cco), para, msg, copia)
 }
 
 // despacharPronta entrega a mensagem, guarda a cópia em Enviados e apaga a de origem.
-func (c *Conta) despacharPronta(ctx context.Context, m *Composicao, para []string, msg, copia []byte) error {
+func (c *Conta) despacharPronta(ctx context.Context, m *Composicao, gente []Pessoa, para []string, msg, copia []byte) error {
 	de := m.De
 	if de == "" {
 		de = c.Email
@@ -559,6 +559,7 @@ func (c *Conta) despacharPronta(ctx context.Context, m *Composicao, para []strin
 		}
 	}
 	c.marcarOrigem(ctx, m)
+	c.lembrarContatos(ctx, gente)
 	return nil
 }
 

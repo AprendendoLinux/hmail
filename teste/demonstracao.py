@@ -1,10 +1,41 @@
 """Caixa de demonstração das telas do site (helena@atelie.test), refeita a cada vez.
 
-Uso: python3 teste/demonstracao.py PORTA, com o Hmail atendendo 127.0.0.1:PORTA para o domínio atelie.test."""
+Uso: python3 teste/demonstracao.py PORTA [en], com o Hmail atendendo 127.0.0.1:PORTA para o domínio atelie.test.
+Com "en", as mensagens vão em inglês, para as telas das páginas em inglês."""
 import base64, sys, time
 from comum import Api, SENHA, esperar, imap
 from perfil import mailcow, limpar
 from povoar import msg, por
+
+EN = "en" in sys.argv[2:]
+T = lambda s: INGLES.get(s, s) if EN else s
+INGLES = {
+    "Ateliê Jacarandá": "Jacaranda Studio", "Mesa de jantar em jacarandá": "Dining table in jacaranda", "Re: Mesa de jantar em jacarandá": "Re: Dining table in jacaranda",
+    "Oito lugares. Medidas em metros.": "Seats eight. Measurements in meters.", "Vista de cima": "Top view", "Vista de lado": "Side view", "Detalhe do pé": "Leg detail", "Encaixe de espiga, sem parafuso": "Mortise and tenon, no screws",
+    "Nunes Arquitetura": "Nunes Architecture", "Revisão 3, dezembro de 2026": "Revision 3, December 2026", "2,40": "2.40", "1,10": "1.10", "0,76": "0.76", "0,08": "0.08",
+    "Guia do Simples": "Tax payment slip", "Empresa": "Company", "Referência": "Period", "Dezembro de 2026": "December 2026", "Vencimento": "Due date", "20 de janeiro": "January 20", "Valor": "Amount", "R$ 684,20": "$ 684.20",
+    "Passagem": "Ticket", "Passageira": "Passenger", "Destino": "Destination", "Embarque": "Boarding", "6 de janeiro, 7h40": "January 6, 7:40 AM", "Assento": "Seat",
+    "Clientes": "Clients", "Fornecedores": "Suppliers", "Financeiro": "Finance", "Viagens": "Travel", "Clientes/Rafael Nunes": "Clients/Rafael Nunes",
+    "Oi, Helena! Tudo bem?\n\nO cliente aprovou a mesa de oito lugares. Você consegue entregar até o fim de janeiro?\n\nRafael": "Hi Helena, how are you?\n\nThe client approved the table for eight. Can you deliver it by the end of January?\n\nRafael",
+    "Oi, Rafael! Consigo, sim.\n\nPreciso só da medida final do tampo para separar as pranchas esta semana.\n\nHelena": "Hi Rafael! Yes, I can.\n\nI just need the final size of the top so I can set the boards aside this week.\n\nHelena",
+    "Perfeito! O tampo fica com 2,40 m por 1,10 m. Mandei o desenho em anexo, com o detalhe dos pés.\n\nPode seguir com a compra da madeira.\n\nRafael": "Perfect! The top will be 2.40 m by 1.10 m. The drawing is attached, with the detail of the legs.\n\nYou can go ahead and buy the wood.\n\nRafael",
+    "mesa-jacaranda.pdf": "jacaranda-table.pdf", "guia-dezembro.pdf": "december-slip.pdf", "passagem.pdf": "ticket.pdf",
+    "Contábil Aurora <contato@contabilaurora.test>": "Aurora Accounting <hello@auroraaccounting.test>", "Guia do Simples vence dia 20": "Your tax slip is due on the 20th", "Olá, Helena. Segue a guia deste mês. Qualquer dúvida, estamos à disposição.": "Hello Helena. Here is this month's slip. If you have any questions, just write to us.",
+    "Madeireira Serra Azul <vendas@serraazul.test>": "Blue Ridge Wood <sales@blueridgewood.test>", "Cotação: pranchas de freijó": "Quote: walnut boards", "Bom dia! Temos 12 pranchas de freijó secas em estufa. Reservamos até sexta para você.": "Good morning! We have 12 kiln-dried walnut boards. We can hold them for you until Friday.",
+    "Beatriz Lopes <bia.lopes@exemplo.test>": "Beatriz Lopes <bia.lopes@example.test>", "A estante ficou linda": "The bookcase is beautiful", "Helena, a estante chegou hoje e coube certinho na sala. Obrigada pelo capricho!": "Helena, the bookcase arrived today and fits the living room perfectly. Thank you for the care!",
+    "Escola de Marcenaria <cursos@escolamarcenaria.test>": "Woodworking School <courses@woodschool.test>", "Sua inscrição no curso de encaixes": "Your place in the joinery course", "Inscrição confirmada. As aulas começam no dia 12 de janeiro, às 19h.": "Your place is confirmed. Classes start on January 12 at 7 PM.",
+    "Reunião de segunda às 9h": "Monday meeting at 9 AM", "Vamos fechar a agenda de janeiro e dividir as entregas. Levo o café.": "Let's settle the January schedule and split the deliveries. I'll bring the coffee.",
+    "Transportadora Rota Sul <entregas@rotasul.test>": "Southway Freight <delivery@southway.test>", "Entrega marcada para quinta-feira": "Delivery set for Thursday", "Sua carga sai na quarta à noite e chega na quinta, entre 8h e 12h.": "Your load leaves on Wednesday night and arrives on Thursday, between 8 AM and noon.",
+    "Companhia Litorânea <reservas@litoranea.test>": "Coastline Airways <bookings@coastline.test>", "Sua passagem para Salvador": "Your ticket to Salvador", "Reserva confirmada. O embarque é no dia 6 de janeiro, às 7h40.": "Booking confirmed. Boarding is on January 6 at 7:40 AM.",
+    "Lívia Prado <livia@galeriaprado.test>": "Lívia Prado <livia@pradogallery.test>", "Molduras para a exposição": "Frames for the exhibition", "Conseguimos ampliar para dez molduras? A abertura passou para março.": "Can we go up to ten frames? The opening moved to March.",
+    "Banco Horizonte <avisos@bancohorizonte.test>": "Horizon Bank <notices@horizonbank.test>", "Comprovante de pagamento": "Payment receipt", "O pagamento para Madeireira Serra Azul foi concluído.": "Your payment to Blue Ridge Wood is complete.",
+    "Boletim da Madeira <novidades@boletimdamadeira.test>": "The Wood Letter <news@woodletter.test>", "Cinco acabamentos naturais para testar": "Five natural finishes to try", "Óleo de tungue, cera de carnaúba e outras opções para peças de uso diário.": "Tung oil, carnauba wax and other options for everyday pieces.",
+    "Pedro Sales <pedro@exemplo.test>": "Pedro Sales <pedro@example.test>", "Orçamento do aparador": "Sideboard estimate", "Gostei da proposta. Podemos trocar os puxadores por latão?": "I like the proposal. Can we change the handles to brass?",
+    "Condomínio das Palmeiras <sindico@palmeiras.test>": "Palm Court Residents <manager@palmcourt.test>", "Assembleia no dia 8": "Meeting on the 8th", "A assembleia será às 19h, no salão. A pauta principal é a reforma da entrada.": "The meeting is at 7 PM in the hall. The main topic is the new entrance.",
+    "Teresa Duarte <teresa@exemplo.test>": "Teresa Duarte <teresa@example.test>", "Almoço de domingo": "Sunday lunch", "Filha, domingo tem moqueca. Avisa seu irmão!": "Sweetheart, fish stew this Sunday. Tell your brother!",
+    "Gráfica Ponto <arte@graficaponto.test>": "Dot Printing <art@dotprinting.test>", "Prova do cartão de visita": "Business card proof", "Segue a prova para aprovação. A impressão leva dois dias úteis.": "Here is the proof for your approval. Printing takes two business days.",
+    "Museu da Cidade <agenda@museudacidade.test>": "City Museum <events@citymuseum.test>", "Exposição de móveis brasileiros": "Brazilian furniture exhibition", "Entrada gratuita aos domingos, até o fim de fevereiro.": "Free entry on Sundays until the end of February.",
+}
 
 DOM, EU = "atelie.test", "Helena Duarte <helena@atelie.test>"
 L, N, E = r"(\Seen)", "()", r"(\Seen \Flagged)"
@@ -20,7 +51,7 @@ def pdf(desenho, w=842, h=595):
     return r + b"xref\n0 %d\n0000000000 65535 f \n" % (len(o) + 1) + b"".join(b"%010d 00000 n \n" % x for x in pos) + b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (len(o) + 1, len(r))
 
 
-def tx(x, y, t, s=11, f="F", cor="0.12 0.12 0.16"): return f"BT {cor} rg /{f} {s} Tf {x} {y} Td ({t}) Tj ET\n"
+def tx(x, y, t, s=11, f="F", cor="0.12 0.12 0.16"): return f"BT {cor} rg /{f} {s} Tf {x} {y} Td ({T(t)}) Tj ET\n"
 def ret(x, y, w, h, cor=None, traço="0.23 0.27 0.77", e=1.2): return (f"{cor} rg {x} {y} {w} {h} re f\n" if cor else "") + (f"{traço} RG {e} w {x} {y} {w} {h} re S\n" if traço else "")
 def lin(*p, cor="0.23 0.27 0.77", e=.8): return f"{cor} RG {e} w {p[0]} {p[1]} m " + " ".join(f"{p[i]} {p[i + 1]} l" for i in range(2, len(p), 2)) + " S\n"
 def cota(x1, y1, x2, y2, t):
@@ -48,7 +79,7 @@ def folha(titulo, linhas):
 
 GUIA = folha("Guia do Simples", [("Empresa", "Ateliê Jacarandá"), ("Referência", "Dezembro de 2026"), ("Vencimento", "20 de janeiro"), ("Valor", "R$ 684,20")])
 VOO = folha("Passagem", [("Passageira", "Helena Duarte"), ("Destino", "Salvador"), ("Embarque", "6 de janeiro, 7h40"), ("Assento", "12A")])
-CORES = {"Clientes": "verde", "Fornecedores": "laranja", "Financeiro": "azul", "Viagens": "roxo"}
+CORES = {T(k): v for k, v in {"Clientes": "verde", "Fornecedores": "laranja", "Financeiro": "azul", "Viagens": "roxo"}.items()}
 
 
 def contas():
@@ -59,10 +90,11 @@ def contas():
 
 def caixa():
     m = imap("helena@atelie.test"); limpar(m)
-    for p in [*CORES, "Clientes/Rafael Nunes"]: m.create(f'"{p}"'); m.subscribe(f'"{p}"')
+    for p in ["Clientes/Rafael Nunes", "Clients/Rafael Nunes", "Clientes", "Clients", "Fornecedores", "Suppliers", "Financeiro", "Finance", "Viagens", "Travel"]: m.unsubscribe(f'"{p}"'); m.delete(f'"{p}"')
+    for p in [*CORES, T("Clientes/Rafael Nunes")]: m.create(f'"{p}"'); m.subscribe(f'"{p}"')
     n = [0]
     def chega(de, assunto, texto, horas, flags=L, marcador=None, anexos=(), mid=None, ref=None, pasta="INBOX", para=EU):
-        n[0] += 1
+        n[0] += 1; de, assunto, texto, marcador = T(de), T(assunto), T(texto), T(marcador); anexos = [(T(x), *y) for x, *y in anexos]
         x = msg(de, para, assunto, texto, horas, mid or f"demo{n[0]}.{int(time.time())}", ref, anexos=anexos)
         por(m, pasta, x, flags)
         if marcador: por(m, f'"{marcador}"' if " " in marcador else marcador, x, flags)
@@ -94,7 +126,7 @@ def hmail(porta):
     for p in a("GET", "/pastas")[1]:
         if p["nome"] in CORES: a("PATCH", f"/marcadores/{p['id']}", {"cor": CORES[p["nome"]]})
     a("PUT", "/preferencias", {"nome": "Helena Duarte", "tema": "claro", "agrupar": True})
-    mailcow("edit/mailbox", {"items": ["helena@" + DOM], "attr": {"pw_recovery_email": "helena.duarte@exemplo.test"}})
+    mailcow("edit/mailbox", {"items": ["helena@" + DOM], "attr": {"pw_recovery_email": "helena.duarte@" + ("example.test" if EN else "exemplo.test")}})
 
 
 if __name__ == "__main__":

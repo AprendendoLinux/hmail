@@ -12,6 +12,7 @@ import { paraBaixar, type Arquivo } from "./arquivos";
 import { Miniatura, Selo, verArquivos } from "./Visor";
 import { lerEnderecos } from "./Destinatarios";
 import { dataCompleta, dataLista, dataMensagem, dataProgramada, nomeDe, tamanho } from "./util";
+import { tr } from "./idioma";
 
 interface Props {
   aoLado: boolean; id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; levar: (cs: Conversa[], destino: string) => void; perguntar: (p: Pergunta) => void; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
@@ -46,13 +47,15 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
       quantas: ms.length, participantes: ms.map((m) => ({ ...m.de, naoLida: !m.lida })), para: u.para, etiquetas };
   }, [ms, resumo, id]);
 
-  // Abrir a conversa a marca como lida.
+  // Abrir a conversa a marca como lida. No painel de leitura, só depois do tempo que a pessoa escolheu.
+  const lendo = useRef<ReturnType<typeof setTimeout>>(undefined), espera = aoLado ? c.pref.marcarLida : 0;
   useEffect(() => {
-    if (conversa && ms && !jaLeu.current) {
-      jaLeu.current = true;
-      if (conversa.naoLida) agir([conversa], "lida");
-    }
+    if (!conversa || !ms || jaLeu.current) return;
+    jaLeu.current = true;
+    if (!conversa.naoLida || espera < 0) return;
+    if (espera) lendo.current = setTimeout(() => agir([conversa], "lida"), espera * 1000); else agir([conversa], "lida");
   }, [conversa, ms]); // eslint-disable-line
+  useEffect(() => () => clearTimeout(lendo.current), []);
 
   const abertasAqui = c.escritas.filter((e) => e.dentro === id);
   const emEdicao = (m: Mensagem) => c.escritas.some((e) => e.refs.has(m.rascunho!));
@@ -73,6 +76,7 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
   const i = vizinhas.findIndex((c) => c.id === id);
   const fazer = (acao: string, marcador?: number) => {
     if (!conversa) return;
+    if (acao === "nao-lida" || acao === "lida") clearTimeout(lendo.current);
     agir([conversa], acao, marcador);
     if (acao === "nao-lida") location.hash = voltar;
   };
@@ -89,45 +93,45 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
     u: () => { location.hash = voltar; }, j: () => ir(i + 1), k: () => ir(i - 1), n: () => focar(1), p: () => focar(-1), o: () => { if (prontas[foco]) alternarUma(prontas[foco].id); }, Enter: () => { if (prontas[foco]) alternarUma(prontas[foco].id); },
     ";": () => setAbertas(new Set(prontas.map((m) => m.id))), ":": () => setAbertas(new Set(ultima ? [ultima.id] : [])),
     r: ultima && !descarte ? () => c.responder("responder", ultima, id) : undefined, a: ultima && !descarte ? () => c.responder(temOutros(ultima) ? "responder-todos" : "responder", ultima, id) : undefined, f: ultima && !descarte ? () => c.responder("encaminhar", ultima, id) : undefined,
-    e: naEntrada && !descarte ? () => fazer("arquivar") : undefined, "#": () => fazer(descarte ? "definitivo" : "lixeira"), v: () => apertar("Mover para"), "!": !descarte ? () => fazer("spam") : undefined, s: () => fazer(conversa?.estrela ? "sem-estrela" : "estrela"),
-    I: () => fazer("lida"), U: () => fazer("nao-lida"), l: () => apertar("Marcadores"), ".": () => apertar("Mais"), "[": naEntrada ? arquivarE(1) : undefined, "]": naEntrada ? arquivarE(-1) : undefined,
+    e: naEntrada && !descarte ? () => fazer("arquivar") : undefined, "#": () => fazer(descarte ? "definitivo" : "lixeira"), v: () => apertar(tr("Mover para")), "!": !descarte ? () => fazer("spam") : undefined, s: () => fazer(conversa?.estrela ? "sem-estrela" : "estrela"),
+    I: () => fazer("lida"), U: () => fazer("nao-lida"), l: () => apertar(tr("Marcadores")), ".": () => apertar(tr("Mais")), "[": naEntrada ? arquivarE(1) : undefined, "]": naEntrada ? arquivarE(-1) : undefined,
   });
-  if (erro) return <div className="vazio"><p>{erro}</p><a href={voltar}>Voltar para a lista</a></div>;
+  if (erro) return <div className="vazio"><p>{erro}</p><a href={voltar}>{tr("Voltar para a lista")}</a></div>;
   return (
     <article className="leitura">
       <div className="barra">
-        <Botao n={aoLado ? "close" : "arrow_back"} dica={aoLado ? "Fechar a conversa" : "Voltar"} onClick={() => (location.hash = voltar)} />
+        <Botao n={aoLado ? "close" : "arrow_back"} dica={aoLado ? tr("Fechar a conversa") : tr("Voltar")} onClick={() => (location.hash = voltar)} />
         {conversa && ms && <AcoesConversa visao={visao} conversas={[conversa]} pastas={pastas} fazer={fazer} levar={(d) => levar([conversa], d)} filtrar={() => filtrar([conversa])} />}
         <span className="espaco" />
         <div className="paginas">
-          <Botao n="chevron_left" dica="Mais recente" desligado={i <= 0} onClick={() => (location.hash = link(vizinhas[i - 1].id))} />
-          <Botao n="chevron_right" dica="Mais antiga" desligado={i < 0 || i >= vizinhas.length - 1} onClick={() => (location.hash = link(vizinhas[i + 1].id))} />
+          <Botao n="chevron_left" dica={tr("Mais recente")} desligado={i <= 0} onClick={() => (location.hash = link(vizinhas[i - 1].id))} />
+          <Botao n="chevron_right" dica={tr("Mais antiga")} desligado={i < 0 || i >= vizinhas.length - 1} onClick={() => (location.hash = link(vizinhas[i + 1].id))} />
         </div>
       </div>
       <TemaLocal value="claro"><div className="leitura-rolagem" data-tema="claro">
-        {ms && prontas.length > 0 && <span className="imprimir-tudo so-mesa"><Botao n="print" dica="Imprimir tudo" onClick={() => papel(prontas)} /></span>}
-        <h1>{conversa?.assunto || (conversa ? "(sem assunto)" : "")}{" "}
+        {ms && prontas.length > 0 && <span className="imprimir-tudo so-mesa"><Botao n="print" dica={tr("Imprimir tudo")} onClick={() => papel(prontas)} /></span>}
+        <h1>{conversa?.assunto || (conversa ? tr("(sem assunto)") : "")}{" "}
           <span className="chips">{conversa?.etiquetas.filter((e) => e.papel === "marcador" || e.papel === "entrada").map((e) => (
             <Chip key={e.id} e={e} tirar={visao === "lixeira" || visao === "spam" ? undefined : () => (e.papel === "entrada" ? fazer("arquivar") : fazer("desmarcar", e.id))} />))}</span></h1>
-        {visao === "spam" && <p className="alerta">Isto está no spam. Não clique em links nem baixe anexos se não conhecer o remetente.</p>}
-        {!ms && <div className="carregando" aria-label="Carregando" />}
+        {visao === "spam" && <p className="alerta">{tr("Isto está no spam. Não clique em links nem baixe anexos se não conhecer o remetente.")}</p>}
+        {!ms && <div className="carregando" aria-label={tr("Carregando")} />}
         {ms?.map((m) => m.rascunho ? !emEdicao(m) && (
           <button key={m.id} type="button" className="mensagem fechada" onClick={() => c.rascunho(m.id, id, ultima?.id ?? 0)}>
-            <Avatar nome={m.de.nome} email={m.de.email} /><span className="fechada-texto"><strong className="rascunho">Rascunho</strong><span className="previa">{m.previa || "(sem texto)"}</span></span><time dateTime={m.data}>{dataLista(m.data)}</time>
+            <Avatar nome={m.de.nome} email={m.de.email} /><span className="fechada-texto"><strong className="rascunho">{tr("Rascunho")}</strong><span className="previa">{m.previa || tr("(sem texto)")}</span></span><time dateTime={m.data}>{dataLista(m.data)}</time>
           </button>
         ) : <Fragment key={m.id}><UmaMensagem m={m} focada={prontas[foco]?.id === m.id} imprimir={() => papel([m])} cancelar={() => { c.cancelarProgramada(m.id).then(() => { if (prontas.length === 1) location.hash = voltar; }); }} eu={eu} spam={visao === "spam"} aberta={abertas?.has(m.id) ?? false} todos={temOutros(m)} responder={(modo) => c.responder(modo, m, id)}
           estrela={() => api("POST", "/acoes", { conversas: [m.id], individual: true, acao: m.estrela ? "sem-estrela" : "estrela", visao, marcador: 0 }).catch(() => {})}
           lixeira={descarte} acao={(a) => {
             const mandar = () => { api("POST", "/acoes", { conversas: [m.id], individual: true, acao: a, visao, marcador: 0 }).then(() => { if (a === "nao-lida" || (a === "definitivo" && ms.length === 1)) location.hash = voltar; }, (e) => setErro(e.message)); };
-            if (a === "definitivo") perguntar({ titulo: "Excluir definitivamente", botao: "Excluir", texto: `Excluir a mensagem de ${nomeDe(m.de, eu)}? Não dá para desfazer.`, sim: mandar }); else mandar();
+            if (a === "definitivo") perguntar({ titulo: tr("Excluir definitivamente"), botao: tr("Excluir"), texto: tr`Excluir a mensagem de ${nomeDe(m.de, eu)}? Não dá para desfazer.`, sim: mandar }); else mandar();
           }} filtrar={() => conversa && filtrar([{ ...conversa, participantes: [{ ...m.de, naoLida: false }], para: m.para }])}
           alternar={() => alternarUma(m.id)} unica={ms.length === 1} />{resposta(m.id)}</Fragment>)}
         {ms && !ultima && resposta(0)}
         {ultima && !abertasAqui.length && !ms![ms!.length - 1].rascunho && !ms![ms!.length - 1].programada && visao !== "lixeira" && (
           <div className="pilulas">
-            <button type="button" className="contorno" onClick={() => c.responder("responder", ultima, id)}><Icone n="reply" />Responder</button>
-            {temOutros(ultima) && <button type="button" className="contorno" onClick={() => c.responder("responder-todos", ultima, id)}><Icone n="reply_all" />Responder a todos</button>}
-            <button type="button" className="contorno" onClick={() => c.responder("encaminhar", ultima, id)}><Icone n="forward" />Encaminhar</button>
+            <button type="button" className="contorno" onClick={() => c.responder("responder", ultima, id)}><Icone n="reply" />{tr("Responder")}</button>
+            {temOutros(ultima) && <button type="button" className="contorno" onClick={() => c.responder("responder-todos", ultima, id)}><Icone n="reply_all" />{tr("Responder a todos")}</button>}
+            <button type="button" className="contorno" onClick={() => c.responder("encaminhar", ultima, id)}><Icone n="forward" />{tr("Encaminhar")}</button>
           </div>
         )}
       </div></TemaLocal>
@@ -135,7 +139,7 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
   );
 }
 
-const lista = (ps: { nome: string; email: string }[], eu: string) => ps.map((p) => (p.email === eu || souEu(p.email) ? "mim" : p.nome || p.email)).join(", ");
+const lista = (ps: { nome: string; email: string }[], eu: string) => ps.map((p) => (p.email === eu || souEu(p.email) ? tr("mim") : p.nome || p.email)).join(", ");
 
 interface PropsMensagem { todos: boolean; responder: (modo: "responder" | "responder-todos" | "encaminhar") => void; estrela: () => void; acao: (a: string) => void; filtrar: () => void; imprimir: () => void; cancelar: () => void; focada: boolean }
 function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unica, spam, lixeira, todos, responder, estrela, acao, filtrar }: PropsMensagem & { m: Mensagem; eu: string; aberta: boolean; alternar: () => void; unica: boolean; spam: boolean; lixeira: boolean }) {
@@ -160,37 +164,37 @@ function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unic
     );
   }
   return (
-    <section id={"mensagem-" + m.id} className={"mensagem" + (focada ? " focada" : "")} aria-label={`Mensagem de ${nome}`}>
+    <section id={"mensagem-" + m.id} className={"mensagem" + (focada ? " focada" : "")} aria-label={tr`Mensagem de ${nome}`}>
       <Avatar nome={m.de.nome} email={m.de.email} />
       <div className="mensagem-topo" onClick={(e) => { if (!unica && !(e.target as HTMLElement).closest(".menu, button, a")) alternar(); }}>
-        <div className="de"><strong>{m.de.nome || m.de.email}</strong>{m.de.nome && <span className="endereco">&lt;{m.de.email}&gt;</span>}</div>
+        <div className="de"><strong>{m.de.nome || m.de.email}</strong>{m.de.nome && <span className="endereco">{"<"}{m.de.email}{">"}</span>}</div>
         <time dateTime={m.data} title={dataCompleta(m.data)}><span className="so-mesa">{dataMensagem(m.data)}</span><span className="so-movel">{dataLista(m.data)}</span></time>
         <span className="mensagem-acoes">
-          <button type="button" className={"redondo so-mesa estrela" + (m.estrela ? " ligada" : "")} aria-pressed={m.estrela} aria-label={m.estrela ? "Com estrela" : "Sem estrela"} onClick={estrela}><Icone n={m.estrela ? "star-fill" : "star"} /></button>
-          {!m.programada && <Botao n={padrao === "responder" ? "reply" : "reply_all"} dica={padrao === "responder" ? "Responder" : "Responder a todos"} onClick={() => responder(padrao)} />}
-          <Menu alinhar="direita" botao={(abrir) => <Botao n="more_vert" dica="Mais" onClick={abrir} />}>
+          <button type="button" className={"redondo so-mesa estrela" + (m.estrela ? " ligada" : "")} aria-pressed={m.estrela} aria-label={m.estrela ? tr("Com estrela") : tr("Sem estrela")} onClick={estrela}><Icone n={m.estrela ? "star-fill" : "star"} /></button>
+          {!m.programada && <Botao n={padrao === "responder" ? "reply" : "reply_all"} dica={padrao === "responder" ? tr("Responder") : tr("Responder a todos")} onClick={() => responder(padrao)} />}
+          <Menu alinhar="direita" botao={(abrir) => <Botao n="more_vert" dica={tr("Mais")} onClick={abrir} />}>
             {(fechar) => {
               const it = (n: string, t: string, f: () => void) => <button key={t} type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); f(); }}><Icone n={n} />{t}</button>;
-              return <>{!m.programada && <>{it("reply", "Responder", () => responder("responder"))}{todos && it("reply_all", "Responder a todos", () => responder("responder-todos"))}{it("forward", "Encaminhar", () => responder("encaminhar"))}<hr />
-                {it("filter_alt", "Filtrar mensagens assim", filtrar)}</>}{it("print", "Imprimir", imprimir)}{lixeira ? it("delete_forever", "Excluir definitivamente", () => acao("definitivo")) : it("delete", "Excluir esta mensagem", () => acao("lixeira"))}{it("mark_email_unread", "Marcar como não lida", () => acao("nao-lida"))}<hr />
-                <a role="menuitem" className="menu-item" href={`/original/${m.id}`} target="_blank" rel="noreferrer" onClick={fechar}><Icone n="code" />Mostrar original</a>
-                <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original?baixar=1`} download onClick={fechar}><Icone n="download" />Baixar mensagem</a></>;
+              return <>{!m.programada && <>{it("reply", tr("Responder"), () => responder("responder"))}{todos && it("reply_all", tr("Responder a todos"), () => responder("responder-todos"))}{it("forward", tr("Encaminhar"), () => responder("encaminhar"))}<hr />
+                {it("filter_alt", tr("Filtrar mensagens assim"), filtrar)}</>}{it("print", tr("Imprimir"), imprimir)}{lixeira ? it("delete_forever", tr("Excluir definitivamente"), () => acao("definitivo")) : it("delete", tr("Excluir esta mensagem"), () => acao("lixeira"))}{it("mark_email_unread", tr("Marcar como não lida"), () => acao("nao-lida"))}<hr />
+                <a role="menuitem" className="menu-item" href={`/original/${m.id}`} target="_blank" rel="noreferrer" onClick={fechar}><Icone n="code" />{tr("Mostrar original")}</a>
+                <a role="menuitem" className="menu-item" href={`/api/mensagens/${m.id}/original?baixar=1`} download onClick={fechar}><Icone n="download" />{tr("Baixar mensagem")}</a></>;
             }}
           </Menu>
         </span>
-        <Menu botao={(abrir) => <button type="button" className="para" onClick={abrir}>para {lista(m.para.length ? m.para : [{ nome: "destinatários ocultos", email: "" }], eu)}{m.cc.length > 0 && ", " + lista(m.cc, eu)}<Icone n="arrow_drop_down" t={16} /></button>}>
+        <Menu botao={(abrir) => <button type="button" className="para" onClick={abrir}>{tr("para")} {lista(m.para.length ? m.para : [{ nome: tr("destinatários ocultos"), email: "" }], eu)}{m.cc.length > 0 && ", " + lista(m.cc, eu)}<Icone n="arrow_drop_down" t={16} /></button>}>
           {() => <dl className="detalhes">
-            <dt>de:</dt><dd><strong>{m.de.nome}</strong> &lt;{m.de.email}&gt;</dd>
-            <dt>para:</dt><dd>{m.para.map((p) => p.nome ? `${p.nome} <${p.email}>` : p.email).join(", ") || "destinatários ocultos"}</dd>
-            {m.cc.length > 0 && <><dt>cc:</dt><dd>{m.cc.map((p) => p.nome ? `${p.nome} <${p.email}>` : p.email).join(", ")}</dd></>}
-            <dt>data:</dt><dd>{dataCompleta(m.data)}</dd><dt>assunto:</dt><dd>{m.assunto}</dd></dl>}
+            <dt>{tr("de:")}</dt><dd><strong>{m.de.nome}</strong> {"<"}{m.de.email}{">"}</dd>
+            <dt>{tr("para:")}</dt><dd>{m.para.map((p) => p.nome ? `${p.nome} <${p.email}>` : p.email).join(", ") || tr("destinatários ocultos")}</dd>
+            {m.cc.length > 0 && <><dt>{tr("cc:")}</dt><dd>{m.cc.map((p) => p.nome ? `${p.nome} <${p.email}>` : p.email).join(", ")}</dd></>}
+            <dt>{tr("data:")}</dt><dd>{dataCompleta(m.data)}</dd><dt>{tr("assunto:")}</dt><dd>{m.assunto}</dd></dl>}
         </Menu>
       </div>
       <div className="mensagem-corpo">
-        {m.programada && <p className="programada"><Icone n="schedule_send" /><span>{m.quando ? <>Envio programado para <strong>{dataProgramada(new Date(m.quando))}</strong></> : "A hora marcada passou e esta mensagem não foi enviada."}</span>
-          <button type="button" className="texto" onClick={cancelar}>{m.quando ? "Cancelar envio" : "Voltar para os rascunhos"}</button></p>}
-        {erro ? <p className="erro">{erro} <button type="button" className="texto" onClick={() => setVez(vez + 1)}>Tentar de novo</button></p>
-          : !corpo ? <div className="carregando" aria-label="Carregando" />
+        {m.programada && <p className="programada"><Icone n="schedule_send" /><span>{m.quando ? <>{tr("Envio programado para")} <strong>{dataProgramada(new Date(m.quando))}</strong></> : tr("A hora marcada passou e esta mensagem não foi enviada.")}</span>
+          <button type="button" className="texto" onClick={cancelar}>{m.quando ? tr("Cancelar envio") : tr("Voltar para os rascunhos")}</button></p>}
+        {erro ? <p className="erro">{erro} <button type="button" className="texto" onClick={() => setVez(vez + 1)}>{tr("Tentar de novo")}</button></p>
+          : !corpo ? <div className="carregando" aria-label={tr("Carregando")} />
           : <><Conteudo id={m.id} corpo={corpo} remetente={m.de.email} spam={spam} /><Anexos id={m.id} partes={corpo.partes.filter((p) => !p.embutida)} /></>}
       </div>
     </section>
@@ -202,16 +206,16 @@ function Anexos({ id, partes }: { id: number; partes: Parte[] }) {
   const as = partes.map((p): Arquivo => ({ url: `/api/mensagens/${id}/partes/${p.n}`, nome: p.nome, tipo: p.tipo, tamanho: p.tamanho }));
   return (
     <div className="anexos">
-      <h3>{as.length === 1 ? "1 anexo" : `${as.length} anexos`}{as.length > 1 && <a className="redondo" href={`/api/mensagens/${id}/anexos.zip`} download aria-label="Fazer o download de todos os anexos" data-dica="Fazer o download de todos"><Icone n="download" /></a>}</h3>
+      <h3>{as.length === 1 ? tr("1 anexo") : tr`${as.length} anexos`}{as.length > 1 && <a className="redondo" href={`/api/mensagens/${id}/anexos.zip`} download aria-label={tr("Fazer o download de todos os anexos")} data-dica={tr("Fazer o download de todos")}><Icone n="download" /></a>}</h3>
       <ul>{as.map((a, i) => (
         <li key={a.url} className="anexo">
-          <a className="anexo-abrir" href={a.url} title={a.nome} aria-label={`Ver ${a.nome}, ${tamanho(a.tamanho!)}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); verArquivos(as, i); }}>
+          <a className="anexo-abrir" href={a.url} title={a.nome} aria-label={tr`Ver ${a.nome}, ${tamanho(a.tamanho!)}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); verArquivos(as, i); }}>
             <Miniatura a={a} />
             <span className="anexo-sobre"><strong>{a.nome}</strong><small>{tamanho(a.tamanho!)}</small></span>
             <span className="anexo-pe"><Selo nome={a.nome} tipo={a.tipo} /><span>{a.nome}</span></span>
             <svg className="anexo-dobra" width="40" height="20" aria-hidden="true"><path className="sombra" d="M0 20L20 0V20z" /><path d="M20 0H40L20 20z" fill={tipoDeArquivo(a.nome, a.tipo)[1]} /></svg>
           </a>
-          <a className="redondo anexo-baixar" href={paraBaixar(a)} download={a.nome} aria-label={`Fazer o download de ${a.nome}`} data-dica="Fazer o download"><Icone n="download" /></a>
+          <a className="redondo anexo-baixar" href={paraBaixar(a)} download={a.nome} aria-label={tr`Fazer o download de ${a.nome}`} data-dica={tr("Fazer o download")}><Icone n="download" /></a>
         </li>
       ))}</ul>
     </div>
@@ -225,7 +229,7 @@ function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; re
     const r = corpoLimpo(corpo, id, imagens);
     const o = location.origin;
     const base = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${o}/api/ data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">`
-      + `<meta name="referrer" content="no-referrer"><style>html{overflow-y:hidden}body{margin:0;display:flow-root;font:14px/1.5 Roboto,Arial,sans-serif;color:#1f1f1f;overflow-wrap:anywhere}img{max-width:100%}a{color:#3b46c4}.tx{white-space:pre-wrap}.cit{color:#5f6368;border-left:2px solid #c9ccd6;padding-left:10px;margin-top:8px}summary{list-style:none;display:inline-block;margin-top:10px;padding:0 8px;border-radius:7px;background:#e8eaed;font-size:10px;line-height:14px;cursor:pointer}</style>`;
+      + "<meta name=\"referrer\" content=\"no-referrer\"><style>html{overflow-y:hidden}body{margin:0;display:flow-root;font:14px/1.5 Roboto,Arial,sans-serif;color:#1f1f1f;overflow-wrap:anywhere}img{max-width:100%}a{color:#3b46c4}.tx{white-space:pre-wrap}.cit{color:#5f6368;border-left:2px solid #c9ccd6;padding-left:10px;margin-top:8px}summary{list-style:none;display:inline-block;margin-top:10px;padding:0 8px;border-radius:7px;background:#e8eaed;font-size:10px;line-height:14px;cursor:pointer}</style>";
     return { doc: `<!doctype html><html><head><meta charset="utf-8">${base}</head><body>${r.html}</body></html>`, bloqueadas: r.bloqueadas };
   }, [corpo, imagens, id]);
 
@@ -258,11 +262,11 @@ function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; re
   return (
     <>
       {bloqueadas > 0 && (
-        <p className="imagens"><Icone n="image" /> As imagens de fora não são exibidas, para o remetente não saber que você abriu.{" "}
-          <button type="button" className="texto" onClick={() => { exibidas.add(id); setImagens(true); }}>Exibir agora</button>
-          {!spam && remetente && <button type="button" className="texto" onClick={() => { localStorage.setItem("hmail.imagens", JSON.stringify([...permitidos().add(remetente)])); setImagens(true); }}>Sempre exibir de {remetente}</button>}</p>
+        <p className="imagens"><Icone n="image" /> {tr("As imagens de fora não são exibidas, para o remetente não saber que você abriu.")}{" "}
+          <button type="button" className="texto" onClick={() => { exibidas.add(id); setImagens(true); }}>{tr("Exibir agora")}</button>
+          {!spam && remetente && <button type="button" className="texto" onClick={() => { localStorage.setItem("hmail.imagens", JSON.stringify([...permitidos().add(remetente)])); setImagens(true); }}>{tr("Sempre exibir de")} {remetente}</button>}</p>
       )}
-      <iframe ref={ref} className="conteudo-email" title="Conteúdo da mensagem" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={ajustar} />
+      <iframe ref={ref} className="conteudo-email" title={tr("Conteúdo da mensagem")} sandbox={"allow-same-origin allow-popups allow-popups-to-escape-sandbox"} srcDoc={doc} onLoad={ajustar} />
     </>
   );
 }

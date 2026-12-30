@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { api, ErroApi, type Anexo, type Composicao, type Pessoa } from "./api";
 import { textoDe } from "./citacao";
+import { tr, trServidor } from "./idioma";
 
 export type Modo = "nova" | "responder" | "responder-todos" | "encaminhar" | "rascunho";
 export interface Envio { chave: number; nome: string; tamanho: number; feito: number; erro?: string; anexo?: Anexo; cancelar?: () => void; pronto?: Promise<void> }
@@ -50,7 +51,7 @@ export class Escrita {
     this.relogio = setTimeout(() => this.salvar(), 1500);
   }
 
-  get titulo() { return this.assunto.trim() || (this.modo === "nova" || this.modo === "rascunho" ? "Nova mensagem" : "(sem assunto)"); }
+  get titulo() { return this.assunto.trim() || (this.modo === "nova" || this.modo === "rascunho" ? tr("Nova mensagem") : tr("(sem assunto)")); }
   get subindo() { return this.anexos.some((a) => !a.anexo && !a.erro); }
   get destinatarios() { return [...this.para, ...this.cc, ...this.cco]; }
   textoProprio() {
@@ -127,10 +128,10 @@ export class Escrita {
           let j: Anexo & { erro?: string } | undefined;
           try { j = JSON.parse(r.responseText); } catch { /* resposta de um intermediário */ }
           if (r.status === 200 && j) { const a = j; x.anexo = a; if (pronto) { antes.then(() => { pronto(a); ok(); }); return; } this.mudar({}); }
-          else { x.erro = j?.erro ?? "não foi possível enviar"; this.mostrar({}); }
+          else { x.erro = j?.erro ? trServidor(j.erro) : tr("não foi possível enviar"); this.mostrar({}); }
           ok();
         };
-        r.onerror = () => { x.erro = "sem conexão"; this.mostrar({}); ok(); };
+        r.onerror = () => { x.erro = tr("sem conexão"); this.mostrar({}); ok(); };
         x.cancelar = () => { r.abort(); ok(); };
         r.send(f);
       });

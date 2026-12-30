@@ -1,7 +1,9 @@
 import { useEscrever } from "./Compositor";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, ler, type Contato } from "./api";
+import { api, ler, type Contato, type Pessoa } from "./api";
+import { esquecerPessoas } from "./Destinatarios";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
+import { tr } from "./idioma";
 
 const novo: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "" };
 
@@ -12,30 +14,42 @@ export function Contatos({ avisar }: { avisar: (t: string) => void }) {
   const [filtro, setFiltro] = useState("");
   const [edita, setEdita] = useState<Contato>();
   const [apaga, setApaga] = useState<Contato>();
-  const carregar = useCallback(() => { setErro(""); ler<Contato[]>("/contatos").then(setCs, (e) => setErro(e.message)); }, []);
+  const [outros, setOutros] = useState<Pessoa[]>([]);
+  const carregar = useCallback(() => { setErro(""); esquecerPessoas(); ler<Contato[]>("/contatos").then(setCs, (e) => setErro(e.message)); ler<Pessoa[]>("/contatos/outros").then(setOutros, () => {}); }, []);
   useEffect(carregar, [carregar]);
-  const vistos = useMemo(() => {
-    const n = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-    return cs?.filter((c) => n([c.nome, c.empresa, ...c.emails, ...c.telefones].join(" ")).includes(n(filtro)));
-  }, [cs, filtro]);
+  const [vistos, deFora] = useMemo(() => {
+    const n = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), tem = new Set(cs?.flatMap((c) => c.emails.map((e) => e.toLowerCase())));
+    return [cs?.filter((c) => n([c.nome, c.empresa, ...c.emails, ...c.telefones].join(" ")).includes(n(filtro))),
+      outros.filter((p) => !tem.has(p.email) && n(p.nome + " " + p.email).includes(n(filtro))).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email))];
+  }, [cs, outros, filtro]);
+  const esquecer = (p: Pessoa) => api("DELETE", "/contatos/outros", { email: p.email }).then(carregar);
+  const juntar = async (p: Pessoa) => { try { await api("POST", "/contatos", { ...novo, nome: p.nome || p.email.split("@")[0], emails: [p.email], telefones: [] }); await esquecer(p); avisar(tr("Adicionado aos contatos.")); } catch (e) { avisar((e as Error).message); } };
   return (
     <div className="contatos">
-      <div className="barra"><h1>Contatos{cs ? ` (${cs.length})` : ""}</h1><span className="espaco" />
-        <input type="text" className="filtro" aria-label="Filtrar contatos" placeholder="Filtrar" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
-        <button type="button" className="cheio" onClick={() => setEdita(novo)}><Icone n="person_add" /><span className="so-mesa">Criar contato</span></button></div>
-      {erro ? <div className="vazio"><p>{erro}</p><button type="button" className="texto" onClick={carregar}>Tentar de novo</button></div>
-        : !vistos ? <div className="carregando" aria-label="Carregando" />
-        : !vistos.length ? <p className="vazio">{filtro ? "Nenhum contato encontrado." : "Nenhum contato ainda. Os contatos daqui são os mesmos do celular."}</p>
+      <div className="barra"><h1>{tr("Contatos")}{cs ? ` (${cs.length})` : ""}</h1><span className="espaco" />
+        <input type="text" className="filtro" aria-label={tr("Filtrar contatos")} placeholder={tr("Filtrar")} value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+        <button type="button" className="cheio" onClick={() => setEdita(novo)}><Icone n="person_add" /><span className="so-mesa">{tr("Criar contato")}</span></button></div>
+      {erro ? <div className="vazio"><p>{erro}</p><button type="button" className="texto" onClick={carregar}>{tr("Tentar de novo")}</button></div>
+        : !vistos ? <div className="carregando" aria-label={tr("Carregando")} />
+        : !vistos.length ? <p className="vazio">{filtro ? tr("Nenhum contato encontrado.") : tr("Nenhum contato ainda. Os contatos daqui são os mesmos do celular.")}</p>
         : <ul>{vistos.map((c) => (
           <li key={c.id}>
             <button type="button" className="contato" onClick={() => setEdita(c)}><Avatar nome={c.nome} email={c.emails[0] ?? c.nome} t={36} /><strong>{c.nome}</strong><span>{c.emails[0]}</span><span className="so-mesa">{c.telefones[0]}</span><span className="so-mesa">{[c.cargo, c.empresa].filter(Boolean).join(", ")}</span></button>
-            {c.emails[0] && <Botao n="mail" dica="Enviar e-mail" onClick={() => nova({ para: [{ nome: c.nome, email: c.emails[0] }] })} />}
-            <Botao n="delete" dica="Excluir contato" onClick={() => setApaga(c)} />
+            {c.emails[0] && <Botao n="mail" dica={tr("Enviar e-mail")} onClick={() => nova({ para: [{ nome: c.nome, email: c.emails[0] }] })} />}
+            <Botao n="delete" dica={tr("Excluir contato")} onClick={() => setApaga(c)} />
           </li>))}</ul>}
+      {deFora.length > 0 && <section className="outros-contatos">
+        <h2>{tr("Outros contatos (")}{deFora.length})</h2><p className="explica">{tr("Pessoas para quem você já escreveu. Elas completam o endereço quando você escreve, mas não vão para o celular.")}</p>
+        <ul>{deFora.map((p) => (
+          <li key={p.email}>
+            <button type="button" className="contato" onClick={() => nova({ para: [p] })}><Avatar nome={p.nome} email={p.email} t={36} /><strong>{p.nome || p.email.split("@")[0]}</strong><span>{p.email}</span></button>
+            <Botao n="person_add" dica={tr("Adicionar aos contatos")} onClick={() => juntar(p)} />
+            <Botao n="delete" dica={tr("Excluir de Outros contatos")} onClick={() => esquecer(p).then(() => avisar(tr("Excluído de Outros contatos.")), (e) => avisar(e.message))} />
+          </li>))}</ul></section>}
       {edita && <Editar c={edita} fechar={() => setEdita(undefined)} salvo={(t) => { setEdita(undefined); avisar(t); carregar(); }} />}
-      {apaga && <Dialogo titulo={`Excluir ${apaga.nome}?`} fechar={() => setApaga(undefined)}><p>O contato também sai do celular e dos outros programas.</p>
-        <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setApaga(undefined)}>Cancelar</button>
-          <button type="button" className="cheio" onClick={async () => { const c = apaga; setApaga(undefined); try { await api("DELETE", "/contatos/" + encodeURIComponent(c.id)); avisar("Contato excluído."); } catch (e) { avisar((e as Error).message); } carregar(); }}>Excluir</button></div></Dialogo>}
+      {apaga && <Dialogo titulo={tr`Excluir ${apaga.nome}?`} fechar={() => setApaga(undefined)}><p>{tr("O contato também sai do celular e dos outros programas.")}</p>
+        <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setApaga(undefined)}>{tr("Cancelar")}</button>
+          <button type="button" className="cheio" onClick={async () => { const c = apaga; setApaga(undefined); try { await api("DELETE", "/contatos/" + encodeURIComponent(c.id)); avisar(tr("Contato excluído.")); } catch (e) { avisar((e as Error).message); } carregar(); }}>{tr("Excluir")}</button></div></Dialogo>}
     </div>
   );
 }
@@ -47,22 +61,22 @@ function Editar({ c, fechar, salvo }: { c: Contato; fechar: () => void; salvo: (
   const varios = (k: "emails" | "telefones", nome: string, tipo: string) => (
     <fieldset><legend>{nome}</legend>{x[k].map((v, i) => (
       <div className="campo" key={i}><input type={tipo} aria-label={`${nome} ${i + 1}`} value={v} onChange={(e) => setX({ ...x, [k]: x[k].map((y, j) => (j === i ? e.target.value : y)) })} />
-        {i === x[k].length - 1 ? <Botao n="add" dica={`Mais um: ${nome.toLowerCase()}`} onClick={() => setX({ ...x, [k]: [...x[k], ""] })} /> : <Botao n="close" dica="Remover" onClick={() => setX({ ...x, [k]: x[k].filter((_, j) => j !== i) })} />}</div>))}</fieldset>
+        {i === x[k].length - 1 ? <Botao n="add" dica={tr`Mais um: ${nome.toLowerCase()}`} onClick={() => setX({ ...x, [k]: [...x[k], ""] })} /> : <Botao n="close" dica={tr("Remover")} onClick={() => setX({ ...x, [k]: x[k].filter((_, j) => j !== i) })} />}</div>))}</fieldset>
   );
   const um = (k: "nome" | "empresa" | "cargo", nome: string, foco = false) => (<div><label htmlFor={"c-" + k}>{nome}</label><div className="campo"><input id={"c-" + k} autoFocus={foco} value={x[k]} onChange={(e) => setX({ ...x, [k]: e.target.value })} /></div></div>);
   return (
-    <Dialogo titulo={c.id ? "Editar contato" : "Criar contato"} fechar={fechar}>
+    <Dialogo titulo={c.id ? tr("Editar contato") : tr("Criar contato")} fechar={fechar}>
       <form onSubmit={async (e) => {
         e.preventDefault();
         setIndo(true);
         const d = { ...x, emails: x.emails.filter((v) => v.trim()), telefones: x.telefones.filter((v) => v.trim()) };
-        try { await api(c.id ? "PUT" : "POST", "/contatos" + (c.id ? "/" + encodeURIComponent(c.id) : ""), d); salvo("Contato salvo."); } catch (z) { setErro((z as Error).message); setIndo(false); }
+        try { await api(c.id ? "PUT" : "POST", "/contatos" + (c.id ? "/" + encodeURIComponent(c.id) : ""), d); salvo(tr("Contato salvo.")); } catch (z) { setErro((z as Error).message); setIndo(false); }
       }}>
-        {um("nome", "Nome", true)}{varios("emails", "E-mail", "email")}{varios("telefones", "Telefone", "tel")}
-        <div className="duas">{um("empresa", "Empresa")}{um("cargo", "Cargo")}</div>
-        <label htmlFor="c-notas">Notas</label><div className="campo"><textarea id="c-notas" rows={3} value={x.notas} onChange={(e) => setX({ ...x, notas: e.target.value })} /></div>
+        {um("nome", tr("Nome"), true)}{varios("emails", "E-mail", "email")}{varios("telefones", tr("Telefone"), "tel")}
+        <div className="duas">{um("empresa", tr("Empresa"))}{um("cargo", tr("Cargo"))}</div>
+        <label htmlFor="c-notas">{tr("Notas")}</label><div className="campo"><textarea id="c-notas" rows={3} value={x.notas} onChange={(e) => setX({ ...x, notas: e.target.value })} /></div>
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>Cancelar</button><button className="cheio" disabled={indo}>Salvar</button></div>
+        <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>{tr("Cancelar")}</button><button className="cheio" disabled={indo}>{tr("Salvar")}</button></div>
       </form>
     </Dialogo>
   );

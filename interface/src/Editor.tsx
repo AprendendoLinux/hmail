@@ -1,14 +1,15 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 import { paraEditor } from "./citacao";
 import { Botao, Dialogo, Icone, Menu } from "./pecas";
+import { idioma, tr } from "./idioma";
 
 export interface EditorApi { cmd: (c: string, v?: string) => void; html: () => string; foco: (inicio?: boolean) => void; doc: () => Document | null; trocou: () => void }
 export type Estado = Record<string, boolean | string>;
 
 const LIGAVEIS = ["bold", "italic", "underline", "strikeThrough", "insertOrderedList", "insertUnorderedList", "justifyCenter", "justifyRight"];
-const FONTES: [string, string][] = [["Sem serifa", "Arial, Helvetica, sans-serif"], ["Com serifa", "times new roman, serif"], ["Largura fixa", "monospace"], ["Largo", "arial black, sans-serif"], ["Estreito", "arial narrow, sans-serif"],
-  ["Comic Sans MS", "comic sans ms, sans-serif"], ["Garamond", "garamond, times new roman, serif"], ["Georgia", "georgia, serif"], ["Tahoma", "tahoma, sans-serif"], ["Trebuchet MS", "trebuchet ms, sans-serif"], ["Verdana", "verdana, sans-serif"]];
-const TAMANHOS: [string, string, string][] = [["Pequeno", "1", "x-small"], ["Normal", "2", "small"], ["Grande", "4", "large"], ["Enorme", "6", "xx-large"]];
+const FONTES: [string, string][] = [[tr("Sem serifa"), "Arial, Helvetica, sans-serif"], [tr("Com serifa"), "times new roman, serif"], [tr("Largura fixa"), "monospace"], [tr("Largo"), "arial black, sans-serif"], [tr("Estreito"), "arial narrow, sans-serif"],
+  [tr("Comic Sans MS"), "comic sans ms, sans-serif"], [tr("Garamond"), "garamond, times new roman, serif"], [tr("Georgia"), "georgia, serif"], [tr("Tahoma"), "tahoma, sans-serif"], [tr("Trebuchet MS"), "trebuchet ms, sans-serif"], [tr("Verdana"), "verdana, sans-serif"]];
+const TAMANHOS: [string, string, string][] = [[tr("Pequeno"), "1", "x-small"], [tr("Normal"), "2", "small"], [tr("Grande"), "4", "large"], [tr("Enorme"), "6", "xx-large"]];
 const PALETA = ["#000000", "#444444", "#666666", "#999999", "#cccccc", "#eeeeee", "#f3f3f3", "#ffffff", "#ff0000", "#ff9900", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#9900ff", "#ff00ff",
   "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3", "#d0e0e3", "#cfe2f3", "#d9d2e9", "#ead1dc", "#e06666", "#f6b26b", "#ffd966", "#93c47d", "#76a5af", "#6fa8dc", "#8e7cc3", "#c27ba0",
   "#cc0000", "#e69138", "#f1c232", "#6aa84f", "#45818e", "#3d85c6", "#674ea7", "#a64d79", "#990000", "#b45f06", "#bf9000", "#38761d", "#134f5c", "#0b5394", "#351c75", "#741b47"];
@@ -50,7 +51,7 @@ export function Editor({ ref, inicial, rotulo, cresce, aoMudar, aoTecla, aoArqui
     f.current.aoEstado(e);
   };
 
-  const srcDoc = useMemo(() => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${location.origin}/api/ data: blob:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">`
+  const srcDoc = useMemo(() => `<!doctype html><html lang="${idioma}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${location.origin}/api/ data: blob:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">`
     + `<meta name="referrer" content="no-referrer"><style>html{height:100%}body{margin:0;padding:${cresce ? "2px 0 8px" : "10px 16px"};box-sizing:border-box;min-height:${cresce ? "110px" : "100%"};font:small/1.5 Arial,Helvetica,sans-serif;color:#222;outline:0;overflow-wrap:anywhere;${cresce ? "display:flow-root;" : ""}}img{max-width:100%}img[data-original]{max-width:none!important}img::selection{background:transparent}a{color:#15c}.gmail_signature{color:#666}p{margin:0 0 1em}</style></head>`
     + `<body contenteditable="true" role="textbox" aria-multiline="true" aria-label="${rotulo}" spellcheck="true">${inicial}</body></html>`, []); // eslint-disable-line -- o conteúdo inicial só vale na montagem
 
@@ -156,11 +157,11 @@ function Foto({ foto, quadro, cresce, soltar, mudou }: { foto: HTMLImageElement;
   };
   const largar = () => { if (puxada.current) { puxada.current = null; mudou(); } };
   const opcoes: [string, () => void][] = [
-    ["Pequeno", () => por(Math.min(foto.naturalWidth, PEQUENO * Math.min(1, foto.naturalWidth / foto.naturalHeight)))],
-    ["Melhor ajuste", () => por(ajuste(foto, quadro.current!, cresce))],
-    ["Tamanho original", () => por(foto.naturalWidth, true)],
-    ["Editar texto alternativo", () => setAlt(foto.alt)],
-    ["Remover", () => { quadro.current!.contentWindow!.focus(); escolher(foto); if (!foto.ownerDocument.execCommand("delete") || foto.isConnected) foto.remove(); soltar(); mudou(); }], // pelo comando, o Ctrl-Z traz de volta
+    [tr("Pequeno"), () => por(Math.min(foto.naturalWidth, PEQUENO * Math.min(1, foto.naturalWidth / foto.naturalHeight)))],
+    [tr("Melhor ajuste"), () => por(ajuste(foto, quadro.current!, cresce))],
+    [tr("Tamanho original"), () => por(foto.naturalWidth, true)],
+    [tr("Editar texto alternativo"), () => setAlt(foto.alt)],
+    [tr("Remover"), () => { quadro.current!.contentWindow!.focus(); escolher(foto); if (!foto.ownerDocument.execCommand("delete") || foto.isConnected) foto.remove(); soltar(); mudou(); }], // pelo comando, o Ctrl-Z traz de volta
   ];
   const longe = !cresce && (c.y + c.h < 0 || c.y > c.alt), topo = cresce ? c.y + c.h + 3 : Math.max(2, Math.min(c.y + c.h + 3, c.alt - 36));
   return (
@@ -170,15 +171,15 @@ function Foto({ foto, quadro, cresce, soltar, mudou }: { foto: HTMLImageElement;
           onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); puxada.current = { x: e.clientX, y: e.clientY, w: c.w, h: c.h }; }}
           onPointerMove={(e) => puxar(e, sx, sy)} onPointerUp={largar} onPointerCancel={largar} />)}
       </div>
-      {!longe && <div className="barra-foto" role="toolbar" aria-label="Opções da imagem" ref={barra} style={{ left: Math.max(2, Math.min(c.x, c.larg - c.barra - 4)), top: topo }} onMouseDown={(e) => e.preventDefault()}>
+      {!longe && <div className="barra-foto" role="toolbar" aria-label={tr("Opções da imagem")} ref={barra} style={{ left: Math.max(2, Math.min(c.x, c.larg - c.barra - 4)), top: topo }} onMouseDown={(e) => e.preventDefault()}>
         {opcoes.map(([t, fz]) => <button key={t} type="button" onClick={fz}>{t}</button>)}
       </div>}
       {alt !== undefined && (
-        <Dialogo titulo="Editar texto alternativo" fechar={() => setAlt(undefined)}>
+        <Dialogo titulo={tr("Editar texto alternativo")} fechar={() => setAlt(undefined)}>
           <form onSubmit={(e) => { e.preventDefault(); foto.alt = alt.trim(); setAlt(undefined); mudou(); }}>
-            <p>Descreva a imagem para quem usa leitor de tela ou recebe a mensagem com as imagens bloqueadas.</p>
-            <label htmlFor="texto-alt">Texto alternativo</label><div className="campo"><input id="texto-alt" autoFocus maxLength={500} value={alt} onChange={(e) => setAlt(e.target.value)} /></div>
-            <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setAlt(undefined)}>Cancelar</button><button className="cheio">Aplicar</button></div>
+            <p>{tr("Descreva a imagem para quem usa leitor de tela ou recebe a mensagem com as imagens bloqueadas.")}</p>
+            <label htmlFor="texto-alt">{tr("Texto alternativo")}</label><div className="campo"><input id="texto-alt" autoFocus maxLength={500} value={alt} onChange={(e) => setAlt(e.target.value)} /></div>
+            <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setAlt(undefined)}>{tr("Cancelar")}</button><button className="cheio">{tr("Aplicar")}</button></div>
           </form>
         </Dialogo>
       )}
@@ -190,32 +191,32 @@ function Foto({ foto, quadro, cresce, soltar, mudou }: { foto: HTMLImageElement;
 export function BarraFormatar({ ed, estado }: { ed: EditorApi | null; estado: Estado }) {
   const [alvo, setAlvo] = useState<"foreColor" | "hiliteColor">("foreColor");
   const b = (c: string, n: string, dica: string) => <Botao key={c} n={n} dica={dica} t={18} className={estado[c] ? "ligado" : ""} onClick={() => ed?.cmd(c)} />;
-  const fonte = FONTES.find(([, v]) => String(estado.fonte ?? "").startsWith(v.split(",")[0].toLowerCase()))?.[0] ?? "Sem serifa";
+  const fonte = FONTES.find(([, v]) => String(estado.fonte ?? "").startsWith(v.split(",")[0].toLowerCase()))?.[0] ?? tr("Sem serifa");
   return (
-    <div className="barra-formatar" role="toolbar" aria-label="Formatação" onMouseDown={(e) => e.preventDefault()}>
-      {b("undo", "undo", "Desfazer (Ctrl-Z)")}{b("redo", "redo", "Refazer (Ctrl-Y)")}<i />
-      <Menu alinhar="esquerda cima" botao={(abrir) => <button type="button" className="fonte" aria-label="Fonte" onClick={abrir}><span>{fonte}</span><Icone n="arrow_drop_down" t={16} /></button>}>
+    <div className="barra-formatar" role="toolbar" aria-label={tr("Formatação")} onMouseDown={(e) => e.preventDefault()}>
+      {b("undo", "undo", tr("Desfazer (Ctrl-Z)"))}{b("redo", "redo", tr("Refazer (Ctrl-Y)"))}<i />
+      <Menu alinhar="esquerda cima" botao={(abrir) => <button type="button" className="fonte" aria-label={tr("Fonte")} onClick={abrir}><span>{fonte}</span><Icone n="arrow_drop_down" t={16} /></button>}>
         {(fechar) => FONTES.map(([n, v]) => <button key={n} type="button" role="menuitem" className="menu-item" style={{ fontFamily: v }} onClick={() => { fechar(); ed?.cmd("fontName", v); }}>{n}{n === fonte && <Icone n="check" t={16} />}</button>)}
       </Menu>
-      <Menu alinhar="esquerda cima" botao={(abrir) => <Botao n="format_size" dica="Tamanho" t={18} className="com-seta" onClick={abrir} />}>
+      <Menu alinhar="esquerda cima" botao={(abrir) => <Botao n="format_size" dica={tr("Tamanho")} t={18} className="com-seta" onClick={abrir} />}>
         {(fechar) => TAMANHOS.map(([n, v, css]) => <button key={n} type="button" role="menuitem" className="menu-item" style={{ fontSize: css }} onClick={() => { fechar(); ed?.cmd("fontSize", v); }}>{n}{(estado.tamanho || "2") === v && <Icone n="check" t={16} />}</button>)}
       </Menu><i />
-      {b("bold", "format_bold", "Negrito (Ctrl-B)")}{b("italic", "format_italic", "Itálico (Ctrl-I)")}{b("underline", "format_underlined", "Sublinhado (Ctrl-U)")}
-      <Menu alinhar="esquerda cima" botao={(abrir) => <Botao n="format_color_text" dica="Cor do texto" t={18} className="com-seta" onClick={abrir} />}>
+      {b("bold", "format_bold", tr("Negrito (Ctrl-B)"))}{b("italic", "format_italic", tr("Itálico (Ctrl-I)"))}{b("underline", "format_underlined", tr("Sublinhado (Ctrl-U)"))}
+      <Menu alinhar="esquerda cima" botao={(abrir) => <Botao n="format_color_text" dica={tr("Cor do texto")} t={18} className="com-seta" onClick={abrir} />}>
         {(fechar) => (
           <div className="paleta">
-            <div role="tablist">{([["foreColor", "Cor do texto"], ["hiliteColor", "Cor de fundo"]] as const).map(([a, t]) => <button key={a} type="button" role="tab" aria-selected={alvo === a} onClick={() => setAlvo(a)}>{t}</button>)}</div>
+            <div role="tablist">{([["foreColor", tr("Cor do texto")], ["hiliteColor", tr("Cor de fundo")]] as const).map(([a, t]) => <button key={a} type="button" role="tab" aria-selected={alvo === a} onClick={() => setAlvo(a)}>{t}</button>)}</div>
             <div className="paleta-cores">{PALETA.map((c) => <button key={c} type="button" aria-label={c} title={c} style={{ background: c }} onClick={() => { fechar(); ed?.cmd(alvo, c); }} />)}</div>
           </div>
         )}
       </Menu><i />
-      <Menu alinhar="esquerda cima" botao={(abrir) => <Botao n={estado.justifyCenter ? "format_align_center" : estado.justifyRight ? "format_align_right" : "format_align_left"} dica="Alinhar" t={18} className="com-seta" onClick={abrir} />}>
-        {(fechar) => <div className="em-linha">{([["justifyLeft", "format_align_left", "Alinhar à esquerda"], ["justifyCenter", "format_align_center", "Centralizar"], ["justifyRight", "format_align_right", "Alinhar à direita"]] as const).map(([c, n, d]) => <Botao key={c} n={n} dica={d} t={18} onClick={() => { fechar(); ed?.cmd(c); }} />)}</div>}
+      <Menu alinhar="esquerda cima" botao={(abrir) => <Botao n={estado.justifyCenter ? "format_align_center" : estado.justifyRight ? "format_align_right" : "format_align_left"} dica={tr("Alinhar")} t={18} className="com-seta" onClick={abrir} />}>
+        {(fechar) => <div className="em-linha">{([["justifyLeft", "format_align_left", tr("Alinhar à esquerda")], ["justifyCenter", "format_align_center", tr("Centralizar")], ["justifyRight", "format_align_right", tr("Alinhar à direita")]] as const).map(([c, n, d]) => <Botao key={c} n={n} dica={d} t={18} onClick={() => { fechar(); ed?.cmd(c); }} />)}</div>}
       </Menu>
-      {b("insertOrderedList", "format_list_numbered", "Lista numerada (Ctrl-Shift-7)")}{b("insertUnorderedList", "format_list_bulleted", "Lista com marcadores (Ctrl-Shift-8)")}
-      {b("outdent", "format_indent_decrease", "Diminuir recuo (Ctrl-[)")}{b("indent", "format_indent_increase", "Aumentar recuo (Ctrl-])")}
-      <Botao n="format_quote" dica="Citação (Ctrl-Shift-9)" t={18} onClick={() => ed && citar(ed)} />
-      {b("strikeThrough", "strikethrough_s", "Tachado (Alt-Shift-5)")}{b("removeFormat", "format_clear", "Remover formatação (Ctrl-\\)")}
+      {b("insertOrderedList", "format_list_numbered", tr("Lista numerada (Ctrl-Shift-7)"))}{b("insertUnorderedList", "format_list_bulleted", tr("Lista com marcadores (Ctrl-Shift-8)"))}
+      {b("outdent", "format_indent_decrease", tr("Diminuir recuo (Ctrl-[)"))}{b("indent", "format_indent_increase", tr("Aumentar recuo (Ctrl-])"))}
+      <Botao n="format_quote" dica={tr("Citação (Ctrl-Shift-9)")} t={18} onClick={() => ed && citar(ed)} />
+      {b("strikeThrough", "strikethrough_s", tr("Tachado (Alt-Shift-5)"))}{b("removeFormat", "format_clear", tr("Remover formatação (Ctrl-\\)"))}
     </div>
   );
 }

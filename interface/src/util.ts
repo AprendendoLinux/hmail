@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { incluiDescarte } from "./consulta";
 import { souEu } from "./avatares";
 import type { Etiqueta, Pasta, Pessoa } from "./api";
+import { ingles, tr, local } from "./idioma";
 
-const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
-const diaMes = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
-const curta = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-const longa = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const HORA = ingles ? "numeric" : "2-digit"; // 6:51 AM, 06:51
+const hora = new Intl.DateTimeFormat(local, { hour: HORA, minute: "2-digit" });
+const diaMes = new Intl.DateTimeFormat(local, { day: "numeric", month: "short" });
+const curta = new Intl.DateTimeFormat(local, { day: "2-digit", month: "2-digit", year: "numeric" });
+const longa = new Intl.DateTimeFormat(local, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: HORA, minute: "2-digit" });
 
 /** Hora se for hoje, "25 de dez." no mesmo ano, senão a data. */
 export function dataLista(iso: string) {
@@ -18,26 +20,26 @@ export function dataLista(iso: string) {
 export const dataCompleta = (iso: string) => longa.format(new Date(iso));
 export function dataMensagem(iso: string) {
   const min = Math.round((Date.now() - +new Date(iso)) / 60000);
-  const rel = min < 1 ? "agora" : min < 60 ? `há ${min} min` : min < 1440 ? `há ${Math.floor(min / 60)} h` : min < 14400 ? `há ${Math.floor(min / 1440)} ${min < 2880 ? "dia" : "dias"}` : "";
+  const rel = min < 1 ? tr("agora") : min < 60 ? tr`há ${min} min` : min < 1440 ? tr`há ${Math.floor(min / 60)} h` : min < 14400 ? tr`há ${Math.floor(min / 1440)} ${min < 2880 ? tr("dia") : tr("dias")}` : "";
   return dataCompleta(iso) + (rel ? ` (${rel})` : "");
 }
 
-const horaMarcada = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const horaMarcadaLonga = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const marcadaCurta = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const horaMarcada = new Intl.DateTimeFormat(local, { weekday: "short", day: "numeric", month: "short", hour: HORA, minute: "2-digit" });
+const horaMarcadaLonga = new Intl.DateTimeFormat(local, { day: "numeric", month: "short", year: "numeric", hour: HORA, minute: "2-digit" });
+const marcadaCurta = new Intl.DateTimeFormat(local, { day: "numeric", month: "short", hour: HORA, minute: "2-digit" });
 /** "ter., 29 de dez., 08:00"; em outro ano, com o ano. */
 export const dataProgramada = (d: Date) => (d.getFullYear() === new Date().getFullYear() ? horaMarcada : horaMarcadaLonga).format(d);
-export function dataProgramadaCurta(iso: string) { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? "hoje, " + hora.format(d) : d.getFullYear() === new Date().getFullYear() ? marcadaCurta.format(d) : `${curta.format(d)} ${hora.format(d)}`; }
+export function dataProgramadaCurta(iso: string) { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? tr("hoje,") + " " + hora.format(d) : d.getFullYear() === new Date().getFullYear() ? marcadaCurta.format(d) : `${curta.format(d)} ${hora.format(d)}`; }
 
 export function tamanho(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1048576) return `${Math.round(n / 1024)} KB`;
-  return `${(n / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+  return `${(n / 1048576).toLocaleString(local, { maximumFractionDigits: 1 })} MB`;
 }
 
 export const FUSO = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
-export const nomeDe = (p: Pessoa, eu: string) => (p.email === eu || souEu(p.email) ? "eu" : p.nome || p.email.split("@")[0] || "(sem remetente)");
+export const nomeDe = (p: Pessoa, eu: string) => (p.email === eu || souEu(p.email) ? tr("eu") : p.nome || p.email.split("@")[0] || tr("(sem remetente)"));
 export const primeiroNome = (n: string) => n.split(/\s+/)[0];
 
 /** Cor estável por pessoa, para o círculo com a inicial. */
@@ -48,7 +50,7 @@ export function corPessoa(s: string) {
 }
 
 export const nomesPapel: Record<string, string> = {
-  entrada: "Caixa de entrada", enviados: "Enviados", rascunhos: "Rascunhos", programados: "Programados", spam: "Spam", lixeira: "Lixeira", arquivo: "Arquivo",
+  entrada: tr("Caixa de entrada"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), spam: tr("Spam"), lixeira: tr("Lixeira"), arquivo: ingles ? "Archive" : "Arquivo",
 };
 export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];

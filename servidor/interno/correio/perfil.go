@@ -38,6 +38,26 @@ type Preferencias struct {
 	Remetentes         []Pessoa     `json:"remetentes"`
 	RemetentePadrao    string       `json:"remetentePadrao"`  // vazio é o da própria conta
 	ResponderDoMesmo   bool         `json:"responderDoMesmo"` // com o endereço que recebeu
+	Idioma             string       `json:"idioma"`           // pt-BR | en; vazio acompanha o navegador
+	Pagina             int          `json:"pagina"`           // conversas por página
+	EnviarArquivar     bool         `json:"enviarArquivar"`   // o botão "Enviar e arquivar" nas respostas
+	MarcarLida         int          `json:"marcarLida"`       // no painel de leitura: segundos até a conversa contar como lida; -1 é nunca
+	BotoesTexto        bool         `json:"botoesTexto"`      // a barra de ações com palavras, em vez de ícones
+	GuardarContatos    bool         `json:"guardarContatos"`  // quem recebe uma mensagem entra em Outros contatos
+	Ferias             Ferias       `json:"ferias"`
+}
+
+// Ferias é a resposta automática. Quem responde é o próprio mailcow, na entrega.
+type Ferias struct {
+	Ativa      bool   `json:"ativa"`
+	Inicio     string `json:"inicio"` // AAAA-MM-DD, no fuso da pessoa
+	Fim        string `json:"fim"`    // o último dia; vazio é sem fim
+	Assunto    string `json:"assunto"`
+	HTML       string `json:"html"`
+	Texto      string `json:"texto"`
+	Simples    bool   `json:"simples"`
+	SoContatos bool   `json:"soContatos"`
+	Fuso       string `json:"fuso"`
 }
 
 // Visual é o que fica por trás de tudo: um tema do Hmail ou uma foto da pessoa.
@@ -50,7 +70,8 @@ type Visual struct {
 var fundoValido = regexp.MustCompile(`^(|[a-z][a-z-]{1,30}|foto:[0-9a-f]{12})$`)
 
 func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
-	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true}
+	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true,
+		Pagina: 50, MarcarLida: 3, GuardarContatos: true}
 	var j []byte
 	var agrupar bool
 	var nome string
@@ -78,6 +99,9 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 		return ErrPedido("tema desconhecido")
 	}
 	if !slices.Contains([]string{"padrao", "normal", "compacta"}, p.Densidade) || !slices.Contains([]string{"sem", "direita", "abaixo"}, p.Leitura) {
+		return ErrPedido("opção desconhecida")
+	}
+	if !slices.Contains([]string{"", "pt-BR", "en"}, p.Idioma) || !slices.Contains([]int{10, 15, 20, 25, 50, 100}, p.Pagina) || !slices.Contains([]int{-1, 0, 1, 3, 20}, p.MarcarLida) {
 		return ErrPedido("opção desconhecida")
 	}
 	if err := p.Caixa.conferir(); err != nil {

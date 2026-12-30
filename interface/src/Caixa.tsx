@@ -20,23 +20,25 @@ import type { EstadoPainel } from "./Pesquisa";
 import { usaImportancia, vistas, textoDaVisao, visaoDoTexto } from "./caixa";
 import { Rapidas } from "./Rapidas";
 import { Divisoria } from "./Divisoria";
+import { FaixaFerias, feriasAgora } from "./Ferias";
 import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
+import { tr, local, trServidor, usarIdioma } from "./idioma";
 
 export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
 export interface Pergunta { titulo: string; texto: string; botao: string; sim: () => void }
 interface Aviso { texto: string; desfazer?: () => Promise<unknown>; acao?: { texto: string; ir: () => void }; ms?: number; n: number }
 
 const feitos: Record<string, [string, string]> = {
-  arquivar: ["Conversa arquivada.", "conversas arquivadas."],
-  lixeira: ["Conversa movida para a lixeira.", "conversas movidas para a lixeira."],
-  spam: ["Conversa marcada como spam.", "conversas marcadas como spam."],
-  "nao-spam": ["Conversa movida para a Caixa de entrada.", "conversas movidas para a Caixa de entrada."],
-  entrada: ["Conversa movida para a Caixa de entrada.", "conversas movidas para a Caixa de entrada."],
-  "nao-lida": ["Conversa marcada como não lida.", "conversas marcadas como não lidas."],
-  definitivo: ["Conversa excluída definitivamente.", "conversas excluídas definitivamente."],
-  lida: ["Conversa marcada como lida.", "conversas marcadas como lidas."],
-  importante: ["Conversa marcada como importante.", "conversas marcadas como importantes."],
-  "nao-importante": ["Conversa marcada como não importante.", "conversas marcadas como não importantes."],
+  arquivar: [tr("Conversa arquivada."), tr("conversas arquivadas.")],
+  lixeira: [tr("Conversa movida para a lixeira."), tr("conversas movidas para a lixeira.")],
+  spam: [tr("Conversa marcada como spam."), tr("conversas marcadas como spam.")],
+  "nao-spam": [tr("Conversa movida para a Caixa de entrada."), tr("conversas movidas para a Caixa de entrada.")],
+  entrada: [tr("Conversa movida para a Caixa de entrada."), tr("conversas movidas para a Caixa de entrada.")],
+  "nao-lida": [tr("Conversa marcada como não lida."), tr("conversas marcadas como não lidas.")],
+  definitivo: [tr("Conversa excluída definitivamente."), tr("conversas excluídas definitivamente.")],
+  lida: [tr("Conversa marcada como lida."), tr("conversas marcadas como lidas.")],
+  importante: [tr("Conversa marcada como importante."), tr("conversas marcadas como importantes.")],
+  "nao-importante": [tr("Conversa marcada como não importante."), tr("conversas marcadas como não importantes.")],
 };
 const somem: Record<string, (v: string) => boolean> = {
   arquivar: (v) => v === "entrada", lixeira: () => true, spam: () => true,
@@ -80,15 +82,15 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   useEffect(() => ligarAtalhos(pref.atalhos), [pref.atalhos]);
 
   const correio = rota.tela === "correio" ? rota : null;
-  const partes = useMemo(() => (correio ? vistas(correio.visao, correio.busca, correio.pagina, pref.caixa, pastas) : []), [correio, pref.caixa, pastas]);
+  const partes = useMemo(() => (correio ? vistas(correio.visao, correio.busca, correio.pagina, pref.caixa, pastas, pref.pagina) : []), [correio, pref.caixa, pastas, pref.pagina]);
   const chave = correio ? `${individual}|${partes.map((v) => v.params).join("|")}` : "";
   const tela = correio ? `${correio.visao}|${correio.busca}|${correio.pagina}` : "";
 
   const gravarPref = useCallback(async (p: Partial<Preferencias>) => {
     setPref((x) => ({ ...x, ...p }));
-    try { await api("PUT", "/preferencias", p); return true; } catch (e) { avisar((e as Error).message); lerEu(); return false; }
+    try { await api("PUT", "/preferencias", p); if (p.idioma !== undefined) usarIdioma(p.idioma); return true; } catch (e) { avisar((e as Error).message); lerEu(); return false; }
   }, [avisar, lerEu]);
-  const escrever = useControle({ eu, pref, avisar, gravarPref, individual, conversaAberta: correio?.conversa ?? 0 });
+  const escrever = useControle({ eu, pref, avisar, gravarPref, individual, conversaAberta: correio?.conversa ?? 0, arquivar: (id) => arquivarConversa(id) });
   const ctl = useRef(escrever);
   ctl.current = escrever;
 
@@ -136,8 +138,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       else if (e.tipo === "preferencias") lerEu();
       else if (e.tipo === "enviada") ctl.current.enviada(e.envio ?? "");
       else if (e.tipo === "falha-envio") { setAviso(undefined); ctl.current.conferirFalhas(); }
-      else if (e.tipo === "aplicando") avisar(`Aplicando o filtro: ${e.feito?.toLocaleString("pt-BR")} de ${e.total?.toLocaleString("pt-BR")} mensagens.`);
-      else if (e.tipo === "aplicado") avisar(e.erro ?? `Filtro aplicado a ${(e.total ?? 0).toLocaleString("pt-BR")} ${e.total === 1 ? "mensagem" : "mensagens"}.`);
+      else if (e.tipo === "aplicando") avisar(tr`Aplicando o filtro: ${e.feito?.toLocaleString(local)} de ${e.total?.toLocaleString(local)} mensagens.`);
+      else if (e.tipo === "aplicado") avisar(e.erro ? trServidor(e.erro) : tr`Filtro aplicado a ${(e.total ?? 0).toLocaleString(local)} ${e.total === 1 ? tr("mensagem") : tr("mensagens")}.`);
       else if (e.tipo === "sair") saiu();
     };
     return () => { es.close(); clearTimeout(t); };
@@ -145,23 +147,23 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
 
   const entrada = pastas.find((p) => p.papel === "entrada");
   const tituloVisao = useMemo(() => {
-    if (!correio) return rota.tela === "contatos" ? "Contatos" : "Configurações";
-    if (correio.busca) return `Resultados para “${correio.busca}”`;
-    const fixos: Record<string, string> = { entrada: "Caixa de entrada", estrela: "Com estrela", importante: "Importante", enviados: "Enviados", rascunhos: "Rascunhos", programados: "Programados", todos: "Todos os e-mails", spam: "Spam", lixeira: "Lixeira" };
+    if (!correio) return rota.tela === "contatos" ? tr("Contatos") : tr("Configurações");
+    if (correio.busca) return tr`Resultados para “${correio.busca}”`;
+    const fixos: Record<string, string> = { entrada: tr("Caixa de entrada"), estrela: tr("Com estrela"), importante: tr("Importante"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), todos: tr("Todos os e-mails"), spam: tr("Spam"), lixeira: tr("Lixeira") };
     const p = pastas.find((x) => "marcador:" + x.id === correio.visao);
-    return fixos[correio.visao] ?? (p ? rotulo(p) : "Marcador");
+    return fixos[correio.visao] ?? (p ? rotulo(p) : tr("Marcador"));
   }, [correio, rota.tela, pastas]);
   useEffect(() => {
     const n = correio?.visao === "entrada" && entrada?.naoLidas ? ` (${entrada.naoLidas})` : "";
     document.title = `${tituloVisao}${n} - ${eu} - Hmail`;
   }, [tituloVisao, entrada?.naoLidas, eu, correio?.visao]);
 
-  const o1 = individual ? "mensagem" : "conversa", oN = individual ? "mensagens" : "conversas";
+  const o1 = individual ? tr("mensagem") : tr("conversa"), oN = individual ? tr("mensagens") : tr("conversas");
   const agir: Agir = async (cs, acao, marcador = 0) => {
     if (!correio || !cs.length) return;
     if (acao === "definitivo") {
-      setPergunta({ titulo: "Excluir definitivamente", botao: "Excluir", sim: () => mandarAcao(cs, acao, marcador),
-        texto: cs.length > 1 ? `Excluir ${cs.length} ${oN}? Não dá para desfazer.` : `Excluir “${cs[0].assunto || "(sem assunto)"}”? Não dá para desfazer.` });
+      setPergunta({ titulo: tr("Excluir definitivamente"), botao: tr("Excluir"), sim: () => mandarAcao(cs, acao, marcador),
+        texto: cs.length > 1 ? tr`Excluir ${cs.length} ${oN}? Não dá para desfazer.` : tr`Excluir “${cs[0].assunto || tr("(sem assunto)")}”? Não dá para desfazer.` });
       return;
     }
     await mandarAcao(cs, acao, marcador);
@@ -183,12 +185,20 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       return;
     }
     const frase = feitos[acao] && (cs.length > 1 ? `${cs.length} ${feitos[acao][1]}` : feitos[acao][0]);
-    const texto = individual ? frase?.replace("Conversa", "Mensagem").replace("conversas", "mensagens") : frase;
+    const texto = individual ? frase?.replace(tr("Conversa"), tr("Mensagem")).replace(tr("conversas"), tr("mensagens")) : frase;
     const p = pastas.find((x) => x.id === marcador), quantas = cs.length > 1 ? `${cs.length} ${oN}` : o1[0].toUpperCase() + o1.slice(1);
     const volta = antes.length ? () => api("POST", "/acoes/desfazer", { antes }) : undefined;
-    if (acao === "mover") avisar(`${quantas} ${cs.length > 1 ? "movidas" : "movida"} para ${marcador ? `“${p?.nome}”` : "a Caixa de entrada"}.`, volta);
-    else if (acao === "marcar" || acao === "desmarcar") avisar(acao === "marcar" ? `Marcador “${p?.nome}” aplicado.` : `Marcador “${p?.nome}” removido.`, volta);
+    if (acao === "mover") avisar(tr`${quantas} ${cs.length > 1 ? tr("movidas") : tr("movida")} para ${marcador ? `“${p?.nome}”` : tr("a Caixa de entrada")}.`, volta);
+    else if (acao === "marcar" || acao === "desmarcar") avisar(acao === "marcar" ? tr`Marcador “${p?.nome}” aplicado.` : tr`Marcador “${p?.nome}” removido.`, volta);
     else if (texto && acao !== "lida") avisar(texto, volta);
+  }
+
+  /** "Enviar e arquivar": volta para a lista e devolve como desfazer. */
+  async function arquivarConversa(id: number) {
+    const aberta = location.hash;
+    const { antes } = await api<{ antes: Antes[] | null }>("POST", "/acoes", { conversas: [id], individual, acao: "arquivar", visao: correio?.visao ?? "todos", marcador: 0 });
+    if (correio?.conversa === id) location.hash = linkRota(correio.visao, correio.busca, correio.pagina);
+    return async () => { if (antes?.length) await api("POST", "/acoes/desfazer", { antes }); location.hash = aberta; await new Promise((r) => setTimeout(r, 50)); };
   }
 
   /** Leva para um item do menu lateral, ao soltar ou pelo "Mover para". */
@@ -200,11 +210,11 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     agir(cs, destino);
   };
   const esvaziar = () => {
-    const n = listas?.[0]?.total ?? 0, visao = correio?.visao, spam = visao === "spam", onde = spam ? "do Spam" : "da Lixeira";
-    setPergunta({ titulo: spam ? "Excluir todo o spam" : "Esvaziar a lixeira", botao: spam ? "Excluir" : "Esvaziar", texto: `${n === 1 ? `A única ${o1} ${onde} será excluída` : `As ${n.toLocaleString("pt-BR")} ${oN} ${onde} serão excluídas`} definitivamente. Não dá para desfazer.`,
+    const n = listas?.[0]?.total ?? 0, visao = correio?.visao, spam = visao === "spam", onde = spam ? tr("do Spam") : tr("da Lixeira");
+    setPergunta({ titulo: spam ? tr("Excluir todo o spam") : tr("Esvaziar a lixeira"), botao: spam ? tr("Excluir") : tr("Esvaziar"), texto: tr`${n === 1 ? tr`A única ${o1} ${onde} será excluída` : tr`As ${n.toLocaleString(local)} ${oN} ${onde} serão excluídas`} definitivamente. Não dá para desfazer.`,
       sim: async () => {
-        avisar(spam ? "Excluindo o spam..." : "Esvaziando a lixeira...", undefined, { ms: 300000 });
-        try { await api("POST", "/esvaziar/" + visao); avisar(spam ? "Todo o spam foi excluído." : "A lixeira foi esvaziada."); } catch (e) { avisar((e as Error).message); }
+        avisar(spam ? tr("Excluindo o spam...") : tr("Esvaziando a lixeira..."), undefined, { ms: 300000 });
+        try { await api("POST", "/esvaziar/" + visao); avisar(spam ? tr("Todo o spam foi excluído.") : tr("A lixeira foi esvaziada.")); } catch (e) { avisar((e as Error).message); }
         atual.current();
       } });
   };
@@ -212,7 +222,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   async function desfazer() {
     const d = aviso?.desfazer;
     setAviso(undefined);
-    try { const r = await d?.(); avisar(typeof r === "string" ? r : "Ação desfeita."); } catch (e) { avisar((e as Error).message); }
+    try { const r = await d?.(); avisar(typeof r === "string" ? r : tr("Ação desfeita.")); } catch (e) { avisar((e as Error).message); }
   }
 
   const irPara = (h: string) => () => { location.hash = h; };
@@ -233,7 +243,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     setPainel({ busca: es.length ? `${campo}:${es.length > 1 ? `(${es.join(" OR ")})` : es[0]}` : "", passo: "criterios" });
   };
   async function mudarPref(p: Partial<Preferencias>) {
-    if (await gravarPref(p) && p.agrupar !== undefined) avisar(p.agrupar ? "As mensagens agora aparecem agrupadas por conversa." : "As mensagens agora aparecem uma por linha.");
+    if (await gravarPref(p) && p.agrupar !== undefined) avisar(p.agrupar ? tr("As mensagens agora aparecem agrupadas por conversa.") : tr("As mensagens agora aparecem uma por linha."));
   }
 
   // Um rascunho avulso abre na janela de escrever; o de uma conversa, dentro dela.
@@ -255,21 +265,22 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
 
   return (
     <Escrever value={escrever}>
-    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas ? " com-rapidas" : "") + " densidade-" + pref.densidade}>
+    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas ? " com-rapidas" : "") + " densidade-" + pref.densidade + (feriasAgora(pref.ferias) ? " com-ferias" : "")}>
       <Fundo visual={visual} />
+      {feriasAgora(pref.ferias) && <FaixaFerias encerrar={async () => { try { await api("PUT", "/ferias", { ...pref.ferias, ativa: false }); setPref((x) => ({ ...x, ferias: { ...x.ferias, ativa: false } })); avisar(tr("Resposta automática desativada.")); } catch (e) { avisar((e as Error).message); } }} />}
       <Visor />
       <header className="topo">
-        <div className="topo-marca"><Botao n="menu" dica="Menu principal" onClick={alternar} t={24} /><a href="#entrada" aria-label="Hmail, ir para a Caixa de entrada"><Marca /></a></div>
+        <div className="topo-marca"><Botao n="menu" dica={tr("Menu principal")} onClick={alternar} t={24} /><a href="#entrada" aria-label={tr("Hmail, ir para a Caixa de entrada")}><Marca /></a></div>
         <Busca chave={chave} atual={correio?.busca || (celular ? "" : filtro)} pasta={!correio?.busca} eu={eu} pastas={pastas} individual={individual} versao={versao} painel={painel} mudarPainel={setPainel} pesquisar={pesquisar} abrirRascunho={abrirRascunho}
           alternarMenu={alternar} avisar={avisar} salvouFiltro={() => setVersaoFiltros((v) => v + 1)} />
-        <button type="button" className="redondo so-mesa engrenagem" aria-label="Configurações" aria-expanded={rapidas} data-dica="Configurações" onClick={() => setRapidas(!rapidas)}><Icone n="settings" t={24} /></button>
-        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
+        <button type="button" className="redondo so-mesa engrenagem" aria-label={tr("Configurações")} aria-expanded={rapidas} data-dica={tr("Configurações")} onClick={() => setRapidas(!rapidas)}><Icone n="settings" t={24} /></button>
+        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={tr`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
           {(fechar) => (
             <div className="conta-caixa">
-              <button type="button" className="foto-grande" aria-label={conta.avatar ? "Mudar ou remover a foto" : "Adicionar uma foto"} onClick={() => { fechar(); setFoto(true); }}><Avatar nome={pref.nome} email={eu} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
+              <button type="button" className="foto-grande" aria-label={conta.avatar ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => { fechar(); setFoto(true); }}><Avatar nome={pref.nome} email={eu} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
               <strong>{pref.nome || eu}</strong>{pref.nome && <span>{eu}</span>}<span>{cfg.nome}</span>
-              <a href="#configuracoes/perfil" className="contorno" onClick={fechar}><Icone n="manage_accounts" /> Gerenciar seu perfil</a>
-              <button type="button" className="contorno" onClick={async () => { await api("POST", "/sair").catch(() => {}); location.hash = ""; saiu(); }}><Icone n="logout" /> Sair</button>
+              <a href="#configuracoes/perfil" className="contorno" onClick={fechar}><Icone n="manage_accounts" /> {tr("Gerenciar seu perfil")}</a>
+              <button type="button" className="contorno" onClick={async () => { await api("POST", "/sair").catch(() => {}); location.hash = ""; saiu(); }}><Icone n="logout" /> {tr("Sair")}</button>
             </div>
           )}
         </Menu>
@@ -279,7 +290,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
         <Lateral importantes={usaImportancia(pref.caixa)} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
         <main className={"painel" + (divisao ? " dividido " + divisao : "")}>
           {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
-            <Configuracoes escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
+            <Configuracoes feriasSalvas={(ferias) => setPref((x) => ({ ...x, ferias }))} escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
           ) : correio && (
             <>
               <div hidden={correio.conversa > 0 && !divisao} className="lista-area">
@@ -295,40 +306,40 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
                 <Leitura key={correio.conversa} aoLado={!!divisao} id={correio.conversa} individual={individual} filtrar={filtrarAssim} visao={correio.visao} voltar={linkRota(correio.visao, correio.busca, correio.pagina)} eu={eu}
                   versao={versao} pastas={pastas} agir={agir} levar={levar} perguntar={setPergunta} resumo={todas.find((c) => c.id === correio.conversa)}
                   vizinhas={todas} link={(id) => linkRota(correio.visao, correio.busca, correio.pagina, id)} />
-              ) : divisao && <p className="vazio sem-conversa">Nenhuma {o1} selecionada</p>}
+              ) : divisao && <p className="vazio sem-conversa">{tr("Nenhuma")} {o1} {tr("selecionada")}</p>}
             </>
           )}
           {!divisao && rodape}
         </main>
         {rapidas && !celular && <Rapidas pref={pref} mudarPref={mudarPref} fechar={() => setRapidas(false)} mudarTema={mudarTema} verTemas={() => setTemas(true)} />}
-        <nav className="trilho" aria-label="Aplicativos">
-          <a href="#entrada" className={correio ? "ativo" : ""} data-dica="E-mail" aria-label="E-mail"><Icone n={correio ? "mail-fill" : "mail"} /></a>
-          <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica="Contatos" aria-label="Contatos"><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
+        <nav className="trilho" aria-label={tr("Aplicativos")}>
+          <a href="#entrada" className={correio ? "ativo" : ""} data-dica={tr("E-mail")} aria-label={tr("E-mail")}><Icone n={correio ? "mail-fill" : "mail"} /></a>
+          <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica={tr("Contatos")} aria-label={tr("Contatos")}><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
         </nav>
       </div>
       {aviso && (
         <div className="aviso-pe" role="status" key={aviso.n}>
           <span>{aviso.texto}</span>
-          {aviso.desfazer && <button type="button" onClick={desfazer}>Desfazer</button>}
+          {aviso.desfazer && <button type="button" onClick={desfazer}>{tr("Desfazer")}</button>}
           {aviso.acao && <button type="button" onClick={() => { aviso.acao!.ir(); setAviso(undefined); }}>{aviso.acao.texto}</button>}
-          <Botao n="close" dica="Fechar" onClick={() => setAviso(undefined)} />
+          <Botao n="close" dica={tr("Fechar")} onClick={() => setAviso(undefined)} />
         </div>
       )}
-      {correio && !correio.conversa && <button type="button" className="botao-escrever" onClick={() => escrever.nova()}><Icone n="edit" t={24} />Escrever</button>}
+      {correio && !correio.conversa && <button type="button" className="botao-escrever" onClick={() => escrever.nova()}><Icone n="edit" t={24} />{tr("Escrever")}</button>}
       <Janelas />
       {temas && <EscolherTema pref={pref} provar={setProva} salvar={mudarTema} fechar={() => { setTemas(false); setProva(undefined); }} apagada={() => gravarPref({ visual: { fundo: "", vinheta: 0, desfoque: 0 } })} />}
       {foto && <Foto tem={!!conta.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
       {pergunta && (
         <Dialogo titulo={pergunta.titulo} fechar={() => setPergunta(undefined)}>
           <p>{pergunta.texto}</p>
-          <div className="dialogo-pe"><button type="button" className="texto" autoFocus onClick={() => setPergunta(undefined)}>Cancelar</button><button type="button" className="cheio" onClick={() => { setPergunta(undefined); pergunta.sim(); }}>{pergunta.botao}</button></div>
+          <div className="dialogo-pe"><button type="button" className="texto" autoFocus onClick={() => setPergunta(undefined)}>{tr("Cancelar")}</button><button type="button" className="cheio" onClick={() => { setPergunta(undefined); pergunta.sim(); }}>{pergunta.botao}</button></div>
         </Dialogo>
       )}
       {ajuda && (
-        <Dialogo titulo="Atalhos do teclado" fechar={() => setAjuda(false)}>
-          <p>{pref.atalhos ? "Os atalhos estão ativados." : "Os atalhos de uma tecla estão desativados."} <button type="button" className="texto" onClick={() => gravarPref({ atalhos: !pref.atalhos })}>{pref.atalhos ? "Desativar" : "Ativar"}</button></p>
+        <Dialogo titulo={tr("Atalhos do teclado")} fechar={() => setAjuda(false)}>
+          <p>{pref.atalhos ? tr("Os atalhos estão ativados.") : tr("Os atalhos de uma tecla estão desativados.")} <button type="button" className="texto" onClick={() => gravarPref({ atalhos: !pref.atalhos })}>{pref.atalhos ? tr("Desativar") : tr("Ativar")}</button></p>
           <div className="lista-atalhos">{LISTA.map(([g, l]) => <section key={g}><h3>{g}</h3><dl>{l.map(([k, t]) => <Fragment key={k}><dt>{k.split(" ").map((x, i) => (/^(ou|\/)$/.test(x) && k.length > 1 ? <i key={i}>{x}</i> : <kbd key={i}>{x}</kbd>))}</dt><dd>{t}</dd></Fragment>)}</dl></section>)}</div>
-          <div className="dialogo-pe"><button type="button" className="cheio" autoFocus onClick={() => setAjuda(false)}>Fechar</button></div>
+          <div className="dialogo-pe"><button type="button" className="cheio" autoFocus onClick={() => setAjuda(false)}>{tr("Fechar")}</button></div>
         </Dialogo>
       )}
     </div>

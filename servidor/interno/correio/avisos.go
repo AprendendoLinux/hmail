@@ -24,6 +24,7 @@ type Carta struct {
 	Codigo         string // em destaque
 	Fim            string
 	Tema, Site     string // o tema e o endereço de onde vem o logotipo
+	Ingles         bool
 }
 
 func paragrafos(s string) (r []string) {
@@ -46,7 +47,7 @@ var (
 // Estilos nos próprios elementos: é o que os programas de e-mail respeitam. No tema automático, as
 // classes trocam as cores em quem segue o tema do aparelho; nos outros, fica o claro.
 var modelo = template.Must(template.New("carta").Funcs(template.FuncMap{"paragrafos": paragrafos}).Parse(`<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="{{.Esquema}}"><meta name="supported-color-schemes" content="{{.Esquema}}"><title>{{.Assunto}}</title>
+<html lang="{{if .Ingles}}en{{else}}pt-BR{{end}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="{{.Esquema}}"><meta name="supported-color-schemes" content="{{.Esquema}}"><title>{{.Assunto}}</title>
 <style>:root { color-scheme: {{.Esquema}}; }{{if .Auto}}
 @media (prefers-color-scheme: dark) {
 .fundo { background: #14151b !important; } .papel { background: #1d1e26 !important; } .texto { color: #e4e5ec !important; } .suave { color: #a3a7b5 !important; }
@@ -59,11 +60,49 @@ var modelo = template.Must(template.New("carta").Funcs(template.FuncMap{"paragra
 </td></tr><tr><td class="papel texto" style="padding:32px;background:{{$c.Papel}};border-radius:16px;font:16px/1.55 Roboto,Arial,sans-serif;color:{{$c.Texto}}">
 {{range paragrafos .Texto}}<p style="margin:0 0 16px">{{.}}</p>
 {{end}}{{if .Link}}<p style="margin:24px 0"><a class="botao" href="{{.Link}}" style="display:inline-block;background:{{$c.Botao}};color:{{$c.NoBotao}};text-decoration:none;font-weight:bold;padding:13px 28px;border-radius:24px">{{.Botao}}</a></p>
-{{end}}{{if .Codigo}}{{if .Link}}<p style="margin:0 0 8px">Está em outro aparelho? Digite este código na página:</p>
+{{end}}{{if .Codigo}}{{if .Link}}<p style="margin:0 0 8px">{{if .Ingles}}On another device? Enter this code on the page:{{else}}Está em outro aparelho? Digite este código na página:{{end}}</p>
 {{end}}<p style="margin:0 0 24px;font:bold 28px Consolas,Menlo,monospace;letter-spacing:3px">{{.Codigo}}</p>
 {{end}}{{range paragrafos .Fim}}<p class="suave" style="margin:0 0 12px;font-size:14px;color:{{$c.Suave}}">{{.}}</p>
 {{end}}</td></tr></table></td></tr></table></body></html>
 `))
+
+// Os trechos das cartas em inglês. O que fica entre eles (contas e códigos) não muda.
+var cartaEmIngles = strings.NewReplacer(
+	"Olá!", "Hello!",
+	"Esta é uma mensagem de teste.", "This is a test message.",
+	"Se você está vendo esta mensagem, é porque o seu mailcow está enviando os e-mails corretamente.", "If you are seeing this message, your mailcow is sending emails correctly.",
+	"Teste do Hmail", "Hmail test",
+	"Crie uma senha nova para ", "Create a new password for ",
+	"Recebemos um pedido para criar uma senha nova para a conta ", "We received a request to create a new password for the account ",
+	"Criar senha nova", "Create new password",
+	"O link vale por {{token_lifetime}} minutos e só pode ser usado uma vez.", "The link is valid for {{token_lifetime}} minutes and can be used only once.",
+	"O link e o código valem por 15 minutos e só podem ser usados uma vez.", "The link and the code are valid for 15 minutes and can be used only once.",
+	"Se não foi você, ignore esta mensagem: a senha continua a mesma.", "If this wasn't you, ignore this message: the password stays the same.",
+	" Ninguém da equipe vai pedir esse código.", " Nobody from the team will ask for this code.",
+	"Código do Hmail: ", "Hmail code: ",
+	"Você está cadastrando este endereço como e-mail de segurança da conta ", "You are registering this address as the security email of the account ",
+	". Para confirmar, digite este código no Hmail:", ". To confirm, enter this code in Hmail:",
+	"Ele vale por 15 minutos. Se não foi você, ignore esta mensagem.", "It is valid for 15 minutes. If this wasn't you, ignore this message.",
+	"O e-mail de segurança da sua conta mudou", "Your account's security email has changed",
+	"O e-mail de segurança da sua conta foi removido", "Your account's security email was removed",
+	"O e-mail de segurança da conta ", "The security email of the account ", " agora é ", " is now ",
+	"A conta ", "The account ", " não tem mais e-mail de segurança.", " no longer has a security email.",
+	"A senha da sua conta mudou", "Your account password has changed",
+	"A senha da conta ", "The password of the account ",
+	" foi trocada no Hmail. Os outros aparelhos precisam entrar de novo com a senha nova.", " was changed in Hmail. Your other devices need to sign in again with the new password.",
+	"Uma senha nova foi criada para a conta ", "A new password was created for the account ",
+	", a partir do e-mail de segurança. Todos os aparelhos precisam entrar de novo.", ", using the security email. All devices need to sign in again.",
+	"Se não foi você, fale agora com o administrador do e-mail da sua empresa.", "If this wasn't you, talk to your company's email administrator now.",
+)
+
+// EmIngles devolve a carta traduzida.
+func (c Carta) EmIngles() Carta {
+	c.Ingles = true
+	for _, t := range []*string{&c.Assunto, &c.Texto, &c.Botao, &c.Fim} {
+		*t = cartaEmIngles.Replace(*t)
+	}
+	return c
+}
 
 // html monta a carta no tema dela (claro, escuro ou auto).
 func (c Carta) html() (string, error) {
@@ -92,11 +131,14 @@ func CartaDeTeste(tema, site string) Carta {
 
 // CartaDoMailcow é a carta de recuperação que o próprio mailcow manda, com a identidade do Hmail. O
 // mailcow troca {{username}}, {{link}} e {{token_lifetime}}; a data ficaria em inglês, e não entra.
-func CartaDoMailcow(tema, site string) (assunto, texto, html string, err error) {
+func CartaDoMailcow(tema, site string, ingles bool) (assunto, texto, html string, err error) {
 	const lugar = "https://link.invalid/" // as chaves não passariam pelo modelo dentro de um endereço
 	c := Carta{Tema: tema, Site: site, Assunto: "Crie uma senha nova para {{username}}",
 		Texto: "Olá!\n\nRecebemos um pedido para criar uma senha nova para a conta {{username}}.", Botao: "Criar senha nova", Link: lugar,
 		Fim: "O link vale por {{token_lifetime}} minutos e só pode ser usado uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma."}
+	if ingles {
+		c = c.EmIngles()
+	}
 	html, err = c.html()
 	return c.Assunto, strings.ReplaceAll(c.simples(), lugar, "{{link}}") + "\n", strings.ReplaceAll(html, lugar, "{{link}}"), err
 }
@@ -108,7 +150,11 @@ func (c Carta) simples() string {
 	}
 	if c.Codigo != "" {
 		if c.Link != "" {
-			t += "\n\nEstá em outro aparelho? Digite este código na página: " + c.Codigo
+			frase := "Está em outro aparelho? Digite este código na página: "
+			if c.Ingles {
+				frase = "On another device? Enter this code on the page: "
+			}
+			t += "\n\n" + frase + c.Codigo
 		} else {
 			t += "\n\n" + c.Codigo
 		}

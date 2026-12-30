@@ -16,16 +16,21 @@ func texto(s string) string {
 	return `"` + strings.ReplaceAll(s, "${", "${d}{") + `"`
 }
 
-func gerar(fs []Filtro, inclui, eu string) (string, error) {
+func gerar(fs []Filtro, inclui, eu, ferias string) (string, error) {
 	var b strings.Builder
 	b.WriteString("# Filtros do Hmail. Não edite aqui: use Configurações > Filtros, no Hmail.\n")
 	j, _ := json.Marshal(inclui)
 	fmt.Fprintf(&b, "%s%s\n", marcaInclui, j)
-	b.WriteString(`require ["fileinto", "copy", "include", "imap4flags", "variables", "body", "regex", "mime", "mailbox"];
+	mais := ""
+	if ferias != "" {
+		mais = `, "vacation", "date", "relational"`
+	}
+	b.WriteString(`require ["fileinto", "copy", "include", "imap4flags", "variables", "body", "regex", "mime", "mailbox"` + mais + `];
 set "d" "$";
 set "aplicar" "1";
 if header :contains "X-Spam-Flag" "YES" { set "aplicar" ""; set "spam" "1"; }
 `)
+	b.WriteString(ferias) // antes das ações: vale também para o que um filtro arquiva ou exclui
 	// Primeiro decide tudo; só depois age, para lida e estrela valerem em todas as cópias.
 	for i, f := range fs {
 		j, err := json.Marshal(f)
@@ -76,7 +81,11 @@ if header :contains "X-Spam-Flag" "YES" { set "aplicar" ""; set "spam" "1"; }
 }
 `)
 	if inclui != "" {
-		fmt.Fprintf(&b, "\n# O script que já estava em uso continua valendo.\ninclude :personal :optional %s;\n", texto(inclui))
+		incluir := "include :personal :optional " + texto(inclui) + ";"
+		if ferias != "" { // duas respostas automáticas para a mesma mensagem dariam erro na entrega
+			incluir = "if not string \"${respondida}\" \"1\" { " + incluir + " }"
+		}
+		fmt.Fprintf(&b, "\n# O script que já estava em uso continua valendo.\n%s\n", incluir)
 	}
 	return b.String(), nil
 }

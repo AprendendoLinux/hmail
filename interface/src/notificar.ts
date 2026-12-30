@@ -1,4 +1,5 @@
 import type { Evento, Nova } from "./api";
+import { tr } from "./idioma";
 
 // As escolhas ficam no navegador: a permissão é dada a ele, e o som que serve no escritório pode não servir no celular.
 const CHAVE = "hmail.avisos";
@@ -54,6 +55,6 @@ export async function chegou(e: Evento, abrir: (n: Nova) => void) {
     const n = new Notification(titulo, { body, tag, icon: "/hmail-192.png", silent: a.som });
     n.onclick = () => { window.focus(); ir(); n.close(); };
   };
-  if (total > 3) return mostrar(`${total} mensagens novas`, novas.map((n) => n.de.nome || n.de.email).join(", ") + "...", "hmail-varias", () => { location.hash = "#entrada"; });
-  for (const n of novas) mostrar(n.de.nome || n.de.email || "(sem remetente)", [n.assunto || "(sem assunto)", n.previa].filter(Boolean).join("\n"), "hmail-" + n.id, () => abrir(n));
+  if (total > 3) return mostrar(tr`${total} mensagens novas`, novas.map((n) => n.de.nome || n.de.email).join(", ") + "...", "hmail-varias", () => { location.hash = "#entrada"; });
+  for (const n of novas) mostrar(n.de.nome || n.de.email || tr("(sem remetente)"), [n.assunto || tr("(sem assunto)"), n.previa].filter(Boolean).join("\n"), "hmail-" + n.id, () => abrir(n));
 }

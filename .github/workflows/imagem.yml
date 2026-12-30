@@ -17,6 +17,8 @@ jobs:
           grep -q "Versao = \"$v\"" servidor/main.go
           grep -q "Versão $v " site/partes/rodape.html
           grep -q "hmail:$v" site/publico/instalacao/index.html
+          grep -q "Version $v " site/partes/rodape-en.html
+          grep -q "hmail:$v" site/publico/en/install/index.html
       - uses: actions/setup-go@v5
         with:
           go-version-file: servidor/go.mod

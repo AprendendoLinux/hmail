@@ -1,6 +1,7 @@
 """Segue o manual de instalação do site ao pé da letra, copiando os textos da própria página.
 
-Uso: python3 teste/instalacao.py subir|terminal|apagar
+Uso: python3 teste/instalacao.py abrir_portainer|subir|terminal|apagar
+  abrir_portainer  só o Portainer temporário, para a foto da tela de criar a stack, sem os avisos de nome repetido
   subir     cria a stack em um Portainer temporário (127.0.0.1:20090) e usa o mailcow de teste como proxy
   terminal  o caminho "Sem o Portainer"
   apagar    desfaz tudo
@@ -37,8 +38,7 @@ def portainer(m, c, d=None, jwt=None, ficha=None):
 saudavel = lambda n: subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", n], capture_output=True, text=True).stdout.strip() == "healthy"
 
 
-def subir():
-    assert not PASTA.exists(), "já existe /srv/hmail"
+def abrir_portainer():
     if subprocess.run(["docker", "inspect", "portainer-teste"], capture_output=True).returncode:
         sh("docker run -d --name portainer-teste -p 127.0.0.1:20090:9000 -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:lts"); time.sleep(4)
         ficha = re.search(r"token[\"=: ]+\s*([A-Za-z0-9_-]{16,})", re.sub(r"\x1b\[\d+m", "", sh("docker logs portainer-teste 2>&1")), re.I)[1]
@@ -46,7 +46,12 @@ def subir():
     j = portainer("POST", "/auth", {"Username": "admin", "Password": SENHA_P})["jwt"]
     if not portainer("GET", "/endpoints", jwt=j):
         sh(f"curl -sf -H 'Authorization: Bearer {j}' -F Name=servidor -F EndpointCreationType=1 {PORT}/endpoints")
-    e = portainer("GET", "/endpoints", jwt=j)[0]["Id"]; y = preenchido(False); t = time.time()
+    return j
+
+
+def subir():
+    assert not PASTA.exists(), "já existe /srv/hmail"
+    j = abrir_portainer(); e = portainer("GET", "/endpoints", jwt=j)[0]["Id"]; y = preenchido(False); t = time.time()
     portainer("POST", f"/stacks/create/standalone/string?endpointId={e}", {"name": "hmail", "stackFileContent": y}, j); # o Portainer responde antes de a stack terminar de subir
     esperar(lambda: "HMAIL_SEGREDO" in subprocess.run(["docker", "logs", "hmail"], capture_output=True, text=True).stderr, 120, 1); print("sem trocar o segredo, o Hmail não inicia e os Logs dizem por quê")
     s = portainer("GET", "/stacks", jwt=j)[0]["Id"]

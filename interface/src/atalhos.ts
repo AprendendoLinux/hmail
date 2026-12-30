@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { tr } from "./idioma";
 
 type Mapa = Record<string, (() => void) | undefined>;
 const pilha: { current: Mapa }[] = [];
@@ -32,10 +33,10 @@ export function useAtalhos(mapa: Mapa) {
 export const apertar = (rotulo: string) => [...document.querySelectorAll<HTMLElement>(`button[aria-label="${rotulo}"]`)].find((b) => b.offsetParent)?.click();
 
 export const LISTA: [string, [string, string][]][] = [
-  ["Pular para", [["g i", "Caixa de entrada"], ["g s", "Com estrela"], ["g t", "Enviados"], ["g d", "Rascunhos"], ["g p", "Programados"], ["g a", "Todos os e-mails"], ["g c", "Contatos"]]],
-  ["Navegação", [["j / k", "Conversa mais antiga / mais recente"], ["o ou Enter", "Abrir a conversa"], ["u", "Voltar para a lista"], ["n / p", "Próxima mensagem / anterior, na conversa"], ["; / :", "Expandir / recolher todas"], ["/", "Pesquisar"]]],
-  ["Escrever", [["c", "Escrever"], ["r", "Responder"], ["a", "Responder a todos"], ["f", "Encaminhar"], ["Ctrl Enter", "Enviar"], ["Ctrl Shift c / b", "Cc / Cco"], ["Ctrl k", "Inserir link"], ["Esc", "Salvar e fechar"]]],
-  ["Ações", [["x", "Selecionar a conversa"], ["s", "Marcar ou desmarcar a estrela"], ["e", "Arquivar"], ["#", "Excluir"], ["v", "Mover para"], ["!", "Denunciar spam"], ["Shift i / u", "Marcar como lida / não lida"], ["l", "Abrir os marcadores"], ["[ / ]", "Arquivar e ir para a mais antiga / mais recente"], ["z", "Desfazer a última ação"], [".", "Mais ações"]]],
-  ["Selecionar", [["* a", "Todas"], ["* n", "Nenhuma"], ["* r", "Lidas"], ["* u", "Não lidas"], ["* s", "Com estrela"], ["* t", "Sem estrela"]]],
-  ["Ajuda", [["?", "Abrir esta lista"]]],
+  [tr("Pular para"), [["g i", tr("Caixa de entrada")], ["g s", tr("Com estrela")], ["g t", tr("Enviados")], ["g d", tr("Rascunhos")], ["g p", tr("Programados")], ["g a", tr("Todos os e-mails")], ["g c", tr("Contatos")]]],
+  [tr("Navegação"), [["j / k", tr("Conversa mais antiga / mais recente")], [tr("o ou Enter"), tr("Abrir a conversa")], ["u", tr("Voltar para a lista")], ["n / p", tr("Próxima mensagem / anterior, na conversa")], ["; / :", tr("Expandir / recolher todas")], ["/", tr("Pesquisar")]]],
+  [tr("Escrever"), [["c", tr("Escrever")], ["r", tr("Responder")], ["a", tr("Responder a todos")], ["f", tr("Encaminhar")], [tr("Ctrl Enter"), tr("Enviar")], [tr("Ctrl Shift c / b"), tr("Cc / Cco")], [tr("Ctrl k"), tr("Inserir link")], ["Esc", tr("Salvar e fechar")]]],
+  [tr("Ações"), [["x", tr("Selecionar a conversa")], ["s", tr("Marcar ou desmarcar a estrela")], ["e", tr("Arquivar")], ["#", tr("Excluir")], ["v", tr("Mover para")], ["!", tr("Denunciar spam")], [tr("Shift i / u"), tr("Marcar como lida / não lida")], ["l", tr("Abrir os marcadores")], ["[ / ]", tr("Arquivar e ir para a mais antiga / mais recente")], ["z", tr("Desfazer a última ação")], [".", tr("Mais ações")]]],
+  [tr("Selecionar"), [["* a", tr("Todas")], ["* n", tr("Nenhuma")], ["* r", tr("Lidas")], ["* u", tr("Não lidas")], ["* s", tr("Com estrela")], ["* t", tr("Sem estrela")]]],
+  [tr("Ajuda"), [["?", tr("Abrir esta lista")]]],
 ];

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- Desenho do card que aparece quando alguém posta o link do site. Para gerar site/publico/img/card.jpg:
-     teste/card-site.mjs. Sem endereço na imagem: ela serve em qualquer domínio. -->
+<!-- Desenho do card que aparece quando alguém posta o link do site. Para gerar site/publico/img/card.jpg
+     e o inglês, img/en/card.jpg: teste/card-site.mjs. Sem endereço na imagem: ela serve em qualquer domínio. -->
 <html lang="pt-BR"><meta charset="utf-8">
 <style>
 @font-face { font-family: Outfit; src: url(../publico/fontes/outfit.woff2); font-weight: 100 900; }
@@ -26,4 +26,11 @@ svg { position: absolute; left: 74px; top: 356px; }
   <svg width="600" height="240" viewBox="0 0 600 240"><path fill="#4a50d8" d="M0 70 600 260V300H0z"/><path fill="#ff8a62" d="M0 0 600 190V278L0 88z"/></svg>
   <div class="pilar"></div>
 </div>
+<script>
+if (location.hash === "#en") {
+  document.documentElement.lang = "en";
+  document.querySelector("h1").textContent = "The webmail designed for mailcow"; document.querySelector("p").textContent = "Free and open source";
+  document.querySelector(".envelope > img").src = "../publico/img/en/capa-entrada.webp";
+}
+</script>
 </html>

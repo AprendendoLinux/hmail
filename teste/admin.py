@@ -88,7 +88,7 @@ def carta_teste(**x):
     c = email.message_from_bytes(m.fetch("1", "(RFC822)")[1][0][1], policy=email.policy.default); limpar(m); return c["Subject"], c.get_body(("html",)).get_content()
 site = "http://" + p("GET", "/ajustes")[1]["ajustes"]["dominios"][0]["host"]; aj1 = p("GET", "/ajustes")[1]
 for tema, cor in ((None, "background:#14151b"), ("claro", "background:#f6f7fc"), ("auto", "prefers-color-scheme: dark")):
-    a, h = carta_teste(**({"temaEmails": tema} if tema else {})); ok(f"o teste manda a carta da prévia, com o logotipo pelo endereço completo (tema {tema or 'salvo'})", a.startswith("Teste do Hmail") and f'src="{site}/hmail-email.png"' in h and f'href="{site}"' in h and "Criar senha nova" in h and "teste" in h and cor in h, (a, site, h[:1500]))
+    a, h = carta_teste(**({"temaEmails": tema} if tema else {})); ok(f"a mensagem diz só que é um teste, com o logotipo pelo endereço completo (tema {tema or 'salvo'})", a == "Teste do Hmail" and f'src="{site}/hmail-email.png"' in h and "Esta é uma mensagem de teste." in h and "o seu mailcow está enviando" in h and "senha" not in h and "maria" not in h and "href=" not in h and cor in h, (a, site, h[:1500]))
 ok("testar outro tema não o salva", p("GET", "/ajustes")[1] == aj1)
 # o caminho de verdade: a página do próprio mailcow manda a carta
 import ssl, urllib.parse, urllib.request

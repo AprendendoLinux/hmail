@@ -6,15 +6,18 @@ import (
 )
 
 func TestCartaDeTeste(t *testing.T) {
-	c := CartaDeTeste("escuro", "https://webmail.x.com.br", "maria@x.com.br")
+	c := CartaDeTeste("escuro", "https://webmail.x.com.br")
 	html, err := c.html()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, x := range []string{`src="https://webmail.x.com.br/hmail-email.png"`, `href="https://webmail.x.com.br"`, "maria@x.com.br", "Criar senha nova", "só um teste", "background:#14151b"} {
+	for _, x := range []string{`src="https://webmail.x.com.br/hmail-email.png"`, "Esta é uma mensagem de teste.", "o seu mailcow está enviando", "background:#14151b"} {
 		if !strings.Contains(html, x) {
 			t.Errorf("falta %s", x)
 		}
+	}
+	if strings.Contains(html, "href=") || strings.Contains(html, "senha") {
+		t.Error("a mensagem de teste não pede nada")
 	}
 }
 

@@ -14,6 +14,7 @@ import { Contatos } from "./Contatos";
 import { Escrever, Janelas, useControle, type Avisar } from "./Compositor";
 import { Configuracoes } from "./Configuracoes";
 import { Busca } from "./Busca";
+import { Visor } from "./Visor";
 import type { EstadoPainel } from "./Pesquisa";
 import { FUSO, linkRota, rotulo, useRota } from "./util";
 
@@ -241,6 +242,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   return (
     <Escrever value={escrever}>
     <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "")}>
+      <Visor />
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica="Menu principal" onClick={alternar} t={24} /><a href="#entrada" aria-label="Hmail, ir para a Caixa de entrada"><Marca /></a></div>
         <Busca chave={chave} atual={correio?.busca ?? ""} eu={eu} pastas={pastas} individual={individual} versao={versao} painel={painel} mudarPainel={setPainel} pesquisar={pesquisar} abrirRascunho={abrirRascunho}

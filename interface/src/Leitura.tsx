@@ -9,6 +9,8 @@ import { RespostaNaConversa, useEscrever } from "./Compositor";
 import type { Agir, Pergunta } from "./Caixa";
 import { AcoesConversa } from "./ListaConversas";
 import { Avatar, Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
+import { paraBaixar, type Arquivo } from "./arquivos";
+import { Miniatura, Selo, verArquivos } from "./Visor";
 import { lerEnderecos } from "./Destinatarios";
 import { dataCompleta, dataLista, dataMensagem, dataProgramada, nomeDe, tamanho } from "./util";
 
@@ -198,18 +200,21 @@ function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unic
 
 function Anexos({ id, partes }: { id: number; partes: Parte[] }) {
   if (!partes.length) return null;
+  const as = partes.map((p): Arquivo => ({ url: `/api/mensagens/${id}/partes/${p.n}`, nome: p.nome, tipo: p.tipo, tamanho: p.tamanho }));
   return (
     <div className="anexos">
-      <h3>{partes.length === 1 ? "Um anexo" : `${partes.length} anexos`}</h3>
-      <ul>{partes.map((p) => {
-        const url = `/api/mensagens/${id}/partes/${p.n}`, img = /^image\/(png|jpe?g|gif|webp)$/.test(p.tipo);
-        return (
-          <li key={p.n}><a href={url + "?baixar=1"} download={p.nome} title={`Baixar ${p.nome}`}>
-            <span className="amostra">{img ? <img src={url} alt="" loading="lazy" /> : <span style={{ color: tipoDeArquivo(p.nome)[1] }}><Icone n={tipoDeArquivo(p.nome)[0]} t={44} /></span>}</span>
-            <span className="anexo-nome"><span>{p.nome}</span><small>{tamanho(p.tamanho)}</small></span><span className="baixar"><Icone n="download" /></span>
-          </a></li>
-        );
-      })}</ul>
+      <h3>{as.length === 1 ? "1 anexo" : `${as.length} anexos`}{as.length > 1 && <a className="redondo" href={`/api/mensagens/${id}/anexos.zip`} download aria-label="Fazer o download de todos os anexos" data-dica="Fazer o download de todos"><Icone n="download" /></a>}</h3>
+      <ul>{as.map((a, i) => (
+        <li key={a.url} className="anexo">
+          <a className="anexo-abrir" href={a.url} title={a.nome} aria-label={`Ver ${a.nome}, ${tamanho(a.tamanho!)}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); verArquivos(as, i); }}>
+            <Miniatura a={a} />
+            <span className="anexo-sobre"><strong>{a.nome}</strong><small>{tamanho(a.tamanho!)}</small></span>
+            <span className="anexo-pe"><Selo nome={a.nome} tipo={a.tipo} /><span>{a.nome}</span></span>
+            <svg className="anexo-dobra" width="40" height="20" aria-hidden="true"><path className="sombra" d="M0 20L20 0V20z" /><path d="M20 0H40L20 20z" fill={tipoDeArquivo(a.nome, a.tipo)[1]} /></svg>
+          </a>
+          <a className="redondo anexo-baixar" href={paraBaixar(a)} download={a.nome} aria-label={`Fazer o download de ${a.nome}`} data-dica="Fazer o download"><Icone n="download" /></a>
+        </li>
+      ))}</ul>
     </div>
   );
 }

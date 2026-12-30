@@ -77,7 +77,7 @@ const partes = {
   async resultados() {
     const p = await entrar({ viewport: { width: 1366, height: 768 } }, "res"), at = p.locator(".lista-area .atalhos");
     await p.goto(URL_A + "#busca/a"); await at.waitFor(); await p.locator(".linha").first().waitFor();
-    ok("filtros na ordem do Gmail", (await at.getByRole("button").allInnerTexts()).map((x) => x.trim()).join() === "De,Qualquer data,Com anexo,Para,Não lidas,Pesquisa avançada", (await at.getByRole("button").allInnerTexts()).join());
+    ok("filtros na ordem do Gmail", (await at.getByRole("button").allInnerTexts()).map((x) => x.trim()).join() === "De,Qualquer período,Com anexo,Para,Não lidas,Pesquisa avançada", (await at.getByRole("button").allInnerTexts()).join());
     const f = (n) => at.locator(".ficha-filtro").nth(n);
     await f(0).getByRole("button").click(); await f(0).getByLabel("Nome ou endereço").fill("jul"); await f(0).getByRole("checkbox").first().check(); await f(0).getByLabel("Nome ou endereço").fill("banco"); await f(0).getByRole("checkbox").nth(1).check(); await p.foto("de");
     await f(0).getByRole("button", { name: "Aplicar" }).click(); await chegar(p, "#busca/a de:(julio@padariacentral.test OR avisos@bancohorizonte.test)"); await f(0).getByRole("button", { name: "De: Júlio Martins +1", exact: true }).waitFor(); await p.locator(".linha").first().waitFor(); ok("De, com duas pessoas", (await p.locator(".linha").count()) >= 2, await f(0).innerText());
@@ -85,9 +85,12 @@ const partes = {
     await f(1).getByRole("button").click(); await p.foto("data"); await f(1).getByRole("menuitemradio", { name: "Mais antigas que uma semana" }).click(); await chegar(p, "#busca/a mais_antigo_que:7d"); await p.locator(".linha", { hasText: "Contrato assinado" }).waitFor(); ok("data", (await p.locator(".linha", { hasText: "Seu extrato" }).count()) === 0);
     await f(1).getByRole("button").first().click(); await f(1).getByLabel("De", { exact: false }).first().fill("2026-12-20"); await f(1).getByLabel("Até").fill("2026-12-27"); await f(1).getByRole("button", { name: "Aplicar" }).click(); await chegar(p, "#busca/a depois:2026/12/20 antes:2026/12/28"); await f(1).getByRole("button", { name: "Intervalo personalizado", exact: true }).waitFor(); ok("intervalo, com o último dia dentro", true);
     await f(1).getByRole("button", { name: /Tirar/ }).click(); await chegar(p, "#busca/a");
-    await f(2).getByRole("button").click(); await f(2).getByRole("menuitemradio", { name: "PDFs" }).click(); await chegar(p, "#busca/a tem:pdf"); await f(2).getByRole("button", { name: "PDFs", exact: true }).waitFor(); ok("tipo de anexo", true);
+    await at.getByRole("button", { name: "Com anexo" }).click(); await chegar(p, "#busca/a tem:anexo"); await at.getByRole("button", { name: "Com anexo", pressed: true }).click(); await chegar(p, "#busca/a"); ok("Com anexo liga e desliga", true);
+    await p.goto(URL_A + "#busca/a%20tem:pdf"); await at.getByRole("button", { name: "PDFs", pressed: true }).waitFor(); ok("tem:pdf escrito à mão aparece no filtro", true);
     await at.getByRole("button", { name: "Não lidas" }).click(); await chegar(p, "#busca/a tem:pdf está:não-lida"); ok("filtros se somam", true);
     await p.goto(URL_A + "#busca/está:não-lida"); await at.getByRole("button", { name: "Não lidas", pressed: true }).click(); await chegar(p, "#todos"); ok("tirar o único filtro mostra todos os e-mails", true);
+    await p.goto(URL_A + "#busca/em:enviados"); await at.waitFor(); ok("nos enviados não há De nem Não lidas", (await at.getByRole("button").allInnerTexts()).map((x) => x.trim()).join() === "Qualquer período,Com anexo,Para,Pesquisa avançada");
+    ok("os filtros ficam acima da barra", await p.evaluate(() => document.querySelector(".lista-area .atalhos").getBoundingClientRect().bottom <= document.querySelector(".lista-area .barra").getBoundingClientRect().top + 1)); await p.foto("enviados");
     ok("sem erros no console", !p.erros.length, p.erros.join("|"));
   },
   async celular() {
@@ -97,7 +100,7 @@ const partes = {
     await p.locator(".busca").getByRole("button", { name: "Voltar" }).tap(); ok("a seta volta para a caixa", (await p.previa.count()) === 0 && (await p.campo.inputValue()) === "");
     await p.campo.tap(); await p.keyboard.type("extrato"); await msgs(p).first().tap(); await p.locator(".leitura h1", { hasText: "Seu extrato" }).waitFor(); ok("tocar na mensagem abre ela", true);
     await p.goto(URL_A + "#busca/a"); const at = p.locator(".lista-area .atalhos"); await at.waitFor(); await p.foto("resultados");
-    for (const n of [0, 1, 2, 3]) { await at.locator(".ficha-filtro").nth(n).getByRole("button").tap(); const r = await at.locator(".menu-caixa").boundingBox(); ok(`o menu ${n + 1} cabe na tela`, r.x >= 0 && r.x + r.width <= 390, JSON.stringify(r)); if (n === 3) await p.foto("menu"); await p.keyboard.press("Escape"); }
+    for (const n of [0, 1, 2]) { await at.locator(".ficha-filtro").nth(n).getByRole("button").tap(); const r = await at.locator(".menu-caixa").boundingBox(); ok(`o menu ${n + 1} cabe na tela`, r.x >= 0 && r.x + r.width <= 390, JSON.stringify(r)); if (n === 2) await p.foto("menu"); await p.keyboard.press("Escape"); }
     ok("sem erros no console", !p.erros.length, p.erros.join("|"));
   },
 };

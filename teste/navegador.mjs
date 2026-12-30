@@ -104,7 +104,7 @@ async function filtros() {
   await p.getByRole("button", { name: "Mostrar opções de pesquisa" }).click(); await painel.getByLabel("De", { exact: true }).fill("ana@x.test"); await painel.getByLabel("Assunto").fill("orcamento"); await painel.getByLabel("Tem anexo").check(); await p.foto("avancada");
   await painel.getByRole("button", { name: "Pesquisar" }).click(); await linha(p, "Orçamento do site").waitFor();
   ok("busca avançada monta a consulta", (await p.getByLabel("Pesquisar e-mail").inputValue()) === "de:ana@x.test assunto:orcamento tem:anexo" && (await p.locator(".linha").count()) === 1); await p.foto("resultado");
-  await p.locator(".atalhos").getByRole("button", { name: "Tirar o filtro Com anexo" }).click(); await p.waitForFunction(() => !document.querySelector(".busca input").value.includes("tem:anexo")); ok("o X do filtro tira o termo", true);
+  await p.locator(".atalhos").getByRole("button", { name: "Com anexo", pressed: true }).click(); await p.waitForFunction(() => !document.querySelector(".busca input").value.includes("tem:anexo")); ok("desligar o filtro tira o termo", true);
   await p.getByRole("button", { name: "Pesquisa avançada" }).click(); ok("reabrir traz os campos preenchidos", (await painel.getByLabel("De", { exact: true }).inputValue()) === "ana@x.test");
   await painel.getByLabel("Pesquisar em").selectOption({ label: "Entrada" }); await painel.getByRole("button", { name: "Criar filtro" }).click(); await painel.getByText(/ainda vão chegar/).waitFor(); ok("explica critério que não serve para filtro", true); await p.foto("recusa");
   await painel.getByLabel("Pesquisar em").selectOption({ label: "Todos os e-mails" }); await painel.getByRole("button", { name: "Criar filtro" }).click();

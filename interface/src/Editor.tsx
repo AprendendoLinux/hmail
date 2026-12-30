@@ -29,7 +29,7 @@ export function Editor({ ref, inicial, rotulo, cresce, aoMudar, aoTecla, aoArqui
   f.current = { aoMudar, aoTecla, aoArquivos, aoEstado };
   const [foto, setFoto] = useState<HTMLImageElement>();
   const doc = () => quadro.current?.contentDocument ?? null;
-  const html = () => doc()?.body.innerHTML ?? "";
+  const html = () => doc()?.body?.innerHTML ?? "";
   const trocou = () => f.current.aoMudar(html());
   const foco = (inicio?: boolean) => {
     const d = doc();
@@ -56,7 +56,7 @@ export function Editor({ ref, inicial, rotulo, cresce, aoMudar, aoTecla, aoArqui
 
   // No escuro, um texto que já traz cores (citação, assinatura, algo colado) fica sobre branco.
   const escuro = useEscuro();
-  const pintar = () => doc()?.documentElement.classList.toggle("escuro", document.documentElement.dataset.tema === "escuro" && !temCores(html()));
+  const pintar = () => doc()?.documentElement?.classList.toggle("escuro", document.documentElement.dataset.tema === "escuro" && !temCores(html()));
   useEffect(() => { pintar(); }, [escuro]); // eslint-disable-line
   const semTema = (h: string) => h.replace(/(?:background-)?color:\s*rgb\((?:228, 229, 236|29, 30, 38)\);?/g, "");
 

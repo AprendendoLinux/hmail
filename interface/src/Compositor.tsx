@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { verArquivos } from "./Visor";
 import { api, ler, type Anexo, type Corpo, type Falha, type Inicio, type Mensagem, type Preferencias } from "./api";
 import { blocoAssinatura, citarEncaminhada, citarResposta, paraEditor, semCitacao, separarCitacao, textoDe, textoParaHTML } from "./citacao";
 import { Destinatarios, esquecerPessoas } from "./Destinatarios";
@@ -377,7 +378,7 @@ function Compositor({ e, cabeca }: { e: Escrita; cabeca?: React.ReactNode }) {
         {e.anexos.length > 0 && (
           <ul className="anexos-escrita">{e.anexos.map((a) => (
             <li key={a.chave} className={a.erro ? "ruim" : ""}>
-              {a.anexo ? <a href={"/api/anexos/" + a.anexo.id} target="_blank" rel="noreferrer">{a.nome}</a> : <strong>{a.nome}</strong>}<span>{a.erro ?? `(${tamanho(a.tamanho)})`}</span>
+              {a.anexo ? <a href={"/api/anexos/" + a.anexo.id} onClick={(x) => { if (x.ctrlKey || x.metaKey || x.shiftKey) return; x.preventDefault(); const prontos = e.anexos.filter((y) => y.anexo); verArquivos(prontos.map((y) => ({ url: "/api/anexos/" + y.anexo!.id, nome: y.nome, tipo: y.anexo!.tipo, tamanho: y.tamanho })), prontos.indexOf(a)); }}>{a.nome}</a> : <strong>{a.nome}</strong>}<span>{a.erro ?? `(${tamanho(a.tamanho)})`}</span>
               {!a.anexo && !a.erro && <progress value={a.feito} aria-label={`Enviando ${a.nome}`} />}
               <Botao n="close" dica={`Remover ${a.nome}`} t={16} onClick={() => e.tirar(a)} />
             </li>

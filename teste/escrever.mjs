@@ -88,7 +88,7 @@ async function responder() {
   await linha(f, "Visita na obra").first().waitFor({ timeout: 15000 });
   T ||= await f.locator(".linha:not(:has(.rascunho)):not(:has(.n))", { hasText: "Visita na obra" }).first().locator(".assunto").innerText();
   await linha(f, T).waitFor({ timeout: 15000 }); await f.waitForTimeout(400); await f.foto("lista-anexos");
-  ok("a lista mostra os anexos pelo nome", (await linha(f, T).locator(".linha-anexos a").allInnerTexts()).join() === "Orçamento.pdf,medidas.xlsx");
+  ok("a lista mostra os anexos pelo nome", (await linha(f, T).locator(".linha-anexos a > span").allInnerTexts()).join() === "Orçamento.pdf,medidas.xlsx");
   await linha(f, T).locator(".linha-link").click(); await f.locator(".conteudo-email").waitFor(); await f.frameLocator(".conteudo-email").getByText("vermelho").waitFor(); await f.waitForTimeout(500); await f.foto("recebida");
   ok("chega formatada, com a foto", (await f.frameLocator(".conteudo-email").locator("img").evaluate((x) => x.naturalWidth)) === 180 && (await f.locator(".anexos li").count()) === 2);
   await f.locator(".pilulas").getByRole("button", { name: "Responder", exact: true }).click(); const r = f.locator(".resposta"); await r.waitFor();

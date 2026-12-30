@@ -30,11 +30,16 @@ export async function montarImpressao(assunto: string, ms: Mensagem[], eu: Pesso
 }
 
 export async function imprimir(...a: Parameters<typeof montarImpressao>) {
-  const doc = await montarImpressao(...a), f = document.createElement("iframe"), titulo = document.title;
+  return imprimirDocumento(await montarImpressao(...a));
+}
+
+/** Imprime uma página HTML inteira, sem sair do Hmail. */
+export async function imprimirDocumento(doc: string) {
+  const f = document.createElement("iframe"), titulo = document.title;
   f.className = "folha";
   f.setAttribute("sandbox", "allow-same-origin allow-modals");
   f.srcdoc = doc;
-  await new Promise((ok) => { f.onload = ok; document.body.append(f); });
+  await new Promise((ok) => { f.onload = ok; (document.querySelector("dialog[open]") ?? document.body).append(f); });
   const d = f.contentDocument!, fotos = [...d.querySelectorAll(".corpo")].flatMap((x) => [...(x.shadowRoot?.querySelectorAll("img") ?? [])]).concat([...d.images]);
   await Promise.race([Promise.all(fotos.map((i) => i.complete || new Promise((ok) => { i.onload = i.onerror = ok; }))), new Promise((ok) => setTimeout(ok, 8000))]);
   document.title = d.title; // é o nome sugerido para o PDF

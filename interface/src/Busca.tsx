@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ler, type Conversa, type Pasta, type Pessoa } from "./api";
 import { alternarTermo, COMPLETAR, comValores, IGUAIS, marcadorNaBusca, partes, RAPIDOS, refinar, refinos, temTermo, valores, type Refino } from "./consulta";
 import { sem, usePessoas } from "./Destinatarios";
@@ -70,12 +70,13 @@ function useMensagens(q: string, individual: boolean, versao: number) {
 
 interface Item { chave: string; grupo: number; classe?: string; conteudo: ReactNode; escolher: () => void; href?: string; tirar?: () => void }
 interface Props {
-  chave: string; atual: string; eu: string; pastas: Pasta[]; individual: boolean; versao: number; painel?: EstadoPainel; mudarPainel: (e?: EstadoPainel) => void;
+  chave: string; atual: string; pasta: boolean; eu: string; pastas: Pasta[]; individual: boolean; versao: number; painel?: EstadoPainel; mudarPainel: (e?: EstadoPainel) => void;
   pesquisar: (q: string) => void; abrirRascunho: (c: Conversa) => void; alternarMenu: () => void; avisar: (t: string) => void; salvouFiltro: () => void;
 }
 
 /** A caixa de pesquisa do topo, com as sugestões a cada letra. */
-export function Busca({ chave, atual, eu, pastas, individual, versao, painel, mudarPainel, pesquisar, abrirRascunho, alternarMenu, avisar, salvouFiltro }: Props) {
+/** `pasta`: o texto é o da pasta aberta ("em:enviados"), e não uma pesquisa feita. */
+export function Busca({ chave, atual, pasta, eu, pastas, individual, versao, painel, mudarPainel, pesquisar, abrirRascunho, alternarMenu, avisar, salvouFiltro }: Props) {
   const [texto, setTexto] = useState(atual), [aberta, setAberta] = useState(false), [cursor, setCursor] = useState("");
   const [feitas, setFeitas] = useState<string[]>([]);
   const campo = useRef<HTMLInputElement>(null);
@@ -93,6 +94,7 @@ export function Busca({ chave, atual, eu, pastas, individual, versao, painel, mu
   const fechar = () => { setAberta(false); setCursor(""); campo.current?.blur(); };
   const ir = (x: string) => {
     const t = x.trim();
+    if (pasta && t === atual) return fechar();
     setTexto(t); fechar(); pesquisar(t);
     if (t) api("POST", "/pesquisas", { texto: t }).catch(() => {});
   };
@@ -146,7 +148,7 @@ export function Busca({ chave, atual, eu, pastas, individual, versao, painel, mu
         <button className="redondo so-mesa" aria-label="Pesquisar"><Icone n="search" t={24} /></button>
         <input ref={campo} type="text" enterKeyHint="search" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Pesquisar e-mail" placeholder="Pesquisar e-mail" value={texto}
           role="combobox" aria-expanded={aberta} aria-controls="pesq" aria-autocomplete="list" aria-activedescendant={aberta && vale >= 0 ? "pesq-" + vale : undefined}
-          onFocus={abrir} onPointerDown={() => { if (document.activeElement === campo.current) abrir(); }} onChange={(e) => { setTexto(e.target.value); abrir(); }}
+          onFocus={() => { if (pasta && texto === atual) setTexto(atual + " "); abrir(); }} onPointerDown={() => { if (document.activeElement === campo.current) abrir(); }} onChange={(e) => { setTexto(e.target.value); abrir(); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -193,61 +195,75 @@ function Ficha({ nome, ligada, tirar, children }: { nome: string; ligada: boolea
   );
 }
 
-function QuaisPessoas({ marcadas, aplicar, comigo }: { marcadas: string[]; aplicar: (es: string[]) => void; comigo: string }) {
-  const pessoas = usePessoas(), [t, setT] = useState(""), [es, setEs] = useState(marcadas), q = sem(t.trim());
-  const nome = (e: string) => (/^(eu|me|mim)$/i.test(e) ? comigo : pessoas.find((p) => p.email === e.toLowerCase())?.nome || e);
-  const achadas = pessoas.filter((p) => !es.includes(p.email) && (!q || comeca(p.nome, q) || comeca(p.email, q) || p.email.startsWith(q))).slice(0, 6).map((p) => p.email);
-  const lista = [...es, ...(!es.includes("mim") && (!q || comeca(comigo, q)) ? ["mim"] : []), ...achadas];
+const ehEu = (e: string) => /^(eu|me|mim)$/i.test(e);
+
+/** Um clique na pessoa já filtra. Para escolher várias, marque pela foto e clique em Aplicar. */
+function QuaisPessoas({ marcadas, aplicar, eu }: { marcadas: string[]; aplicar: (es: string[]) => void; eu: Pessoa }) {
+  const pessoas = usePessoas(), [t, setT] = useState(""), [es, setEs] = useState(marcadas.map((e) => (ehEu(e) ? "mim" : e))), q = sem(t.trim());
+  const quem = (e: string): Pessoa => (e === "mim" ? eu : pessoas.find((p) => p.email === e.toLowerCase()) ?? { nome: "", email: e.replace(/"/g, "") });
+  const combina = (p: Pessoa) => !q || comeca(p.nome, q) || comeca(p.email, q) || p.email.startsWith(q);
+  const achadas = pessoas.filter((p) => p.email !== eu.email && !es.includes(p.email) && combina(p)).slice(0, 30).map((p) => p.email);
+  const lista = [...es, ...(!es.includes("mim") && combina(eu) ? ["mim"] : []), ...achadas];
   const novo = t.trim().replace(/[\s"(){}]+/g, " ").trim(), livre = novo && !achadas.length ? [novo.includes(" ") ? `"${novo}"` : novo] : [];
+  const marcar = (e: string) => { setEs(es.includes(e) ? es.filter((y) => y !== e) : [...es, e]); setT(""); };
   return (
     <form className="refino" onSubmit={(e) => { e.preventDefault(); aplicar(t.trim() ? [...es, ...(achadas.length ? achadas.slice(0, 1) : livre)] : es); }}>
-      <input type="text" autoFocus autoComplete="off" value={t} placeholder="Nome ou endereço" aria-label="Nome ou endereço" onChange={(e) => setT(e.target.value)} />
-      <div className="rolagem">{lista.map((e) => (
-        <label key={e} className="menu-item"><input type="checkbox" checked={es.includes(e)} onChange={(x) => { setEs(x.target.checked ? [...es, e] : es.filter((y) => y !== e)); setT(""); }} /><span className="pesq-duas"><strong>{nome(e)}</strong>{nome(e) !== e && e.includes("@") && <small>{e}</small>}</span></label>
-      ))}</div>
-      <div className="dialogo-pe"><button className="texto">Aplicar</button></div>
+      <input type="text" autoFocus autoComplete="off" value={t} placeholder="Nome ou e-mail" aria-label="Nome ou e-mail" onChange={(e) => setT(e.target.value)} />
+      <div className="rolagem">{lista.map((e) => { const p = quem(e), nome = p.nome || p.email; return (
+        <div key={e} className={"pessoa-filtro" + (es.includes(e) ? " marcada" : "")}>
+          <label title="Selecionar"><Avatar nome={p.nome} email={p.email} t={36} /><input type="checkbox" aria-label={`Selecionar ${nome}`} checked={es.includes(e)} onChange={() => marcar(e)} /></label>
+          <button type="button" className="pesq-duas" onClick={() => (es.length ? marcar(e) : aplicar([e]))}><strong>{nome}</strong><small>{p.email}</small></button>
+        </div>); })}</div>
+      {(es.length > 0 || marcadas.length > 0 || livre.length > 0) && <div className="dialogo-pe"><button className="texto">Aplicar</button></div>}
     </form>
   );
 }
 
-const DATAS: [string, string][] = [["mais_novo_que:7d", "Últimos 7 dias"], ["mais_antigo_que:7d", "Mais antigas que uma semana"], ["mais_antigo_que:1m", "Mais antigas que um mês"], ["mais_antigo_que:6m", "Mais antigas que 6 meses"], ["mais_antigo_que:1y", "Mais antigas que um ano"]];
-const ANEXOS: Record<string, string> = Object.fromEntries(COMPLETAR.tem.slice(1).map(([v, n]) => ["tem:" + v, n]));
+const PERIODOS: [string, string][] = [["", "Qualquer período"], ["mais_antigo_que:7d", "Há mais de uma semana"], ["mais_antigo_que:1m", "Há mais de um mês"], ["mais_antigo_que:6m", "Há mais de seis meses"], ["mais_antigo_que:1y", "Há mais de um ano"]];
+const nomePeriodo = (ts: string[]) => (!ts.length ? "Qualquer período" : (ts.length === 1 && (ts[0] === "mais_novo_que:7d" ? "Últimos 7 dias" : PERIODOS.find(([v]) => v === ts[0])?.[1])) || "Intervalo personalizado");
 
-function Intervalo({ aplicar }: { aplicar: (t: string) => void }) {
-  const [de, setDe] = useState(""), [ate, setAte] = useState("");
+function Periodo({ atual, aplicar }: { atual: string[]; aplicar: (t: string) => void }) {
+  const [outro, setOutro] = useState(false), [de, setDe] = useState(""), [ate, setAte] = useState("");
   const dia = (x: string, mais: number) => { const d = new Date(x + "T12:00"); d.setDate(d.getDate() + mais); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+  const op = (nome: string, marcada: boolean, f: () => void) => <button key={nome} type="button" role="menuitemradio" aria-checked={marcada} className="menu-item" onClick={f}><span className="marca-menu">{marcada && <Icone n="check" t={18} />}</span>{nome}</button>;
+  if (!outro) return <>{PERIODOS.map(([v, t]) => op(t, v ? atual.length === 1 && atual[0] === v : !atual.length, () => aplicar(v)))}<hr />{op("Intervalo personalizado...", nomePeriodo(atual) === "Intervalo personalizado", () => setOutro(true))}</>;
   return (
     <form className="refino" onSubmit={(e) => { e.preventDefault(); if (de || ate) aplicar([de && "depois:" + dia(de, 0), ate && "antes:" + dia(ate, 1)].filter(Boolean).join(" ")); }}>
       <p className="menu-titulo">Intervalo personalizado</p>
-      <label>De <input type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} /></label>
+      <label>De <input type="date" autoFocus value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} /></label>
       <label>Até <input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} /></label>
       <div className="dialogo-pe"><button className="texto" disabled={!de && !ate}>Aplicar</button></div>
     </form>
   );
 }
 
-/** Os filtros da página de resultados, na ordem em que aparecem. */
-export function Refinar({ busca, mudar, avancada }: { busca: string; mudar: (q: string) => void; avancada: () => void }) {
-  const pessoas = usePessoas(), tem = (r: Refino) => refinos(busca, r), por = (r: Refino, novo: string) => mudar(refinar(busca, r, novo) || busca);
-  const quem = (campo: "de" | "para", titulo: string, comigo: string) => {
-    const vs = valores(tem(campo)), n = vs[0] && (/^(eu|me|mim)$/i.test(vs[0]) ? comigo : pessoas.find((p) => p.email === vs[0].toLowerCase())?.nome || vs[0].replace(/"/g, ""));
-    return <Ficha nome={n ? `${titulo}: ${n}${vs.length > 1 ? ` +${vs.length - 1}` : ""}` : titulo} ligada={!!n} tirar={() => tirar(campo)}>{(fechar) => <QuaisPessoas marcadas={vs} comigo={comigo} aplicar={(es) => { fechar(); if (es.length) por(campo, comValores(campo, es)); else if (n) tirar(campo); }} />}</Ficha>;
+const TIPOS: [string, string][] = [["pdf", "PDF"], ["imagem", "Imagem"], ["zip", "Arquivo (zip)"], ["vídeo", "Vídeo"]];
+const TIPOS_IGUAIS: Record<string, string> = { image: "imagem", video: "vídeo", compactado: "zip", document: "documento", spreadsheet: "planilha", presentation: "apresentação", apresentacao: "apresentação", apresentaçao: "apresentação", apresentacão: "apresentação" };
+
+/** Os filtros das pastas, dos marcadores e da página de resultados. O que está ligado vem primeiro. `busca` vazia é "Todos os e-mails". */
+export function Refinar({ busca, eu, mudar, avancada }: { busca: string; eu: Pessoa; mudar: (q: string) => void; avancada: () => void }) {
+  const pessoas = usePessoas(), tem = (r: Refino) => refinos(busca, r), por = (r: Refino, novo: string) => mudar(refinar(busca, r, novo));
+  const quem = (campo: "de" | "para", titulo: string) => {
+    const vs = valores(tem(campo)), n = vs[0] && (ehEu(vs[0]) ? eu.nome || eu.email : pessoas.find((p) => p.email === vs[0].toLowerCase())?.nome || vs[0].replace(/"/g, ""));
+    return <Ficha nome={n ? `${titulo}: ${n}${vs.length > 1 ? ` +${vs.length - 1}` : ""}` : titulo} ligada={!!n} tirar={() => por(campo, "")}>{(fechar) => <QuaisPessoas marcadas={vs} eu={eu} aplicar={(es) => { fechar(); if (es.length || n) por(campo, comValores(campo, es)); }} />}</Ficha>;
   };
-  const tirar = (r: Refino) => { const q = refinar(busca, r, ""); if (q) mudar(q); else location.hash = "#todos"; };
-  const escolha = (r: Refino, titulo: string, ops: [string, string][], fim?: (f: () => void) => ReactNode) => {
-    const ts = tem(r), n = ts.length === 1 ? ops.find(([v]) => v === ts[0])?.[1] : undefined;
-    return <Ficha nome={ts.length ? n ?? (r === "data" ? "Intervalo personalizado" : titulo) : titulo} ligada={!!ts.length} tirar={() => tirar(r)}>{(fechar) => <>{ops.map(([v, t]) => <button key={v} type="button" role="menuitemradio" aria-checked={ts.includes(v)} className="menu-item" onClick={() => { fechar(); por(r, v); }}><span className="marca-menu">{ts.includes(v) && <Icone n="check" t={18} />}</span>{t}</button>)}{fim?.(fechar)}</>}</Ficha>;
-  };
-  // Nos enviados, quem escreveu é sempre a pessoa: "De" e "Não lidas" saem.
-  const lida = tem("lida").length > 0, anexo = tem("anexo"), enviados = /(^|\s)(em|in):(enviad[oa]s|sent)(?=\s|$)/i.test(busca);
+  const botao = (chave: string, nome: string, ligado: boolean, f: () => void) => <button key={chave} type="button" className="atalho" aria-pressed={ligado} onClick={f}>{ligado && <Icone n="check" t={16} />}{nome}</button>;
+  const data = tem("data"), lida = tem("lida").length > 0, tipos = tem("anexo").map((t) => t.slice(t.indexOf(":") + 1).toLowerCase()).map((t) => TIPOS_IGUAIS[t] ?? t), anexo = tipos.length > 0;
+  const outros = COMPLETAR.tem.slice(1).filter(([t]) => tipos.includes(t) && !TIPOS.some(([x]) => x === t));
+  // Nos enviados e nos rascunhos, quem escreveu é sempre a pessoa: "De" só aparece com outro filtro ligado, e "Não lidas" não faz falta.
+  const meus = /(^|\s)(em|in):(enviad[oa]s|sent|rascunhos?|drafts?)(?=\s|$)/i.test(busca), algum = anexo || data.length > 0 || tem("para").length > 0 || tem("de").length > 0;
+  const partes: [string, boolean, ReactNode][] = [
+    ["de", tem("de").length > 0, (!meus || algum) && quem("de", "De")],
+    ["data", data.length > 0, <Ficha nome={nomePeriodo(data)} ligada={data.length > 0} tirar={() => por("data", "")}>{(fechar) => <Periodo atual={data} aplicar={(t) => { fechar(); if (t || data.length) por("data", t); }} />}</Ficha>],
+    ["anexo", anexo, <>{botao("anexo", "Com anexo", anexo, () => por("anexo", anexo ? "" : "tem:anexo"))}
+      {anexo && [...TIPOS, ...outros].map(([t, nome]) => botao(t, nome, tipos.includes(t), () => por("anexo", tipos.includes(t) ? "tem:anexo" : "tem:" + t)))}</>],
+    ["para", tem("para").length > 0, quem("para", "Para")],
+    ["lida", lida, (!meus || lida) && botao("lida", "Não lidas", lida, () => por("lida", lida ? "" : "está:não-lida"))],
+  ];
   return (
-    <div className="atalhos" role="group" aria-label="Refinar a pesquisa">
-      {!enviados && quem("de", "De", "Mim")}
-      {escolha("data", "Qualquer período", DATAS, (fechar) => <><hr /><Intervalo aplicar={(t) => { fechar(); por("data", t); }} /></>)}
-      <button type="button" className="atalho" aria-pressed={!!anexo.length} onClick={() => (anexo.length ? tirar("anexo") : por("anexo", "tem:anexo"))}>{anexo.length > 0 && <Icone n="check" t={16} />}{(anexo.length === 1 && ANEXOS[anexo[0]]) || "Com anexo"}</button>
-      {quem("para", "Para", "Mim")}
-      {!enviados && <button type="button" className="atalho" aria-pressed={lida} onClick={() => (lida ? tirar("lida") : por("lida", "está:não-lida"))}>{lida && <Icone n="check" t={16} />}Não lidas</button>}
+    <div className="atalhos filtros-lista" role="group" aria-label="Refinar a pesquisa"><div>
+      {[...partes.filter((x) => x[1]), ...partes.filter((x) => !x[1])].map(([k, , x]) => <Fragment key={k}>{x}</Fragment>)}
       <button type="button" className="texto" onClick={avancada}>Pesquisa avançada</button>
-    </div>
+    </div></div>
   );
 }

@@ -1,7 +1,8 @@
 """Sugestões da pesquisa e pesquisas recentes, pela API. Antes: python3 teste/povoar.py ana"""
 import sys
 from urllib.parse import quote
-from comum import Api
+from comum import Api, esperar, imap
+from povoar import msg, por
 
 falhas = 0
 def ok(nome, cond, extra=""):
@@ -48,4 +49,19 @@ assert b.entrar("bruno")[0] == 200
 ok("cada conta tem as suas", "teste 104" not in b("GET", "/pesquisas")[1])
 for t in a("GET", "/pesquisas")[1]: a("DELETE", "/pesquisas", {"texto": t})
 for t in reversed(antes): fazer(t)
+# Tipos de anexo e marcadores: um deles tem o nome de uma pasta do sistema; o outro, sinais que a pesquisa usa.
+m = imap("ana@empresa-a.test"); NOMES = ["Entrada", "Obra (2026) - A", "Obra (2026) - A/Fotos"]; T = str(int(__import__("time").time()))
+def apagar():
+    for p in reversed(NOMES): m.delete(f'"{p}"')
+apagar()
+try:
+    for i, (p, arq) in enumerate(zip(NOMES, ("plantas.ZIP", "visita.mp4", "fachada.tar.gz"))):
+        m.create(f'"{p}"'); m.subscribe(f'"{p}"'); por(m, p, msg("Obra <obra@fora.test>", "ana@empresa-a.test", f"Obra {T} {i}", "segue", 1 + i, f"obra{i}.{T}", anexos=[(arq, "application/octet-stream", b"x" * 400)]), r"(\Seen)")
+    obra = lambda q: sorted(c["assunto"][-1] for c in todas(q) if T in c["assunto"])
+    esperar(lambda: len(obra("Obra")) == 3, 40, .5)
+    ok("tem:zip e tem:vídeo", obra("tem:zip") == ["0", "2"] and obra("tem:vídeo") == obra("has:video") == ["1"] and obra("tem:anexo") == ["0", "1", "2"], [obra("tem:zip"), obra("tem:vídeo")])
+    ok("marcador com nome de pasta do sistema", obra("marcador:entrada") == ["0"], obra("marcador:entrada")); ok("e em:entrada continua sendo a pasta", "0" not in obra("em:entrada"), obra("em:entrada"))
+    ok("marcador com parênteses, entre aspas", obra('marcador:"obra-(2026)---a"') == ["1"] and obra('marcador:"obra-(2026)---a-fotos" tem:zip') == ["2"], [obra('marcador:"obra-(2026)---a"'), obra('marcador:"obra-(2026)---a-fotos" tem:zip')])
+finally:
+    apagar(); m.logout()
 print("falhas:", falhas); sys.exit(falhas > 0)

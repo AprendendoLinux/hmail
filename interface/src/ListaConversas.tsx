@@ -12,11 +12,11 @@ import { dataCompleta, dataLista, dataProgramada, dataProgramadaCurta, nomeDe, p
 
 interface Props {
   abrirRascunho: (c: Conversa) => void;
-  listas: Mostrada[]; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => unknown; dividida: boolean; visao: string; busca: string; titulo: string; pastas: Pasta[]; eu: string; individual: boolean; mudarBusca: (q: string) => void; avancada: () => void; filtrar: (cs: Conversa[]) => void; agir: Agir; levar: (cs: Conversa[], destino: string) => void; esvaziar: () => void; aoArrastar: (v: boolean) => void; carregando: boolean; atualizar: () => void;
+  listas: Mostrada[]; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => unknown; dividida: boolean; visao: string; busca: string; filtro: string; titulo: string; pastas: Pasta[]; eu: string; individual: boolean; mudarBusca: (q: string) => void; avancada: () => void; filtrar: (cs: Conversa[]) => void; agir: Agir; levar: (cs: Conversa[], destino: string) => void; esvaziar: () => void; aoArrastar: (v: boolean) => void; carregando: boolean; atualizar: () => void;
   ativa: boolean; atalhos: boolean; lendo: number; sinc?: Evento; link: (id: number) => string; linkPagina: (p: number) => string;
 }
 
-export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca, titulo, pastas, eu, individual, mudarBusca, avancada, filtrar, agir, levar, esvaziar, aoArrastar, abrirRascunho, carregando, atualizar, ativa, atalhos, lendo, sinc, link, linkPagina }: Props) {
+export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca, filtro, titulo, pastas, eu, individual, mudarBusca, avancada, filtrar, agir, levar, esvaziar, aoArrastar, abrirRascunho, carregando, atualizar, ativa, atalhos, lendo, sinc, link, linkPagina }: Props) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [ultimo, setUltimo] = useState(-1);
   const varias = listas.length > 1, lista = listas[0].lista;
@@ -102,7 +102,7 @@ export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca
 
   return (
     <>
-      {busca && <Refinar busca={busca} mudar={mudarBusca} avancada={avancada} />}
+      {(busca || (visao !== "entrada" && visao !== "programados")) && <Refinar busca={filtro} eu={{ nome: pref.nome, email: eu }} mudar={mudarBusca} avancada={avancada} />}
       <div className={"barra" + (marcadas.length ? " com-selecao" : "")}>
         <div className="grupo-sel">
           <Botao n={estado} dica="Selecionar" onClick={() => (marcadas.length ? setSel(new Set()) : escolher(() => true))} desligado={!cs.length} />
@@ -125,7 +125,7 @@ export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca
       </div>
       {sinc && <div className="sinc" role="status"><span>Trazendo suas mensagens: {sinc.feito?.toLocaleString("pt-BR")} de {sinc.total?.toLocaleString("pt-BR")}</span><progress value={sinc.feito} max={sinc.total} /></div>}
       {(visao === "lixeira" || visao === "spam") && !busca && total > 0 && <div className="faixa-lixeira"><span>As mensagens que ficarem na pasta “{visao === "spam" ? "Spam" : "Lixeira"}” por mais de 30 dias serão excluídas automaticamente.</span><button type="button" className="texto" onClick={esvaziar}>{visao === "spam" ? "Excluir todas as mensagens de spam agora" : "Esvaziar a lixeira agora"}</button></div>}
-      <h1 className={busca ? "so-leitor" : visao === "entrada" ? "titulo-visao so-movel" : "titulo-visao"}>{titulo}</h1>
+      <h1 className={busca ? "so-leitor" : "titulo-visao"}>{titulo}</h1>
       {parcial && !varias && <p className="parcial" role="status">Ainda procurando no texto completo das mensagens. A lista se completa sozinha.</p>}
       {varias ? (pref.caixa.tipo === "varias"
         ? <div className={"varias " + pref.caixa.lugar}><div>{listas.filter((x) => !x.v.painel).map(secao)}</div><div>{listas.filter((x) => x.v.painel).map(secao)}</div></div>

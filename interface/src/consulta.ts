@@ -57,9 +57,9 @@ export function montarConsulta(c: Campos): string {
   return r.join(" ");
 }
 
-export const marcadorNaBusca = (nome: string) => "marcador:" + nome.toLowerCase().replace(/[\s/]+/g, "-");
+export const marcadorNaBusca = (nome: string) => { const n = nome.toLowerCase().replace(/[\s/]/g, "-"); return "marcador:" + (/["(){}|]/.test(n) ? `"${n.replace(/"/g, "")}"` : n); };
 /** Buscas que pedem spam ou lixeira também leem e agem lá. */
-export const incluiDescarte = (q: string) => /(^|[\s({-])(em|in|marcador|label):[({]?"?(lixeira|trash|spam|junk|qualquer|anywhere)/i.test(q);
+export const incluiDescarte = (q: string) => /(^|[\s({-])(em|in|marcador|label):[({]?"?(lixeira|trash|spam|junk|qualquer-?lugar|anywhere)(?=["\s)}]|$)/i.test(q);
 
 /** Filtros que aparecem embaixo da pesquisa enquanto a pessoa digita. */
 export const RAPIDOS: [string, string][] = [["tem:anexo", "Com anexo"], ["mais_novo_que:7d", "Últimos 7 dias"], ["de:mim", "Enviadas por mim"]];
@@ -69,7 +69,7 @@ const agrupar = (q: string) => (temOu(q) ? `(${q})` : q);
 export const alternarTermo = (q: string, t: string) => (temTermo(q, t) ? termos(q).filter((x) => x !== t).join(" ") : `${t} ${agrupar(q)}`);
 
 const formas = {
-  de: /^(de|from):/i, para: /^(para|to):/i, anexo: /^(tem|has):(anexos?|attachment|pdf|documento?|document|planilha|spreadsheet|apresenta[cç][aã]o|presentation|imagem|image)$/i,
+  de: /^(de|from):/i, para: /^(para|to):/i, anexo: /^(tem|has):(anexos?|attachment|pdf|documento?|document|planilha|spreadsheet|apresenta[cç][aã]o|presentation|imagem|image|zip|compactado|v[ií]deo)$/i,
   data: /^(depois|after|newer|antes|before|older|mais_antigo_que|older_than|mais_novo_que|newer_than):/i, lida: /^(está|esta|é|is):(não-lida|nao-lida|unread)$/i,
 };
 export type Refino = keyof typeof formas;
@@ -95,6 +95,6 @@ export function partes(q: string) {
 export const COMPLETAR: Record<string, [string, string][]> = {
   em: [["entrada", "Caixa de entrada"], ["enviados", "Enviados"], ["rascunhos", "Rascunhos"], ["programados", "Programados"], ["spam", "Spam"], ["lixeira", "Lixeira"], ["qualquer-lugar", "Todos os e-mails, com spam e lixeira"]],
   está: [["não-lida", "Não lidas"], ["lida", "Lidas"], ["com-estrela", "Com estrela"], ["importante", "Importantes"]],
-  tem: [["anexo", "Com anexo"], ["pdf", "PDFs"], ["documento", "Documentos"], ["planilha", "Planilhas"], ["apresentação", "Apresentações"], ["imagem", "Imagens"]],
+  tem: [["anexo", "Com anexo"], ["pdf", "PDFs"], ["documento", "Documentos"], ["planilha", "Planilhas"], ["apresentação", "Apresentações"], ["imagem", "Imagens"], ["vídeo", "Vídeos"], ["zip", "Arquivos compactados"]],
 };
 export const IGUAIS: Record<string, string> = { in: "em", is: "está", esta: "está", é: "está", has: "tem", label: "marcador", from: "de", to: "para", cco: "cco", bcc: "cco", cc: "cc" };

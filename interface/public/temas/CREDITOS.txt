@@ -1,0 +1,16 @@
+Fotos dos temas. Todas são de domínio público ou CC0 (uso livre), pelo Wikimedia Commons.
+Os desenhos (.svg) são do próprio Hmail (ferramentas/temas.py).
+
+aurora.webp: "Lofoten, Norway (Unsplash)", Johannes Groll, CC0. https://commons.wikimedia.org/wiki/File:Lofoten,_Norway_(Unsplash).jpg
+cachoeira.webp: "Peaceful waterfall (Unsplash)", Jeffrey Workman, CC0. https://commons.wikimedia.org/wiki/File:Peaceful_waterfall_(Unsplash).jpg
+iguacu.webp: "Spectacular waterfall (Unsplash)", Luis Poletti, CC0. https://commons.wikimedia.org/wiki/File:Spectacular_waterfall_(Unsplash).jpg
+cidade.webp: "Frankfurt Skyline at night (Unsplash)", Mathias Konrath, CC0. https://commons.wikimedia.org/wiki/File:Frankfurt_Skyline_at_night_(Unsplash).jpg
+baia.webp: "Dubai skyline unsplash", Robert Bock, CC0. https://commons.wikimedia.org/wiki/File:Dubai_skyline_unsplash.jpg
+dunas.webp: "Desert Skies (Unsplash)", Jared Evans, CC0. https://commons.wikimedia.org/wiki/File:Desert_Skies_(Unsplash).jpg
+floresta.webp: "Thick pine forest (Unsplash)", Jude Dias, CC0. https://commons.wikimedia.org/wiki/File:Thick_pine_forest_(Unsplash).jpg
+inverno.webp: "Frozen Forest (Unsplash)", invisiblepower, CC0. https://commons.wikimedia.org/wiki/File:Frozen_Forest_(Unsplash).jpg
+outono.webp: "Diverse autumn leaves (Unsplash)", kazuend, CC0. https://commons.wikimedia.org/wiki/File:Diverse_autumn_leaves_(Unsplash).jpg
+ondas.webp: "Ocean waves rippling (Unsplash)", Tim Marshall, CC0. https://commons.wikimedia.org/wiki/File:Ocean_waves_rippling_(Unsplash).jpg
+tulipas.webp: "Tulip Field Tulips Red Holland Nature Flowers", Filio, CC0. https://commons.wikimedia.org/wiki/File:Tulip_Field_Tulips_Red_Holland_Nature_Flowers.jpg
+terra.webp: "Iss072e189824 (Nov 17, 2024) -- As the International Space Station soared 257 miles above, NASA astronaut Suni Williams captured this image of Florida at night", NASA Johnson Space Center, Public domain. https://commons.wikimedia.org/wiki/File:Iss072e189824_(Nov_17,_2024)_--_As_the_International_Space_Station_soared_257_miles_above,_NASA_astronaut_Suni_Williams_captured_this_image_of_Florida_at_night.jpg
+via-lactea.webp: "Milky Way over dunes in Great Sand Dunes National Park, Colorado, United States", NPS/Patrick Myers, Public domain. https://commons.wikimedia.org/wiki/File:Milky_Way_over_dunes_in_Great_Sand_Dunes_National_Park,_Colorado,_United_States.jpg

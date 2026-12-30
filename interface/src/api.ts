@@ -14,7 +14,9 @@ export interface CaixaEntrada {
   tipo: "padrao" | "importantes" | "nao-lidas" | "estrela" | "prioritaria" | "varias"; secoes: Record<string, Secao[]>;
   paineis: { nome: string; busca: string }[]; max: number; lugar: "direita" | "acima" | "abaixo";
 }
+export interface Visual { fundo: string; vinheta: number; desfoque: number }
 export interface Preferencias {
+  visual: Visual;
   densidade: "padrao" | "normal" | "compacta"; leitura: "sem" | "direita" | "abaixo"; caixa: CaixaEntrada;
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;

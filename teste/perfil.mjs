@@ -54,7 +54,7 @@ async function programar() {
   await j.getByLabel("Assunto").fill(T); await corpo(j).click(); await p.keyboard.type("Confirmado para amanhã.");
   await j.getByRole("button", { name: "Mais opções de envio" }).click(); await p.foto("prog-menu"); await j.getByRole("menuitem", { name: "Programar envio" }).click();
   const d = p.locator("dialog"); await d.waitFor(); await p.foto("prog-dialogo");
-  const op = await d.locator("li").allInnerTexts(); ok("sugere horários, como no Gmail", op.length >= 3 && op.some((x) => /Amanhã de manhã[^]*08:00/.test(x)) && /Escolher data e hora/.test(op.at(-1)), op);
+  const op = await d.locator("li").allInnerTexts(); ok("sugere horários, como no Gmail", op.length >= 3 && op.some((x) => /(Amanhã|Hoje) de manhã[^]*08:00/.test(x)) && /Escolher data e hora/.test(op.at(-1)), op);
   await d.getByText("Escolher data e hora").click(); await d.locator(".calendario").waitFor(); await p.foto("prog-hora");
   await d.getByLabel("Data").fill("2020-01-01"); ok("data passada não é aceita", await d.getByRole("button", { name: "Programar envio" }).isDisabled());
   await d.getByRole("button", { name: "Próximo mês" }).click(); const dia = d.locator(".dias button:not(.fora):not(:disabled)").nth(14); await dia.click();
@@ -66,7 +66,7 @@ async function programar() {
   ok("a mensagem diz quando sai e não oferece responder", /Envio programado para .*09:15/.test(await p.locator(".programada").innerText()) && !(await p.locator(".pilulas").count()));
   await p.getByRole("button", { name: "Cancelar envio" }).click(); await j.waitFor();
   ok("cancelar reabre como rascunho", (await j.locator("h2").innerText()).startsWith(T) && (await corpo(j).innerText()).includes("Confirmado"));
-  await p.waitForTimeout(400); await j.getByRole("button", { name: "Mais opções de envio" }).click(); await j.getByRole("menuitem", { name: "Programar envio" }).click(); await d.getByText("Amanhã de manhã").click();
+  await p.waitForTimeout(400); await j.getByRole("button", { name: "Mais opções de envio" }).click(); await j.getByRole("menuitem", { name: "Programar envio" }).click(); await d.getByText(/(Amanhã|Hoje) de manhã/).click();
   await aviso(p, "Envio programado"); await p.getByRole("button", { name: "Desfazer" }).click(); await j.waitFor();
   ok("desfazer traz a janela de volta", (await j.locator("h2").innerText()).startsWith(T));
   await corpo(j).click(); await p.keyboard.press("Control+End"); await p.keyboard.type(" Até lá."); await p.waitForFunction(() => document.querySelector(".janela header small")?.textContent === "Rascunho salvo");
@@ -93,7 +93,7 @@ async function extras() {
   ok("o apelido entra na lista", await p.locator(".itens li", { hasText: APELIDO }).waitFor().then(() => true, () => false)); await conferir(p, "claro perfil"); await p.foto("perfil");
 
   // tema
-  await p.goto(p.url().split("#")[0] + "#configuracoes/geral"); await p.getByLabel("Escuro").check(); ok("tema escuro na hora", (await html(p).getAttribute("data-tema")) === "escuro"); await p.foto("escuro-config"); await conferir(p, "escuro config");
+  await p.goto(p.url().split("#")[0] + "#configuracoes/geral"); await p.getByRole("button", { name: "Escolher tema" }).click(); await p.getByRole("radio", { name: "Escuro" }).click(); await p.getByRole("button", { name: "Salvar" }).click(); await p.locator("dialog").waitFor({ state: "detached" }); ok("tema escuro na hora", (await html(p).getAttribute("data-tema")) === "escuro"); await p.foto("escuro-config"); await conferir(p, "escuro config");
   await p.route("**/api/eu", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"email":' })); await p.reload(); await p.getByText("Sem conexão").waitFor();
   await p.unroute("**/api/eu"); await p.getByRole("button", { name: "Tentar de novo" }).click(); await p.locator(".lateral").waitFor(); ok("resposta cortada no meio avisa e deixa tentar de novo", true);
   await p.reload(); await p.locator(".lateral").waitFor(); ok("e continua depois de recarregar", (await html(p).getAttribute("data-tema")) === "escuro");
@@ -106,16 +106,16 @@ async function extras() {
   await tecla("Shift+?"); await d.waitFor(); await p.foto("atalhos"); await conferir(p, "escuro atalhos"); await p.keyboard.press("Escape"); await d.waitFor({ state: "detached" });
   await tecla("c"); const j = p.locator(".janela"); await j.waitFor(); ok("c abre a janela de escrever, sem digitar a letra", (await j.getByLabel("Para", { exact: true }).inputValue()) === "");
   await corpo(j).click(); await p.keyboard.type("c e # não são atalhos aqui"); ok("digitando, as teclas são só texto", (await p.locator(".janela").count()) === 1 && (await corpo(j).innerText()).includes("c e # não"));
-  const ce = await corpo(j).evaluate((x) => [getComputedStyle(x).color, getComputedStyle(x).backgroundColor]); ok("o editor fica escuro", ce[0] === "rgb(228, 229, 236)" && ce[1] === "rgb(29, 30, 38)", ce);
+  const ce = await corpo(j).evaluate((x) => [getComputedStyle(x).color, getComputedStyle(x).backgroundColor]); ok("no tema escuro, o editor continua claro", ce[0] === "rgb(34, 34, 34)" && (await j.evaluate((x) => getComputedStyle(x).backgroundColor)) === "rgb(255, 255, 255)", ce);
   await j.locator(".dest-fechado").click(); await j.getByRole("button", { name: /^De:/ }).click(); await p.foto("escuro-de"); await j.getByRole("menuitemradio", { name: /Vendas/ }).click();
   ok("escolhe o remetente no campo De", /Vendas <.+@empresa-a.test>/.test(await j.getByRole("button", { name: /^De:/ }).innerText())); await conferir(p, "escuro escrever");
   await j.getByRole("button", { name: "Descartar rascunho" }).click(); await j.waitFor({ state: "detached" });
 
   // leitura no escuro, resposta e impressão
   await p.waitForTimeout(200); await p.locator(".topo-marca a").focus(); await tecla("/"); ok("/ vai para a pesquisa", await p.locator(".busca input").evaluate((x) => x === document.activeElement)); await p.keyboard.press("Tab");
-  await linha(p, "Colorida " + U).locator(".linha-link").click(); await p.locator(".conteudo-email.papel").waitFor(); ok("e-mail com cores próprias fica sobre branco", true); await p.waitForTimeout(300); await p.foto("escuro-colorida");
-  await tecla("u"); await linha(p, T).locator(".linha-link").click(); await p.locator(".conteudo-email:not(.papel)").waitFor();
-  ok("e-mail simples fica claro no escuro", (await p.frameLocator(".conteudo-email").locator("body").evaluate((x) => getComputedStyle(x).color)) === "rgb(228, 229, 236)"); await conferir(p, "escuro leitura");
+  await linha(p, "Colorida " + U).locator(".linha-link").click(); await p.locator(".conteudo-email").first().waitFor(); ok("no tema escuro, a mensagem fica sobre branco", (await p.locator(".leitura-rolagem").evaluate((x) => getComputedStyle(x).backgroundColor)) === "rgb(255, 255, 255)"); await p.waitForTimeout(300); await p.foto("escuro-colorida");
+  await tecla("u"); await linha(p, T).locator(".linha-link").click(); await p.locator(".conteudo-email").first().waitFor();
+  ok("e-mail simples também: letra escura no branco", (await p.frameLocator(".conteudo-email").locator("body").evaluate((x) => getComputedStyle(x).color)) === "rgb(31, 31, 31)"); await conferir(p, "escuro leitura");
   await p.frameLocator(".conteudo-email").locator("body").click({ position: { x: 60, y: 10 } }); await tecla("r"); const r = p.locator(".resposta"); await r.waitFor();
   await corpo(r).click(); await p.keyboard.type("Fechado!"); await p.foto("escuro-resposta");
   ok("r responde, mesmo com o clique no texto do e-mail", (await corpo(r).innerText()).includes("Fechado!"));

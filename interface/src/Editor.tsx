@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
+import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 import { paraEditor } from "./citacao";
 import { Botao, Dialogo, Icone, Menu } from "./pecas";
-import { PAPEL_ESCURO, temCores, useEscuro } from "./tema";
 
 export interface EditorApi { cmd: (c: string, v?: string) => void; html: () => string; foco: (inicio?: boolean) => void; doc: () => Document | null; trocou: () => void }
 export type Estado = Record<string, boolean | string>;
@@ -52,20 +51,16 @@ export function Editor({ ref, inicial, rotulo, cresce, aoMudar, aoTecla, aoArqui
   };
 
   const srcDoc = useMemo(() => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${location.origin}/api/ data: blob:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">`
-    + `<meta name="referrer" content="no-referrer"><style>html{height:100%}body{margin:0;padding:${cresce ? "2px 0 8px" : "10px 16px"};box-sizing:border-box;min-height:${cresce ? "110px" : "100%"};font:small/1.5 Arial,Helvetica,sans-serif;color:#222;outline:0;overflow-wrap:anywhere;${cresce ? "display:flow-root;" : ""}}img{max-width:100%}img[data-original]{max-width:none!important}img::selection{background:transparent}a{color:#15c}.gmail_signature{color:#666}p{margin:0 0 1em}html.escuro{color-scheme:dark}.escuro body{color:${PAPEL_ESCURO.texto};background:${PAPEL_ESCURO.fundo}}.escuro a{color:#aab2ff}.escuro .gmail_signature{color:#a3a7b5}</style></head>`
+    + `<meta name="referrer" content="no-referrer"><style>html{height:100%}body{margin:0;padding:${cresce ? "2px 0 8px" : "10px 16px"};box-sizing:border-box;min-height:${cresce ? "110px" : "100%"};font:small/1.5 Arial,Helvetica,sans-serif;color:#222;outline:0;overflow-wrap:anywhere;${cresce ? "display:flow-root;" : ""}}img{max-width:100%}img[data-original]{max-width:none!important}img::selection{background:transparent}a{color:#15c}.gmail_signature{color:#666}p{margin:0 0 1em}</style></head>`
     + `<body contenteditable="true" role="textbox" aria-multiline="true" aria-label="${rotulo}" spellcheck="true">${inicial}</body></html>`, []); // eslint-disable-line -- o conteúdo inicial só vale na montagem
 
-  // No escuro, um texto que já traz cores (citação, assinatura, algo colado) fica sobre branco.
-  const escuro = useEscuro();
-  const pintar = () => doc()?.documentElement?.classList.toggle("escuro", document.documentElement.dataset.tema === "escuro" && !temCores(html()));
-  useEffect(() => { pintar(); }, [escuro]); // eslint-disable-line
+  // Até a 0.13.0 dava para escrever no escuro; um rascunho daquele tempo pode ter guardado aquelas cores.
   const semTema = (h: string) => h.replace(/(?:background-)?color:\s*rgb\((?:228, 229, 236|29, 30, 38)\);?/g, "");
 
   const ligar = () => {
     const d = doc();
     if (!d?.body || d.body.dataset.ligado) return;
     d.body.dataset.ligado = "1";
-    pintar();
     try { d.execCommand("defaultParagraphSeparator", false, "div"); } catch { /* o padrão serve */ }
     d.addEventListener("input", () => { setFoto(undefined); f.current.aoMudar(html()); });
     d.addEventListener("keydown", (e) => {
@@ -90,7 +85,7 @@ export function Editor({ ref, inicial, rotulo, cresce, aoMudar, aoTecla, aoArqui
     d.addEventListener("paste", (e) => {
       const fs = [...(e.clipboardData?.files ?? [])], h = e.clipboardData?.getData("text/html") ?? "";
       if (fs.length && !/<(p|div|span|table|td)\b/i.test(h)) { e.preventDefault(); f.current.aoArquivos?.(fs, true); }
-      else if (h) { e.preventDefault(); cmd("insertHTML", paraEditor(semTema(h), {}, true)); pintar(); }
+      else if (h) { e.preventDefault(); cmd("insertHTML", paraEditor(semTema(h), {}, true)); }
     });
     d.addEventListener("dragenter", (e) => { if (e.dataTransfer?.types.includes("Files")) document.dispatchEvent(new CustomEvent("hmail-arrasto")); });
     d.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });

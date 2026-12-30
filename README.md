@@ -2,7 +2,7 @@
 
 Webmail próprio para o mailcow, com a organização e os hábitos do Gmail. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.13.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.14.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -74,7 +74,8 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - **E-mail de segurança:** o endereço de outra conta, confirmado com um código. Fica no campo de recuperação do próprio mailcow (`pw_recovery_email`), que é quem manda: o que for cadastrado ou mudado lá vale aqui, e vice-versa.
 - **Esqueceu a senha?** A pessoa digita o e-mail de segurança e recebe nele um link e um código para criar outra senha. Se várias contas usam o mesmo endereço, chega uma mensagem para cada uma. Valem por 15 minutos e uma vez só. Se nenhuma conta cadastrou aquele endereço, a tela avisa. Isso permite descobrir se um endereço é o de segurança de alguém; em troca, cada IP só faz 10 pedidos por hora.
 - **Trocar a senha** muda a senha da caixa no mailcow. O Dovecot guarda a senha antiga por até 5 minutos: o Hmail já a recusa na hora, mas o Outlook e o celular ainda podem entrar com ela nesse intervalo.
-- **Tema** claro, escuro ou automático. Um e-mail que traz cores próprias continua sobre fundo branco.
+- **Temas** como os do Gmail: padrão, escuro, automático, 16 cores, 14 desenhos (cinco mudam com a hora), 13 fotos e até 10 fotos da própria pessoa, com plano de fundo do texto, vinheta e desfoque. No escuro, a mensagem e a janela de escrever continuam claras.
+- Os desenhos são próprios, feitos por `ferramentas/temas.py` (e `ferramentas/miniaturas.mjs`); as fotos são CC0 ou de domínio público ([créditos](interface/public/temas/CREDITOS.txt)).
 - **Atalhos** iguais aos do Gmail, desligados até a pessoa ativar em *Configurações > Geral*.
 - **Imprimir** a conversa inteira ou uma mensagem só.
 
@@ -145,6 +146,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/desempenho.py` | Primeira carga e tempo das consultas (caixa `carga`) |
 | `python3 teste/caixa.py` | Seções da Caixa de entrada (nada se repete nem se perde), importância e preferências, com a Lia |
 | `teste/caixa.mjs MOTOR [partes]` | Configurações Rápidas, tipos de caixa, painel de leitura e imagem que abre ao clicar. Partes: `rapidas,secoes,prioritaria,varias,direita,abaixo,imagem,celular` |
+| `teste/temas.py` | Temas no servidor: o que é aceito, fotos próprias, limite e que ninguém vê a foto de outra pessoa |
+| `teste/temas.mjs MOTOR [partes]` | Temas: escolha, foto própria, mensagem clara no escuro e contraste do menu em cada um. Partes: `escuro,escolher,foto,celular,leitura1,leitura2,leitura3` |
 | `teste/navegador.mjs` | Interface no Playwright, em contêiner (antes: `povoar.py hostil` e `filtros.py`) |
 
 A senha das contas de teste está em `dados/senha-contas-teste`.

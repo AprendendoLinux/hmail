@@ -366,6 +366,8 @@ func (a *API) estaticos(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(nome, "assets/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if strings.HasPrefix(nome, "temas/") {
+		w.Header().Set("Cache-Control", "public, max-age=604800")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}

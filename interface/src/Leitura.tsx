@@ -4,11 +4,10 @@ import { apertar, useAtalhos } from "./atalhos";
 import { souEu } from "./avatares";
 import { corpoLimpo, exibidas, mostraImagens, permitidos } from "./conteudo";
 import { imprimir } from "./imprimir";
-import { PAPEL_ESCURO, temCores, useEscuro } from "./tema";
 import { RespostaNaConversa, useEscrever } from "./Compositor";
 import type { Agir, Pergunta } from "./Caixa";
 import { AcoesConversa } from "./ListaConversas";
-import { Avatar, Botao, Chip, Icone, Menu, tipoDeArquivo } from "./pecas";
+import { Avatar, Botao, Chip, Icone, Menu, TemaLocal, tipoDeArquivo } from "./pecas";
 import { paraBaixar, type Arquivo } from "./arquivos";
 import { Miniatura, Selo, verArquivos } from "./Visor";
 import { lerEnderecos } from "./Destinatarios";
@@ -105,7 +104,7 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
           <Botao n="chevron_right" dica="Mais antiga" desligado={i < 0 || i >= vizinhas.length - 1} onClick={() => (location.hash = link(vizinhas[i + 1].id))} />
         </div>
       </div>
-      <div className="leitura-rolagem">
+      <TemaLocal value="claro"><div className="leitura-rolagem" data-tema="claro">
         {ms && prontas.length > 0 && <span className="imprimir-tudo so-mesa"><Botao n="print" dica="Imprimir tudo" onClick={() => papel(prontas)} /></span>}
         <h1>{conversa?.assunto || (conversa ? "(sem assunto)" : "")}{" "}
           <span className="chips">{conversa?.etiquetas.filter((e) => e.papel === "marcador" || e.papel === "entrada").map((e) => (
@@ -131,7 +130,7 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
             <button type="button" className="contorno" onClick={() => c.responder("encaminhar", ultima, id)}><Icone n="forward" />Encaminhar</button>
           </div>
         )}
-      </div>
+      </div></TemaLocal>
     </article>
   );
 }
@@ -222,14 +221,13 @@ function Anexos({ id, partes }: { id: number; partes: Parte[] }) {
 function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; remetente: string; spam: boolean }) {
   const { nova, pref } = useEscrever(), [pediu, setImagens] = useState(false), imagens = pediu || mostraImagens(id, remetente, spam, pref.imagens);
   const ref = useRef<HTMLIFrameElement>(null);
-  const escuro = useEscuro();
-  const { doc, bloqueadas, papel } = useMemo(() => {
-    const r = corpoLimpo(corpo, id, imagens), papel = escuro && temCores(corpo.html), noEscuro = escuro && !papel;
+  const { doc, bloqueadas } = useMemo(() => {
+    const r = corpoLimpo(corpo, id, imagens);
     const o = location.origin;
     const base = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${o}/api/ data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">`
-      + `<meta name="referrer" content="no-referrer"><style>html{overflow-y:hidden}body{margin:0;display:flow-root;font:14px/1.5 Roboto,Arial,sans-serif;color:#1f1f1f;overflow-wrap:anywhere}img{max-width:100%}a{color:#3b46c4}.tx{white-space:pre-wrap}.cit{color:#5f6368;border-left:2px solid #c9ccd6;padding-left:10px;margin-top:8px}summary{list-style:none;display:inline-block;margin-top:10px;padding:0 8px;border-radius:7px;background:#e8eaed;font-size:10px;line-height:14px;cursor:pointer}${noEscuro ? `html{color-scheme:dark}body{color:${PAPEL_ESCURO.texto}}a{color:#aab2ff}.cit{color:#a3a7b5;border-color:#555a6b}summary{background:#3a3d4b}` : ""}${papel ? "body{padding:14px 16px}" : ""}</style>`;
-    return { doc: `<!doctype html><html><head><meta charset="utf-8">${base}</head><body>${r.html}</body></html>`, bloqueadas: r.bloqueadas, papel };
-  }, [corpo, imagens, id, escuro]);
+      + `<meta name="referrer" content="no-referrer"><style>html{overflow-y:hidden}body{margin:0;display:flow-root;font:14px/1.5 Roboto,Arial,sans-serif;color:#1f1f1f;overflow-wrap:anywhere}img{max-width:100%}a{color:#3b46c4}.tx{white-space:pre-wrap}.cit{color:#5f6368;border-left:2px solid #c9ccd6;padding-left:10px;margin-top:8px}summary{list-style:none;display:inline-block;margin-top:10px;padding:0 8px;border-radius:7px;background:#e8eaed;font-size:10px;line-height:14px;cursor:pointer}</style>`;
+    return { doc: `<!doctype html><html><head><meta charset="utf-8">${base}</head><body>${r.html}</body></html>`, bloqueadas: r.bloqueadas };
+  }, [corpo, imagens, id]);
 
   const ajustar = () => {
     const d = ref.current?.contentDocument;
@@ -264,7 +262,7 @@ function Conteudo({ id, corpo, remetente, spam }: { id: number; corpo: Corpo; re
           <button type="button" className="texto" onClick={() => { exibidas.add(id); setImagens(true); }}>Exibir agora</button>
           {!spam && remetente && <button type="button" className="texto" onClick={() => { localStorage.setItem("hmail.imagens", JSON.stringify([...permitidos().add(remetente)])); setImagens(true); }}>Sempre exibir de {remetente}</button>}</p>
       )}
-      <iframe ref={ref} className={"conteudo-email" + (papel ? " papel" : "")} title="Conteúdo da mensagem" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={ajustar} />
+      <iframe ref={ref} className="conteudo-email" title="Conteúdo da mensagem" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={ajustar} />
     </>
   );
 }

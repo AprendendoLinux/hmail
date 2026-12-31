@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import type { CaixaEntrada, Conversa, Evento, Lista, Pasta, Preferencias, Secao } from "./api";
 import { usaImportancia, type Mostrada } from "./caixa";
 import { escolherLeitura } from "./Rapidas";
 import type { Agir } from "./Caixa";
 import { Botao, Chip, ComTexto, Icone, Menu } from "./pecas";
-import { useEscrever } from "./Compositor";
+import { ParaTarefas, useEscrever } from "./Compositor";
 import { Selo, verArquivos } from "./Visor";
 import { Refinar } from "./Busca";
 import { apertar, useAtalhos } from "./atalhos";
@@ -202,7 +202,7 @@ function Linha({ ocultos, aberta, marcador, c, visao, busca, eu, cursor, sel, ma
 export function AcoesConversa({ visao, conversas, pastas, fazer, levar, filtrar }: { filtrar: () => void; levar: (destino: string) => void; visao: string; conversas: Conversa[]; pastas: Pasta[]; fazer: (acao: string, marcador?: number) => void }) {
   const naoLida = conversas.some((c) => c.naoLida);
   const naEntrada = conversas.some((c) => c.etiquetas.some((e) => e.papel === "entrada"));
-  const descarte = visao === "lixeira" || visao === "spam";
+  const descarte = visao === "lixeira" || visao === "spam", paraTarefas = useContext(ParaTarefas);
   return (
     <ComTexto.Provider value={useEscrever().pref.botoesTexto}>
       <span className="grupo">
@@ -218,7 +218,8 @@ export function AcoesConversa({ visao, conversas, pastas, fazer, levar, filtrar 
         <Menu botao={(abrir) => <Botao n="more_vert" dica={tr("Mais")} onClick={abrir} />}>
           {(fechar) => <>
             {!descarte && ([["importante", tr("Marcar como importante"), conversas.some((c) => !c.importante)], ["nao-importante", tr("Marcar como não importante"), conversas.some((c) => c.importante)]] as const).map(([a, t, serve]) => serve && <button key={a} type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); fazer(a); }}><Icone n={a === "importante" ? "label_important-fill" : "label_important"} />{t}</button>)}
-            <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); filtrar(); }}><Icone n="filter_alt" />{tr("Filtrar mensagens assim")}</button></>}
+            <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); filtrar(); }}><Icone n="filter_alt" />{tr("Filtrar mensagens assim")}</button>
+            {!descarte && <button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); paraTarefas(conversas); }}><Icone n="add_task" />{tr("Adicionar às Tarefas")}</button>}</>}
         </Menu>
       </span>
     </ComTexto.Provider>

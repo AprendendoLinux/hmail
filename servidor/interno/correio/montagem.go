@@ -149,8 +149,8 @@ func (c *Conta) arrumarAtributos(n *html.Node, usar func(*Anexo, []byte) string,
 var blocos = map[atom.Atom]bool{atom.Div: true, atom.P: true, atom.Table: true, atom.Tr: true, atom.Ul: true, atom.Ol: true, atom.Li: true, atom.Blockquote: true,
 	atom.H1: true, atom.H2: true, atom.H3: true, atom.H4: true, atom.H5: true, atom.H6: true, atom.Pre: true, atom.Hr: true, atom.Center: true}
 
-// textoPuro é a versão sem formatação que acompanha o HTML.
-func textoPuro(n *html.Node) string {
+// TextoPuro é a versão sem formatação que acompanha o HTML.
+func TextoPuro(n *html.Node) string {
 	var linhas []string
 	atual := ""
 	fechar := func() { linhas = append(linhas, strings.TrimRight(atual, " ")); atual = "" }
@@ -335,7 +335,7 @@ func (c *Conta) montarCorpo(m *Composicao, ler func(string) (*Anexo, []byte, err
 		if err != nil {
 			return nil, err
 		}
-		corpoHTML, texto, imgs = t, textoPuro(no), es
+		corpoHTML, texto, imgs = t, TextoPuro(no), es
 	}
 	total := int64(0)
 	for _, e := range imgs {

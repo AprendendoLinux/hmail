@@ -414,6 +414,7 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 	slices.SortFunc(novas, func(a, b imap.UID) int { return int(int64(b) - int64(a)) }) // mais recentes primeiro
 	var chegaram []int64
 	var avisos []Nova
+	var convites []int64
 	err = c.buscarLotes(ctx, s, p, slices.Collect(slices.Chunk(novas, loteMensagens)), func(ms []*mensagemNova) error {
 		ids, err := c.gravarMensagens(ctx, p, ms)
 		if err != nil {
@@ -422,6 +423,13 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 		chegaram = append(chegaram, ids...)
 		if p.papel == Entrada && !primeira {
 			avisos = append(avisos, c.paraNotificar(ctx, ms)...)
+		}
+		if (p.papel == Entrada || p.papel == Marcador) && !primeira {
+			for _, m := range ms {
+				if m.convite && m.nova != nil {
+					convites = append(convites, m.nova.ID)
+				}
+			}
 		}
 		mudou = true
 		progresso(len(ms))
@@ -435,6 +443,10 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 	}
 	if len(avisos) > 0 {
 		c.avisar(Evento{Tipo: "nova", Total: len(avisos), Novas: avisos[:min(3, len(avisos))]})
+	}
+	if len(convites) > 0 && c.g.Convites != nil {
+		slices.Reverse(convites) // na ordem em que chegaram
+		go c.g.Convites(c, convites)
 	}
 	if p.descarte() && !primeira && len(chegaram) > 0 {
 		if err := c.propagarDescarte(ctx, s, p, chegaram); err != nil {
@@ -642,6 +654,7 @@ type mensagemNova struct {
 	anexos   []string
 	trecho   string
 	lista    string
+	convite  bool // traz um convite de agenda
 	conversa [][16]byte
 	nova     *Nova // preenchido ao gravar, se o Hmail ainda não a conhecia
 }
@@ -678,7 +691,7 @@ func buscarMensagens(s *sessaoIMAP, uids []imap.UID) ([]*mensagemNova, error) {
 		referencias, lista, trecho := lerInicio(inicio)
 		m.conversa, m.lista, m.trecho = resumosDaConversa(b.Envelope, referencias), lista, trecho
 		cam, parte, anexos := parteTexto(b.BodyStructure)
-		m.anexos = anexos
+		m.anexos, m.convite = anexos, temConvite(b.BodyStructure)
 		r = append(r, m)
 		// Raro: um anexo ou cabeçalho enorme veio antes do texto.
 		if trecho == "" && parte != nil && parte.Size > 0 && m.tamanho > int64(len(inicio)) {

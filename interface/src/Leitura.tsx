@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta } from "./api";
 import { apertar, useAtalhos } from "./atalhos";
 import { souEu } from "./avatares";
@@ -139,6 +139,9 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
   );
 }
 
+const Convite = lazy(() => import("./Convite"));
+const ehConvite = (p: Parte) => p.tipo === "text/calendar" || p.tipo === "application/ics" || (p.tipo === "application/octet-stream" && /\.ics$/i.test(p.nome));
+
 const lista = (ps: { nome: string; email: string }[], eu: string) => ps.map((p) => (p.email === eu || souEu(p.email) ? tr("mim") : p.nome || p.email)).join(", ");
 
 interface PropsMensagem { todos: boolean; responder: (modo: "responder" | "responder-todos" | "encaminhar") => void; estrela: () => void; acao: (a: string) => void; filtrar: () => void; imprimir: () => void; cancelar: () => void; focada: boolean }
@@ -195,7 +198,7 @@ function UmaMensagem({ m, eu, imprimir, cancelar, focada, aberta, alternar, unic
           <button type="button" className="texto" onClick={cancelar}>{m.quando ? tr("Cancelar envio") : tr("Voltar para os rascunhos")}</button></p>}
         {erro ? <p className="erro">{erro} <button type="button" className="texto" onClick={() => setVez(vez + 1)}>{tr("Tentar de novo")}</button></p>
           : !corpo ? <div className="carregando" aria-label={tr("Carregando")} />
-          : <><Conteudo id={m.id} corpo={corpo} remetente={m.de.email} spam={spam} /><Anexos id={m.id} partes={corpo.partes.filter((p) => !p.embutida)} /></>}
+          : <>{!spam && corpo.partes.some(ehConvite) && <Suspense><Convite id={m.id} /></Suspense>}<Conteudo id={m.id} corpo={corpo} remetente={m.de.email} spam={spam} /><Anexos id={m.id} partes={corpo.partes.filter((p) => !p.embutida)} /></>}
       </div>
     </section>
   );

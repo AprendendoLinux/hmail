@@ -70,6 +70,8 @@ export function Lateral({ pastas, visao, contatos, avisar, estreita, lista }: { 
         <button type="button" className="item" title={estreita ? tr("Criar novo marcador") : undefined} onClick={() => setNovo({ pai: 0 })}><Icone n="add" /><span className="nome">{tr("Criar novo marcador")}</span></button>
       </>}
       <a href="#contatos" className={"item so-movel" + (contatos ? " ativo" : "")}><Icone n="contacts" /><span className="nome">{tr("Contatos")}</span></a>
+      <a href="#agenda" className="item so-movel"><Icone n="calendar_month" /><span className="nome">{tr("Agenda")}</span></a>
+      <a href="#tarefas" className="item so-movel"><Icone n="task_alt" /><span className="nome">{tr("Tarefas")}</span></a>
       <a href="#configuracoes/geral" className="item so-movel"><Icone n="settings" /><span className="nome">{tr("Configurações")}</span></a>
       <div className="titulo-marcadores"><h2>{tr("Marcadores")}</h2><Botao n="add" dica={tr("Criar novo marcador")} onClick={() => setNovo({ pai: 0 })} /></div>
       {linhas.map(({ p, nivel, nome, filhos }) => (

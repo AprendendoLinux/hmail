@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { mostraImagens } from "./conteudo";
 import { verArquivos } from "./Visor";
-import { api, ler, type Anexo, type Corpo, type Falha, type Inicio, type Mensagem, type Preferencias } from "./api";
+import { api, ler, type Anexo, type Conversa, type Corpo, type Falha, type Inicio, type Mensagem, type Preferencias } from "./api";
 import { blocoAssinatura, citarEncaminhada, citarResposta, paraEditor, semCitacao, separarCitacao, textoDe, textoParaHTML } from "./citacao";
 import { Destinatarios, esquecerPessoas } from "./Destinatarios";
 import { atalhoEditor, BarraFormatar, Editor, type EditorApi, type Estado } from "./Editor";
@@ -26,6 +26,8 @@ export interface Controle {
   fechar: (e: Escrita) => void; enviar: (e: Escrita, arquivar?: boolean) => Promise<void>; programar: (e: Escrita, quando: Date) => Promise<void>; cancelarProgramada: (mensagem: number) => Promise<void>; descartar: (e: Escrita) => void;
   falhas: Falha[]; falhaVista: (f: Falha, abrir: boolean) => void; conferirFalhas: () => void; enviada: (envio: string) => void; gravarPref: (p: Partial<Preferencias>) => void;
 }
+/** Põe conversas na lista de tarefas. */
+export const ParaTarefas = createContext<(cs: Conversa[]) => void>(() => {});
 export const Escrever = createContext<Controle>(null!);
 export const useEscrever = () => useContext(Escrever);
 

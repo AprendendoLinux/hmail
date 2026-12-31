@@ -33,10 +33,11 @@ export function useAtalhos(mapa: Mapa) {
 export const apertar = (rotulo: string) => [...document.querySelectorAll<HTMLElement>(`button[aria-label="${rotulo}"]`)].find((b) => b.offsetParent)?.click();
 
 export const LISTA: [string, [string, string][]][] = [
-  [tr("Pular para"), [["g i", tr("Caixa de entrada")], ["g s", tr("Com estrela")], ["g t", tr("Enviados")], ["g d", tr("Rascunhos")], ["g p", tr("Programados")], ["g a", tr("Todos os e-mails")], ["g c", tr("Contatos")]]],
+  [tr("Pular para"), [["g i", tr("Caixa de entrada")], ["g s", tr("Com estrela")], ["g t", tr("Enviados")], ["g d", tr("Rascunhos")], ["g p", tr("Programados")], ["g a", tr("Todos os e-mails")], ["g c", tr("Contatos")], ["g l", tr("Agenda")]]],
   [tr("Navegação"), [["j / k", tr("Conversa mais antiga / mais recente")], [tr("o ou Enter"), tr("Abrir a conversa")], ["u", tr("Voltar para a lista")], ["n / p", tr("Próxima mensagem / anterior, na conversa")], ["; / :", tr("Expandir / recolher todas")], ["/", tr("Pesquisar")]]],
   [tr("Escrever"), [["c", tr("Escrever")], ["r", tr("Responder")], ["a", tr("Responder a todos")], ["f", tr("Encaminhar")], [tr("Ctrl Enter"), tr("Enviar")], [tr("Ctrl Shift c / b"), tr("Cc / Cco")], [tr("Ctrl k"), tr("Inserir link")], ["Esc", tr("Salvar e fechar")]]],
   [tr("Ações"), [["x", tr("Selecionar a conversa")], ["s", tr("Marcar ou desmarcar a estrela")], ["e", tr("Arquivar")], ["#", tr("Excluir")], ["v", tr("Mover para")], ["!", tr("Denunciar spam")], [tr("Shift i / u"), tr("Marcar como lida / não lida")], ["l", tr("Abrir os marcadores")], ["[ / ]", tr("Arquivar e ir para a mais antiga / mais recente")], ["z", tr("Desfazer a última ação")], [".", tr("Mais ações")]]],
   [tr("Selecionar"), [["* a", tr("Todas")], ["* n", tr("Nenhuma")], ["* r", tr("Lidas")], ["* u", tr("Não lidas")], ["* s", tr("Com estrela")], ["* t", tr("Sem estrela")]]],
+  [tr("Na agenda"), [["c", tr("Criar evento")], ["t", tr("Ir para hoje")], ["j / k", tr("Período seguinte / anterior")], ["d / x / w", tr("Dia / 4 dias / Semana")], ["m / y / a", tr("Mês / Ano / Programação")]]],
   [tr("Ajuda"), [["?", tr("Abrir esta lista")]]],
 ];

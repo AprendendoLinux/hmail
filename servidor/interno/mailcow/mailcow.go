@@ -202,13 +202,13 @@ func (c *Cliente) CriarCaixaDeEnvio(ctx context.Context, email string) (string, 
 	local, dom, _ := strings.Cut(email, "@")
 	var r resposta
 	if err := c.pedir(ctx, "add/mailbox", map[string]any{"local_part": local, "domain": dom, "name": "Hmail", "quota": "50", "password": senha, "password2": senha, "active": "1",
-		"force_pw_update": "0", "force_tfa": "0", "sogo_access": "0", "protocol_access": []string{"smtp"}}, &r); err != nil {
+		"force_pw_update": "0", "force_tfa": "0", "sogo_access": "0", "protocol_access": acessosDoHmail}, &r); err != nil {
 		return "", explicar(err)
 	}
 	for _, x := range r {
 		if m := fmt.Sprint(x.Msg); strings.Contains(m, "is_alias_or_mailbox") || strings.Contains(m, "object_exists") {
 			if c.CaixaDoHmail(ctx, email) { // de uma instalação anterior: ganha outra senha
-				return senha, c.editar(ctx, email, map[string]any{"password": senha, "password2": senha, "active": "1", "protocol_access": []string{"smtp"}})
+				return senha, c.editar(ctx, email, map[string]any{"password": senha, "password2": senha, "active": "1", "protocol_access": acessosDoHmail})
 			}
 			return "", ErrOcupado
 		} else if strings.Contains(m, "domain_not_found") || strings.Contains(m, "domain_invalid") {
@@ -219,6 +219,14 @@ func (c *Cliente) CriarCaixaDeEnvio(ctx context.Context, email string) (string, 
 		return "", correio.ErrPedido(err.Error())
 	}
 	return senha, nil
+}
+
+// A caixa do Hmail só manda e-mails e marca horários nas agendas que as pessoas liberam para ela.
+var acessosDoHmail = []string{"smtp", "dav"}
+
+// LiberarAgenda dá o acesso às agendas a uma caixa criada antes de ele existir.
+func (c *Cliente) LiberarAgenda(ctx context.Context, email string) error {
+	return c.editar(ctx, email, map[string]any{"protocol_access": acessosDoHmail})
 }
 
 // CaixaDoHmail diz se a caixa foi criada por CriarCaixaDeEnvio. Nas outras, o Hmail não mexe.

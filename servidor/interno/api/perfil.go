@@ -128,6 +128,10 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		return ou(w, x, err)
 	}))
 	m.HandleFunc("DELETE /api/perfil/aparelhos", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		// Um aparelho perdido também não pode mais pular o código.
+		if err := a.Protecao.EsquecerAparelhos(r.Context(), p.s.ContaID); err != nil {
+			return err
+		}
 		return ou(w, ok, a.Sessoes.EncerrarOutras(r.Context(), p.s, r.URL.Query().Get("id")))
 	}))
 
@@ -576,8 +580,9 @@ func (a *API) trocarSenha(ctx context.Context, id int64, email, nova string) err
 	}
 	slog.Info("senha trocada", "conta", id)
 	a.recentes.trocou(email, a.resumoSenha(email, nova))
-	if err := a.Gerente.RenovarSenhas(ctx, id, nova); err != nil {
-		slog.Error("renovando a senha dos envios programados", "erro", err)
+	a.renovarSenhas(ctx, id, nova)
+	if err := a.Protecao.EsquecerAparelhos(ctx, id); err != nil {
+		slog.Error("esquecendo os aparelhos de confiança", "erro", err)
 	}
 	return nil
 }

@@ -56,8 +56,8 @@ export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];
 
 export type Rota = { tela: "correio"; visao: string; busca: string; pagina: number; conversa: number } | { tela: "contatos" } | { tela: "configuracoes"; aba: Aba };
-export type Aba = "geral" | "marcadores" | "caixa" | "perfil" | "filtros" | "temas";
-const ABAS: Aba[] = ["geral", "marcadores", "caixa", "perfil", "filtros", "temas"];
+export type Aba = "geral" | "marcadores" | "caixa" | "perfil" | "seguranca" | "filtros" | "temas";
+const ABAS: Aba[] = ["geral", "marcadores", "caixa", "perfil", "seguranca", "filtros", "temas"];
 /** Quando há mudanças por salvar, quem cuida delas recebe o endereço de destino em vez de a tela trocar. */
 export const guarda: { sair?: (destino: string) => void } = {};
 
@@ -116,4 +116,17 @@ export function useFora<T extends HTMLElement>(aberto: boolean, fechar: () => vo
     return () => { document.removeEventListener("pointerdown", clique); document.removeEventListener("keydown", tecla, true); };
   }, [aberto]);
   return ref;
+}
+
+/** Copia um texto, mesmo grande. */
+export async function copiar(t: string) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* sem HTTPS o navegador só aceita o jeito antigo */ }
+  const a = document.createElement("textarea");
+  a.value = " "; a.readOnly = true; a.style.cssText = "position:fixed;top:0;opacity:0";
+  // O texto vai direto no evento: desenhar megabytes num campo travaria a página.
+  a.addEventListener("copy", (e) => { e.clipboardData?.setData("text/plain", t); e.preventDefault(); });
+  document.body.append(a); a.select();
+  const foi = document.execCommand("copy");
+  a.remove();
+  return foi;
 }

@@ -8,7 +8,7 @@ import { tr, trServidor } from "./idioma";
 interface Props { eu: Eu; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; avisar: (t: string) => void }
 
 export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
-  const [nome, setNome] = useState(pref.nome), [foto, setFoto] = useState(false), [senha, setSenha] = useState(false), [seg, setSeg] = useState(false), [tiraSeg, setTiraSeg] = useState(false);
+  const [nome, setNome] = useState(pref.nome), [foto, setFoto] = useState(false);
   useEffect(() => setNome(pref.nome), [pref.nome]);
   return (
     <div className="perfil">
@@ -21,20 +21,26 @@ export function Perfil({ eu, pref, mudarPref, avisar }: Props) {
       <Linha t={tr("Minha foto")}><div className="minha-foto"><button type="button" className="foto-grande" aria-label={eu.avatar ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => setFoto(true)}><Avatar nome={pref.nome} email={eu.email} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
         <p>{tr("Sua foto do perfil fica visível para quem também usa este Hmail.")}</p></div></Linha>
       <Remetentes {...{ eu, pref, mudarPref, avisar }} />
-      <Linha t={tr("Senha")}><p>{eu.trocaSenha ? tr("A mesma do Outlook e do celular. Ao trocar aqui, atualize-a neles também.") : tr("Para trocar a senha, fale com o administrador do e-mail.")}</p>
-        {eu.trocaSenha && <button type="button" className="elo" onClick={() => setSenha(true)}>{tr("Trocar senha")}</button>}</Linha>
+      <Linha t={tr("Senha e aparelhos")}><p>{tr("A senha, o e-mail de segurança e os aparelhos conectados ficam em")} <a href="#configuracoes/seguranca">{tr("Segurança")}</a>.</p></Linha>
+      {foto && <Foto tem={!!eu.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
+    </div>
+  );
+}
+
+/** O endereço que recebe o link para criar outra senha. */
+export function EmailDeSeguranca({ eu, avisar }: { eu: Eu; avisar: (t: string) => void }) {
+  const [seg, setSeg] = useState(false), [tiraSeg, setTiraSeg] = useState(false);
+  return (
+    <>
       <Linha t={tr("E-mail de segurança")}><p>{eu.seguranca ? <>{tr("Se você esquecer a senha, o link para criar outra vai para")} <b>{eu.seguranca}</b>.</> : eu.recuperaSenha ? tr("Cadastre o endereço de outra conta sua, como a pessoal. Se você esquecer a senha, é para lá que vai o link para criar outra.") : tr("O administrador ainda não ligou a recuperação de senha.")}</p>
         {eu.recuperaSenha && <span className="elos"><button type="button" className="elo" onClick={() => setSeg(true)}>{eu.seguranca ? tr("Mudar") : tr("Cadastrar")}</button>{eu.seguranca && <button type="button" className="elo" onClick={() => setTiraSeg(true)}>{tr("Remover")}</button>}</span>}</Linha>
-      <Aparelhos avisar={avisar} />
-      {foto && <Foto tem={!!eu.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
-      {senha && <TrocarSenha fechar={() => setSenha(false)} avisar={avisar} email={eu.email} />}
-      {seg && <Seguranca atual={eu.seguranca} fechar={() => setSeg(false)} avisar={avisar} />}
+      {seg && <MudarSeguranca atual={eu.seguranca} fechar={() => setSeg(false)} avisar={avisar} />}
       {tiraSeg && (
         <Formulario titulo={tr("Remover o e-mail de segurança?")} botao={tr("Remover")} fechar={() => setTiraSeg(false)} enviar={async (d) => { await api("POST", "/perfil/seguranca/remover", { senha: d.get("senha") }); avisar(tr("E-mail de segurança removido.")); setTiraSeg(false); }}>
           <p>{tr("Sem ele, só o administrador consegue ajudar se você esquecer a senha.")}</p><Senha nome="senha" rotulo={tr("Sua senha atual")} completar="current-password" foco />
         </Formulario>
       )}
-    </div>
+    </>
   );
 }
 
@@ -62,7 +68,7 @@ export function conferirNovas(d: FormData) {
   return String(d.get("nova"));
 }
 
-function TrocarSenha({ fechar, avisar, email }: { fechar: () => void; avisar: (t: string) => void; email: string }) {
+export function TrocarSenha({ fechar, avisar, email }: { fechar: () => void; avisar: (t: string) => void; email: string }) {
   return (
     <Formulario titulo={tr("Trocar senha")} botao={tr("Trocar senha")} fechar={fechar} enviar={async (d) => { await api("POST", "/perfil/senha", { atual: d.get("atual"), nova: conferirNovas(d) }); avisar(tr("Senha trocada. Atualize-a também no Outlook e no celular.")); fechar(); }}>
       <input type="text" name="usuario" autoComplete="username" value={email} readOnly hidden />
@@ -72,7 +78,7 @@ function TrocarSenha({ fechar, avisar, email }: { fechar: () => void; avisar: (t
   );
 }
 
-function Seguranca({ atual, fechar, avisar }: { atual: string; fechar: () => void; avisar: (t: string) => void }) {
+function MudarSeguranca({ atual, fechar, avisar }: { atual: string; fechar: () => void; avisar: (t: string) => void }) {
   const [email, setEmail] = useState("");
   if (email) {
     return (
@@ -122,13 +128,13 @@ function Remetentes({ eu, pref, mudarPref, avisar }: Props) {
   );
 }
 
-function descreverAparelho(n: string) {
+export function descreverAparelho(n: string) {
   const nav = n.match(/Edg|OPR|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome|Safari/)?.[0] ?? "", so = n.match(/iPhone|iPad|Android|Windows|Mac OS|CrOS|Linux/)?.[0] ?? "";
   const navs: Record<string, string> = { Edg: "Edge", OPR: "Opera", SamsungBrowser: "Samsung Internet", FxiOS: "Firefox", CriOS: "Chrome" };
   return { nome: [navs[nav] ?? nav, so && tr`no ${so === "Mac OS" ? "Mac" : so === "CrOS" ? "Chromebook" : so}`].filter(Boolean).join(" ") || tr("Navegador"), movel: /iPhone|iPad|Android/.test(so) };
 }
 
-function Aparelhos({ avisar }: { avisar: (t: string) => void }) {
+export function Aparelhos({ avisar }: { avisar: (t: string) => void }) {
   const [as, setAs] = useState<Aparelho[]>();
   const carregar = useCallback(() => { ler<Aparelho[]>("/perfil/aparelhos").then(setAs, () => setAs([])); }, []);
   useEffect(carregar, [carregar]);

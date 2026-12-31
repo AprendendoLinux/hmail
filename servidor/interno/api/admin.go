@@ -307,7 +307,24 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/admin/contas/{id}/sessoes", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		id := numero(r.PathValue("id"))
 		slog.Info("painel: conta desconectada", "admin", x.Usuario, "conta", id)
+		if err := a.Protecao.EsquecerAparelhos(r.Context(), id); err != nil {
+			return err
+		}
 		return ou(w, map[string]bool{"ok": true}, a.Sessoes.EncerrarDaConta(r.Context(), id))
+	}))
+	// Para quem perdeu o celular e os códigos de recuperação: volta a entrar só com a senha.
+	m.HandleFunc("DELETE /api/admin/contas/{id}/protecao", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		id := numero(r.PathValue("id"))
+		var email string
+		if a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT email FROM contas WHERE id = ?`, id).Scan(&email) != nil {
+			return erroStatus{http.StatusNotFound, "conta não encontrada"}
+		}
+		if err := a.Protecao.Remover(r.Context(), id); err != nil {
+			return err
+		}
+		slog.Info("painel: proteção extra removida", "admin", x.Usuario, "conta", id)
+		a.avisarSeguranca(r.Context(), email, a.emailSeguranca(r.Context(), id), "A verificação em duas etapas foi desativada", "O administrador removeu a verificação em duas etapas e as chaves de acesso da conta "+email+". Ative de novo assim que entrar.")
+		return responder(w, map[string]bool{"ok": true})
 	}))
 	m.HandleFunc("GET /api/admin/admins", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
 		l, err := a.Admin.Listar(r.Context())
@@ -439,8 +456,11 @@ func (a *API) contasAdmin(w http.ResponseWriter, r *http.Request, _ *admin.Admin
 		Visto   *time.Time `json:"visto"`
 		Sessoes int        `json:"sessoes"`
 		Mensag  int        `json:"mensagens"`
+		Duas    bool       `json:"duasEtapas"`
+		Chaves  int        `json:"chaves"`
 	}
-	rs, err := a.Sessoes.BD.QueryContext(r.Context(), `SELECT c.id, c.email, c.nome, c.criada_em, s.visto, COALESCE(s.n, 0), (SELECT COUNT(*) FROM mensagens m WHERE m.conta_id = c.id)
+	rs, err := a.Sessoes.BD.QueryContext(r.Context(), `SELECT c.id, c.email, c.nome, c.criada_em, s.visto, COALESCE(s.n, 0), (SELECT COUNT(*) FROM mensagens m WHERE m.conta_id = c.id),
+		EXISTS (SELECT 1 FROM protecao p WHERE p.conta_id = c.id AND p.totp_desde IS NOT NULL), (SELECT COUNT(*) FROM chaves k WHERE k.conta_id = c.id)
 		FROM contas c LEFT JOIN (SELECT conta_id, MAX(vista_em) visto, COUNT(*) n FROM sessoes WHERE expira_em > UTC_TIMESTAMP() GROUP BY conta_id) s ON s.conta_id = c.id ORDER BY s.visto IS NULL, s.visto DESC, c.email LIMIT 1000`)
 	if err != nil {
 		return err
@@ -449,7 +469,7 @@ func (a *API) contasAdmin(w http.ResponseWriter, r *http.Request, _ *admin.Admin
 	l := []conta{}
 	for rs.Next() {
 		var c conta
-		if err := rs.Scan(&c.ID, &c.Email, &c.Nome, &c.Desde, &c.Visto, &c.Sessoes, &c.Mensag); err != nil {
+		if err := rs.Scan(&c.ID, &c.Email, &c.Nome, &c.Desde, &c.Visto, &c.Sessoes, &c.Mensag, &c.Duas, &c.Chaves); err != nil {
 			return fmt.Errorf("lendo as contas: %w", err)
 		}
 		l = append(l, c)

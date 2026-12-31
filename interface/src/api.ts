@@ -36,7 +36,9 @@ export interface Composicao {
 export interface Inicio extends Composicao { cids: Record<string, string> }
 export interface Falha { id: string; assunto: string; erro: string; mensagem: number; programada: boolean }
 export interface Aparelho { id: string; navegador: string; entrou: string; visto: string; este: boolean }
-export interface Eu { email: string; preferencias: Preferencias; avatar: string; seguranca: string; trocaSenha: boolean; recuperaSenha: boolean }
+export interface ChaveAcesso { id: number; nome: string; site: string; criada: string; usada: string | null }
+export interface EstadoSeguranca { duasEtapas: boolean; desde: string | null; reservas: number; confiaveis: number; chaves: ChaveAcesso[]; site: string }
+export interface Eu { duasEtapas: boolean; lembrarProtecao: boolean; email: string; preferencias: Preferencias; avatar: string; seguranca: string; trocaSenha: boolean; recuperaSenha: boolean }
 export interface AcoesFiltro { arquivar: boolean; lida: boolean; estrela: boolean; marcador: string; excluir: boolean; nuncaSpam: boolean; encaminhar: string }
 export interface Filtro { id: string; busca: string; acoes: AcoesFiltro }
 export interface Mensagem {
@@ -51,7 +53,9 @@ export interface Nova { id: number; conversa: number; de: Pessoa; assunto: strin
 export interface Evento { tipo: "nova" | "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "enviada" | "falha-envio" | "sair"; novas?: Nova[]; envio?: string; feito?: number; total?: number; erro?: string }
 
 export class ErroApi extends Error {
-  constructor(public status: number, texto: string) { super(texto); }
+  name = "ErroApi";
+  /** `confirmar`: o servidor só faz isso depois que a pessoa provar de novo quem é. */
+  constructor(public status: number, texto: string, public confirmar = false) { super(texto); }
 }
 
 let aoSair = () => {};
@@ -76,9 +80,9 @@ export async function api<T>(metodo: string, caminho: string, corpo?: unknown, s
     return null;
   });
   if (!r.ok) {
-    if (r.status === 401 && caminho !== "/login") aoSair();
+    if (r.status === 401 && !caminho.startsWith("/login")) aoSair();
     const t: string = j?.erro ?? tr("algo deu errado; tente de novo");
-    throw new ErroApi(r.status, trServidor(t).replace(/^./, (x) => x.toUpperCase()));
+    throw new ErroApi(r.status, trServidor(t).replace(/^./, (x) => x.toUpperCase()), r.headers.has("X-Confirmar"));
   }
   return j as T;
 }

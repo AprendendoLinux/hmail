@@ -158,6 +158,7 @@ async function perfil() {
   ok("a foto aparece no topo", await p.locator(".conta img.avatar").evaluate((x) => new Promise((r) => { const f = () => r(x.naturalWidth === 320); if (x.complete) f(); else x.onload = f; })));
   await p.getByRole("textbox", { name: "Seu nome" }).fill("Lia Campos"); await p.locator(".perfil form button").click(); ok("o nome é salvo", await aviso(p, "Nome salvo"));
 
+  await p.getByRole("link", { name: "Segurança", exact: true }).first().click(); await p.locator(".seguranca").waitFor();
   let antes = await codigos(); await p.getByRole("group", { name: "E-mail de segurança" }).getByRole("button", { name: "Cadastrar" }).click();
   await d.getByLabel("Endereço de outra conta sua").fill(JOEL); await d.getByLabel("Sua senha atual").fill("errada"); await d.getByRole("button", { name: "Enviar código" }).click(); await d.locator("[role=alert]").waitFor();
   ok("senha errada é avisada no diálogo", /não confere/.test(await d.locator("[role=alert]").innerText()));
@@ -165,7 +166,7 @@ async function perfil() {
   const cod = await d.getByLabel("Código").inputValue(); for (const [x, y] of [[20, 400], [700, 15], [1200, 700]]) await p.mouse.click(x, y); for (let i = 0; i < 4; i++) await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   ok("clicar fora ou Esc não fecha a janela nem perde o código", await d.isVisible() && (await d.getByLabel("Código").inputValue()) === cod);
   await d.getByRole("button", { name: "Confirmar" }).click(); await d.waitFor({ state: "detached" });
-  await p.locator(".perfil b", { hasText: JOEL }).waitFor(); ok("o e-mail de segurança fica no perfil", true); await p.foto("perfil-completo");
+  await p.locator(".seguranca b", { hasText: JOEL }).waitFor(); ok("o e-mail de segurança fica na tela", true); await p.foto("perfil-completo");
 
   await p.getByRole("button", { name: "Trocar senha" }).click(); await d.getByLabel("Senha atual").fill(S0); await d.getByLabel(/^Senha nova/).fill(S1); await d.getByLabel("Repita a senha nova").fill(S1 + "x"); await d.getByRole("button", { name: "Trocar senha" }).click(); await d.locator("[role=alert]").waitFor();
   ok("senhas diferentes são avisadas", /não são iguais/.test(await d.locator("[role=alert]").innerText())); await p.foto("senha");

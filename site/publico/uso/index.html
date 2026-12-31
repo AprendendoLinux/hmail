@@ -7,21 +7,41 @@
 <article>
 <main id="conteudo">
 <h1>Manual de uso</h1>
-<p class="abre">Do primeiro acesso aos atalhos do teclado, tudo para o seu dia a dia no Hmail. Comece protegendo a conta: leva um minuto e evita dor de cabeça se um dia você esquecer a senha.</p>
+<p class="abre">Do primeiro acesso aos atalhos do teclado, tudo para o seu dia a dia no Hmail. Comece protegendo a conta: leva poucos minutos e evita dor de cabeça.</p>
 
 <h2 id="entrar">Entrar</h2>
 <p>Abra o endereço de webmail da sua empresa, algo como <code>webmail.suaempresa.com.br</code>. No campo <b>Usuário</b>, basta a parte antes do @. A senha é a mesma do Outlook e do celular.</p>
 <p>Deixe <b>Manter conectado neste aparelho</b> desmarcado em computadores de outras pessoas. Para sair, clique na sua foto, no canto direito, e em <b>Sair</b>.</p>
 
-<h2 id="seguranca">Proteger a conta com um e-mail de segurança</h2>
-<p>O e-mail de segurança é o endereço de <b>outra</b> conta sua, como a pessoal. É para lá que vai o link se você esquecer a senha.</p>
+<h2 id="seguranca">Proteger a conta</h2>
+<p>Tudo fica em <b>Configurações</b>, na aba <b>Segurança</b>. Para mexer ali, o Hmail pode pedir a sua senha de novo.</p>
+<figure><img src="/img/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Aba Segurança com a verificação em duas etapas ativada e uma chave de acesso"><figcaption>A aba Segurança de quem já ativou as duas proteções.</figcaption></figure>
+
+<h3 id="duas-etapas">Verificação em duas etapas</h3>
+<p>Depois da senha, o Hmail pede um código de 6 números que só aparece no seu celular. Assim, quem descobrir a sua senha não entra. Você precisa de um aplicativo autenticador, como o Bitwarden, o Authy ou o Microsoft Authenticator.</p>
 <ol>
-<li>Clique na sua foto, no canto direito, e em <b>Gerenciar seu perfil</b>.</li>
-<li>Em <b>Segurança</b>, ao lado de <b>E-mail de segurança</b>, clique em <b>Cadastrar</b>.</li>
+<li>Em <b>Verificação em duas etapas</b>, clique em <b>Ativar</b>.</li>
+<li>No aplicativo, adicione uma conta e aponte a câmera para o QR code. No celular, toque em <b>Abrir no aplicativo deste celular</b>.</li>
+<li>Digite o código que apareceu no aplicativo.</li>
+<li>Guarde os dez <b>códigos de recuperação</b> fora do celular. Eles não aparecem de novo.</li>
+</ol>
+<p>Ao entrar, marque <b>Não pedir o código neste aparelho por 30 dias</b> só em computadores seus. Enquanto a verificação estiver desativada, o Hmail lembra você uma vez por semana.</p>
+
+<h3 id="chaves">Chaves de acesso</h3>
+<p>Com uma chave de acesso, você entra com um clique, sem digitar a senha nem o código. Ela fica no Bitwarden, em outro gerenciador de senhas ou no próprio aparelho, que confere se é você. Um site falso não consegue usá-la.</p>
+<ol>
+<li>Em <b>Chaves de acesso</b>, clique em <b>Criar chave de acesso</b> e escolha onde guardar.</li>
+<li>Na próxima vez, clique em <b>Entrar com chave de acesso</b> na tela de entrada.</li>
+</ol>
+<p>A chave só funciona no endereço em que foi criada. Se a senha do e-mail for trocada fora do Hmail, entre com ela uma vez: depois a chave volta a funcionar.</p>
+
+<h3 id="email-seguranca">E-mail de segurança</h3>
+<p>É o endereço de <b>outra</b> conta sua, como a pessoal. É para lá que vai o link se você esquecer a senha.</p>
+<ol>
+<li>Em <b>E-mail de segurança</b>, clique em <b>Cadastrar</b>.</li>
 <li>Digite o endereço e a sua senha atual. O Hmail manda um código de 8 números para esse endereço.</li>
 <li>Digite o código. Pronto.</li>
 </ol>
-<figure><img src="/img/perfil.webp" width="2000" height="1180" loading="lazy" alt="Tela de perfil com nome, foto e a parte de segurança"><figcaption>O perfil fica em Configurações, na aba Perfil.</figcaption></figure>
 <p>Na mesma tela dá para trocar a senha e ver <b>onde você entrou no Hmail</b>. Se aparecer um aparelho que você não conhece, desconecte-o e troque a senha.</p>
 
 <h2 id="esqueci">Esqueci a senha</h2>
@@ -224,6 +244,10 @@
 <p>Depois de vários erros a conta espera 15 minutos. Aguarde ou use <b>Esqueceu a senha?</b></p>
 <h3>“Esqueceu a senha?” não aparece</h3>
 <p>O administrador ainda não ligou a recuperação. Fale com ele.</p>
+<h3>Perdi o celular com o aplicativo autenticador</h3>
+<p>Na tela do código, clique em <b>Estou sem o celular</b> e use um dos códigos de recuperação. Depois, em <b>Segurança</b>, clique em <b>Trocar de aplicativo</b>. Não tem mais os códigos? O administrador do e-mail pode desativar a verificação da sua conta.</p>
+<h3>O Outlook pede o código?</h3>
+<p>Não. A verificação e as chaves de acesso valem para o Hmail. O Outlook e o celular continuam entrando só com a senha.</p>
 <h3>Os contatos não abrem</h3>
 <p>O acesso a contatos está desligado na sua caixa. O administrador liga no mailcow.</p>
 </main>

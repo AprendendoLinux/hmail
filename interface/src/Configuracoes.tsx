@@ -5,6 +5,7 @@ import { EditorDeTexto } from "./Compositor";
 import { ConfigFerias, diaDe, faltaNasFerias } from "./Ferias";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
 import { Perfil } from "./Perfil";
+import { Seguranca } from "./Seguranca";
 import { TemaAtual } from "./Temas";
 import { aceitaNotificar, avisos, mudarAvisos, tocar } from "./notificar";
 import { ConfigCaixa } from "./ConfigCaixa";
@@ -14,7 +15,10 @@ import type { EstadoPainel } from "./Pesquisa";
 import { ingles, tr } from "./idioma";
 
 interface Props { aba: Aba; conta: Eu; rodape: ReactNode; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void; feriasSalvas: (f: Ferias) => void }
-const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["filtros", tr("Filtros")], ["temas", tr("Temas")]];
+const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["seguranca", tr("Segurança")], ["filtros", tr("Filtros")], ["temas", tr("Temas")]];
+
+// No celular, as abas rolam de lado.
+const aVista = (a: HTMLElement | null) => a?.scrollIntoView({ block: "nearest", inline: "center" });
 
 /** O título acompanha o tema; as abas e as opções ficam sempre em fundo claro, como a mensagem aberta. */
 export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao, escolherTema, feriasSalvas }: Props) {
@@ -22,11 +26,11 @@ export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref,
     <div className="config ajustes">
       <h1>{tr("Configurações")}</h1>
       <div className="abas-calha"><nav className="abas" data-tema="claro" aria-label={tr("Seções das configurações")}>
-        {ABAS.map(([a, t]) => <a key={a} href={"#configuracoes/" + a} aria-current={aba === a ? "page" : undefined}>{t}</a>)}
+        {ABAS.map(([a, t]) => <a key={a} href={"#configuracoes/" + a} aria-current={aba === a ? "page" : undefined} ref={aba === a ? aVista : undefined}>{t}</a>)}
       </nav></div>
       <div className="ajustes-rolagem" key={aba}>
         <div className="ajustes-corpo" data-tema="claro">
-          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
         </div>
         {rodape}
       </div>

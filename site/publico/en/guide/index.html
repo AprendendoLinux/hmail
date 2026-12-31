@@ -7,22 +7,42 @@
 <article>
 <main id="conteudo">
 <h1>User guide</h1>
-<p class="abre">From the first sign-in to keyboard shortcuts, everything for your day-to-day in Hmail. Start by protecting your account: it takes a minute and saves you trouble if you ever forget your password.</p>
+<p class="abre">From the first sign-in to keyboard shortcuts, everything for your day-to-day in Hmail. Start by protecting your account: it takes a few minutes and saves you trouble.</p>
 
 <h2 id="entrar">Signing in</h2>
 <p>Open your company's webmail address, something like <code>webmail.example.com</code>. In the <b>Username</b> field, just the part before the @ is enough. The password is the same one you use in Outlook and on your phone.</p>
 <p>Leave <b>Stay signed in on this device</b> unchecked on other people's computers. To leave, click your photo in the right corner, and then <b>Sign out</b>.</p>
 
-<h2 id="seguranca">Protect your account with a security email</h2>
-<p>The security email is the address of <b>another</b> account of yours, such as your personal one. That is where the link goes if you forget your password.</p>
+<h2 id="seguranca">Protect your account</h2>
+<p>Everything is in <b>Settings</b>, on the <b>Security</b> tab. To change something there, Hmail may ask for your password again.</p>
+<figure><img src="/img/en/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Security tab with two-step verification on and one passkey"><figcaption>The Security tab with both protections on.</figcaption></figure>
+
+<h3 id="duas-etapas">Two-step verification</h3>
+<p>After the password, Hmail asks for a 6-digit code that only appears on your phone. Someone who finds out your password can't sign in. You need an authenticator app, such as Bitwarden, Authy or Microsoft Authenticator.</p>
 <ol>
-<li>Click your photo in the right corner, and then <b>Manage your profile</b>.</li>
-<li>Under <b>Security</b>, next to <b>Security email</b>, click <b>Register</b>.</li>
+<li>Under <b>Two-step verification</b>, click <b>Turn on</b>.</li>
+<li>In the app, add an account and point the camera at the QR code. On a phone, tap <b>Open in the app on this phone</b>.</li>
+<li>Enter the code shown in the app.</li>
+<li>Keep the ten <b>recovery codes</b> somewhere other than your phone. They aren't shown again.</li>
+</ol>
+<p>When signing in, tick <b>Don't ask for the code on this device for 30 days</b> only on your own computers. While verification is off, Hmail reminds you once a week.</p>
+
+<h3 id="chaves">Passkeys</h3>
+<p>With a passkey, you sign in with one click, without typing the password or the code. It is kept in Bitwarden, another password manager or the device itself, which checks that it's you. A fake site can't use it.</p>
+<ol>
+<li>Under <b>Passkeys</b>, click <b>Create passkey</b> and choose where to keep it.</li>
+<li>Next time, click <b>Sign in with a passkey</b> on the sign-in screen.</li>
+</ol>
+<p>A passkey only works at the address where it was created. If the email password is changed outside Hmail, sign in with it once: after that the passkey works again.</p>
+
+<h3 id="email-seguranca">Security email</h3>
+<p>This is the address of <b>another</b> account of yours, such as your personal one. That is where the link goes if you forget your password.</p>
+<ol>
+<li>Under <b>Security email</b>, click <b>Register</b>.</li>
 <li>Enter the address and your current password. Hmail sends an 8-digit code to that address.</li>
 <li>Enter the code. Done.</li>
 </ol>
-<figure><img src="/img/en/perfil.webp" width="2000" height="1180" loading="lazy" alt="Profile screen with name, photo and the security section"><figcaption>The profile is in Settings, on the Profile tab.</figcaption></figure>
-<p>On the same screen you can change your password and see <b>where you're signed in to Hmail</b>. If there is a device you don't recognize, disconnect it and change your password.</p>
+<p>On the same screen you can change your password and see <b>where you are signed in to Hmail</b>. If a device you don't know shows up, disconnect it and change your password.</p>
 
 <h2 id="esqueci">Forgot your password</h2>
 <ol>
@@ -224,6 +244,10 @@
 <p>After several errors the account waits 15 minutes. Wait or use <b>Forgot password?</b></p>
 <h3>“Forgot password?” doesn't appear</h3>
 <p>The administrator hasn't turned on recovery yet. Talk to them.</p>
+<h3>I lost the phone with the authenticator app</h3>
+<p>On the code screen, click <b>I don't have my phone</b> and use one of your recovery codes. Then, under <b>Security</b>, click <b>Change app</b>. Don't have the codes anymore? The email administrator can turn off verification for your account.</p>
+<h3>Does Outlook ask for the code?</h3>
+<p>No. Two-step verification and passkeys apply to Hmail. Outlook and your phone still sign in with just the password.</p>
 <h3>Contacts don't open</h3>
 <p>Contacts access is turned off for your mailbox. The administrator turns it on in mailcow.</p>
 </main>

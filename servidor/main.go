@@ -21,11 +21,12 @@ import (
 	"hmail/interno/banco"
 	"hmail/interno/config"
 	"hmail/interno/correio"
+	"hmail/interno/protecao"
 	"hmail/interno/sessao"
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.18.1"
+const Versao = "0.19.0"
 
 //go:embed all:web
 var web embed.FS
@@ -140,7 +141,7 @@ func rodar() error {
 		return err
 	}
 	ad := &admin.Servico{BD: bd, Segredo: cfg.Segredo}
-	a := &api.API{Sessoes: ss, Gerente: g, Admin: ad, Inicial: cfg, Web: raiz, Versao: Versao}
+	a := &api.API{Sessoes: ss, Gerente: g, Admin: ad, Protecao: &protecao.Servico{BD: bd, Cofre: ss}, Inicial: cfg, Web: raiz, Versao: Versao}
 	// O que foi salvo no painel vale mais que as variáveis de ambiente.
 	if salvos, tem, err := ad.Ler(context.Background()); err != nil {
 		return err
@@ -169,6 +170,7 @@ func rodar() error {
 		for {
 			ss.LimparVencidas(ctx)
 			ad.Limpar(ctx)
+			a.LimparEtapas()
 			a.RenovarCloudflare(ctx)
 			select {
 			case <-ctx.Done():

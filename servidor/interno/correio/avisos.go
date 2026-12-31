@@ -92,6 +92,18 @@ var cartaEmIngles = strings.NewReplacer(
 	" foi trocada no Hmail. Os outros aparelhos precisam entrar de novo com a senha nova.", " was changed in Hmail. Your other devices need to sign in again with the new password.",
 	"Uma senha nova foi criada para a conta ", "A new password was created for the account ",
 	", a partir do e-mail de segurança. Todos os aparelhos precisam entrar de novo.", ", using the security email. All devices need to sign in again.",
+	"A verificação em duas etapas foi ativada", "Two-step verification was turned on",
+	"A verificação em duas etapas foi desativada", "Two-step verification was turned off",
+	" agora pede um código do aplicativo autenticador para entrar no Hmail.", " now asks for a code from the authenticator app to sign in to Hmail.",
+	" voltou a pedir só a senha para entrar no Hmail.", " now asks only for the password to sign in to Hmail.",
+	"O aplicativo autenticador da sua conta mudou", "Your account's authenticator app has changed",
+	" agora usa outro aplicativo autenticador. Os códigos do anterior não valem mais.", " now uses another authenticator app. Codes from the previous one no longer work.",
+	"Um código de recuperação foi usado", "A recovery code was used",
+	"Alguém entrou na conta ", "Someone signed in to the account ", " com um dos seus códigos de recuperação. Cada um vale uma vez só.", " with one of your recovery codes. Each one works only once.",
+	"Uma chave de acesso foi criada", "A passkey was created",
+	" tem uma chave de acesso nova: ", " has a new passkey: ", "Chave de acesso", "Passkey", "Senhas da Apple", "Apple Passwords",
+	". Com ela, dá para entrar no Hmail sem digitar a senha.", ". It lets you sign in to Hmail without typing the password.",
+	"O administrador removeu a verificação em duas etapas e as chaves de acesso da conta ", "The administrator removed two-step verification and the passkeys from the account ", ". Ative de novo assim que entrar.", ". Turn it on again as soon as you sign in.",
 	"Se não foi você, fale agora com o administrador do e-mail da sua empresa.", "If this wasn't you, talk to your company's email administrator now.",
 )
 

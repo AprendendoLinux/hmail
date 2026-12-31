@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS reservas (
   PRIMARY KEY (conta_id, codigo),
   CONSTRAINT reservas_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
 );
+-- Endereços que a pessoa confirmou, com um código, para receber cópias do que chega. O encaminhamento
+-- em si fica no script da caixa; ativo_desde só lembra a tela de avisar.
+CREATE TABLE IF NOT EXISTS encaminhamentos (
+  conta_id BIGINT UNSIGNED NOT NULL,
+  email VARCHAR(320) CHARACTER SET ascii NOT NULL,
+  confirmado_em DATETIME NOT NULL,
+  ativo_desde DATETIME NULL,
+  PRIMARY KEY (conta_id, email),
+  CONSTRAINT encaminhamentos_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS confiaveis (
   conta_id BIGINT UNSIGNED NOT NULL,
   id BINARY(32) NOT NULL,

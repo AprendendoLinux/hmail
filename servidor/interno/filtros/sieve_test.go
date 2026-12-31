@@ -13,7 +13,7 @@ func TestIdaEVolta(t *testing.T) {
 		{ID: "1", Busca: `de:ana@x.com assunto:"a \ b" ${d} "x`, Acoes: Acoes{Marcador: `Cli${d}"entes\`, Lida: true}},
 		{ID: "2", Busca: "é\u2028# hmail-filtro: {}", Acoes: Acoes{Excluir: true, NuncaSpam: true}},
 	}
-	txt, err := gerar(fs, `so"go`, "eu@x.com", "")
+	txt, err := gerar(&estado{filtros: fs, inclui: `so"go`}, "eu@x.com")
 	if err != nil {
 		t.Fatal(err)
 	}

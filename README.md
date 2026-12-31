@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.20.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.21.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -131,6 +131,9 @@ Cada pasta e marcador, menos a Caixa de entrada, tem os filtros acima da lista (
 Um filtro é uma busca mais o que fazer com as mensagens que chegarem. Ele vira um script Sieve chamado `hmail` na caixa da pessoa:
 
 - Funciona com o Hmail fechado e vale para o Outlook e o celular.
+- **Encaminhamento:** em *Configurações > Encaminhamento*, a pessoa manda uma cópia de tudo o que chega para outro endereço e escolhe o que fazer com a que fica: manter na entrada, marcar como lida, arquivar ou excluir. A opção *Não encaminhar mensagens marcadas como spam* vem marcada.
+- **Encaminhar só para quem confirmou:** cada endereço, no encaminhamento ou em um filtro, precisa ser confirmado com um código mandado a ele. Pedir o código exige a senha se a última prova tiver mais de 15 minutos. Filtros antigos que já encaminhavam continuam valendo. O código sai pelo remetente dos e-mails de recuperação, definido no painel, em *Senhas*.
+- **Aviso:** ao começar a encaminhar, a pessoa recebe um e-mail, e uma faixa aparece no alto da tela por 7 dias. O encaminhamento feito no SOGo não passa por essa confirmação; a tela mostra para onde ele vai.
 - O script que já estava ativo (férias e regras do SOGo) é incluído, não substituído. Se a pessoa salvar preferências no SOGo, ele toma o lugar do Hmail, e **os filtros param até ela abrir o Hmail de novo**.
 - Spam continua indo para o Spam, a não ser que o filtro diga "Nunca enviar para o spam".
 - Apagar todos os filtros remove o script e deixa tudo como era antes.
@@ -184,6 +187,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/caixa.mjs MOTOR [partes]` | Configurações Rápidas, tipos de caixa, painel de leitura e imagem que abre ao clicar. Partes: `rapidas,secoes,prioritaria,varias,direita,abaixo,imagem,celular` |
 | `teste/temas.py` | Temas no servidor: o que é aceito, fotos próprias, limite e que ninguém vê a foto de outra pessoa |
 | `teste/temas.mjs MOTOR [partes]` | Temas: escolha, foto própria, mensagem clara no escuro e contraste do menu em cada um. Partes: `escuro,escolher,foto,celular,leitura1,leitura2,leitura3` |
+| `python3 teste/encaminhar.py` | Encaminhamento, com entregas reais: confirmação, spam, cópia, filtros, férias, SOGo e duas caixas encaminhando uma para a outra. **Apaga tudo de eva e igor.** Usa também hilda. Com `preparar`, deixa as duas prontas para `encaminhar.mjs` |
+| `teste/encaminhar.mjs MOTOR` | O mesmo pela interface |
 | `python3 teste/opcoes.py` | Resposta de férias (com entregas reais), Outros contatos e tamanho da página. Usa gil, lia e elis |
 | `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,salvar,envio,ferias,marcadores,idioma,busca,celular` |
 | `python3 teste/marcadores.py` | Onde cada marcador aparece: menu, lista de mensagens e outros programas (inscrição IMAP). Usa dora |

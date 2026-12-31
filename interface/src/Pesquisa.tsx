@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ler, type AcoesFiltro, type Filtro, type Lista, type Pasta } from "./api";
+import { api, ler, type AcoesFiltro, type Encaminhamento, type Filtro, type Lista, type Pasta } from "./api";
 import { Botao, Icone } from "./pecas";
 import { lerConsulta, marcadorNaBusca, montarConsulta, op, type Campos } from "./consulta";
 import { FUSO } from "./util";
@@ -59,6 +59,9 @@ function Acoes({ estado, marcadores, individual, mudar, avisar, salvou }: { esta
   const [usaMarcador, setUsaMarcador] = useState(!!f?.acoes.marcador);
   const [usaEncaminhar, setUsaEncaminhar] = useState(!!f?.acoes.encaminhar);
   const [novo, setNovo] = useState<string>();
+  const [enderecos, setEnderecos] = useState<string[]>();
+  useEffect(() => { ler<Encaminhamento>("/encaminhamento").then((x) => setEnderecos(x.enderecos), () => setEnderecos([])); }, []);
+  const paraOnde = [...new Set([...(f?.acoes.encaminhar ? [f.acoes.encaminhar] : []), ...(enderecos ?? [])])], destino = a.encaminhar || paraOnde[0] || "";
   const [aplicar, setAplicar] = useState(false);
   const [quantas, setQuantas] = useState<number>();
   const [erro, setErro] = useState("");
@@ -82,7 +85,7 @@ function Acoes({ estado, marcadores, individual, mudar, avisar, salvou }: { esta
         setNovo(undefined); setA({ ...a, marcador });
       }
       if (usaMarcador && !marcador) throw new Error("Escolha o marcador.");
-      const acoes = { ...a, marcador, encaminhar: usaEncaminhar ? a.encaminhar : "" };
+      const acoes = { ...a, marcador, encaminhar: usaEncaminhar ? destino : "" };
       await api(f ? "PUT" : "POST", "/filtros" + (f ? "/" + f.id : ""), { busca: estado.busca, acoes, aplicar });
       avisar(aplicar ? tr("Filtro salvo. Aplicando às mensagens que já existem…") : f ? tr("Filtro atualizado.") : tr("Filtro criado."));
       salvou();
@@ -101,8 +104,9 @@ function Acoes({ estado, marcadores, individual, mudar, avisar, salvou }: { esta
           <option value="">{tr("Escolher…")}</option>{a.marcador && !marcadores.some((m) => m.nome === a.marcador) && <option value={a.marcador}>{a.marcador} {tr("(não existe mais)")}</option>}
           {marcadores.map((m) => <option key={m.id} value={m.nome}>{m.nome}</option>)}<option value="+">{tr("Novo marcador…")}</option></select>
         {novo !== undefined && <input type="text" aria-label={tr("Nome do novo marcador")} placeholder={tr("Nome do marcador")} autoFocus required maxLength={100} value={novo} onChange={(e) => setNovo(e.target.value)} />}</div>
-      <div className="marca-linha"><label><input type="checkbox" checked={usaEncaminhar} onChange={(e) => setUsaEncaminhar(e.target.checked)} />{tr("Encaminhar para")}</label>
-        {usaEncaminhar && <input type="email" aria-label={tr("Endereço para encaminhar")} autoFocus={!a.encaminhar} required placeholder={tr("nome@exemplo.com.br")} value={a.encaminhar} onChange={(e) => setA({ ...a, encaminhar: e.target.value })} />}</div>
+      <div className="marca-linha"><label><input type="checkbox" checked={usaEncaminhar} disabled={!paraOnde.length} onChange={(e) => setUsaEncaminhar(e.target.checked)} />{tr("Encaminhar para")}</label>
+        {paraOnde.length > 0 && <select aria-label={tr("Endereço para encaminhar")} value={destino} onChange={(e) => { setUsaEncaminhar(true); setA({ ...a, encaminhar: e.target.value }); }}>{paraOnde.map((x) => <option key={x}>{x}</option>)}</select>}
+        {enderecos && <a className="elo" href="#configuracoes/encaminhar" onClick={() => mudar(undefined)}>{tr("Adicionar endereço de encaminhamento")}</a>}</div>
       {caixa("excluir", tr("Excluir (mover para a lixeira)"))}
       {caixa("nuncaSpam", tr("Nunca enviar para o spam"))}
       <hr />

@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve and CardDAV), without changing anything in it.
 
-**Version 0.20.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.21.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -114,6 +114,9 @@ Search understands operators in English or Portuguese: `from:`, `to:`, `cc:`, `s
 A filter is a search plus what to do with the messages that arrive. It becomes a Sieve script called `hmail` in the person's mailbox:
 
 - It works with Hmail closed and applies to Outlook and the phone.
+- **Forwarding:** in *Settings > Forwarding*, a person can send a copy of all incoming mail to another address and choose what happens to the copy that stays: keep it in the Inbox, mark it as read, archive it or delete it. *Don't forward messages marked as spam* is on by default.
+- **Only confirmed addresses:** every address, in forwarding or in a filter, must be confirmed with a code sent to it. Asking for the code requires the password if the last proof is more than 15 minutes old. Older filters that already forwarded keep working. The code is sent by the sender of the recovery emails, set in the panel, under *Passwords*.
+- **Notice:** when forwarding starts, the person gets an email and a banner stays at the top of the screen for 7 days. Forwarding set up in SOGo doesn't go through this confirmation; the screen shows where it goes.
 - The script that was already active (SOGo's vacation and rules) is included, not replaced. If the person saves preferences in SOGo, it takes Hmail's place, and **the filters stop until they open Hmail again**.
 - Spam still goes to Spam, unless the filter says never to send it there.
 

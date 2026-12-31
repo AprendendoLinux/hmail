@@ -56,8 +56,8 @@ export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];
 
 export type Rota = { tela: "correio"; visao: string; busca: string; pagina: number; conversa: number } | { tela: "contatos" } | { tela: "configuracoes"; aba: Aba };
-export type Aba = "geral" | "marcadores" | "caixa" | "perfil" | "seguranca" | "filtros" | "temas";
-const ABAS: Aba[] = ["geral", "marcadores", "caixa", "perfil", "seguranca", "filtros", "temas"];
+export type Aba = "geral" | "marcadores" | "caixa" | "perfil" | "seguranca" | "filtros" | "encaminhar" | "temas";
+const ABAS: Aba[] = ["geral", "marcadores", "caixa", "perfil", "seguranca", "filtros", "encaminhar", "temas"];
 /** Quando há mudanças por salvar, quem cuida delas recebe o endereço de destino em vez de a tela trocar. */
 export const guarda: { sair?: (destino: string) => void } = {};
 

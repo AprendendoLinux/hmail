@@ -47,6 +47,7 @@ type API struct {
 	porIP, porConta      *limite // erros de senha ao entrar; o administrador ajusta
 	palpites, daSessao   *limite // de códigos, e da senha atual de quem já entrou; sempre ligados
 	porPedido, porCodigo *limite // pedidos de código
+	porDestino           *limite // códigos para encaminhar, por conta
 	segundos, desafios   *limite // códigos da segunda etapa e pedidos de chave de acesso
 	recentes             senhasRecentes
 	etapas               etapas
@@ -129,11 +130,15 @@ func (a *API) Rotas() http.Handler {
 		if err != nil {
 			return err
 		}
+		encaminha, err := a.encaminhaAgora(r.Context(), p.s.ContaID)
+		if err != nil {
+			return err
+		}
 		lembrar, err := a.Protecao.Lembrar(r.Context(), p.s.ContaID)
 		if err != nil {
 			return err
 		}
-		return responder(w, map[string]any{"duasEtapas": protegida, "lembrarProtecao": lembrar, "email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.sv().Cfg.TrocaSenha(), "recuperaSenha": a.sv().Cfg.RecuperaSenha()})
+		return responder(w, map[string]any{"encaminha": encaminha, "duasEtapas": protegida, "lembrarProtecao": lembrar, "email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.sv().Cfg.TrocaSenha(), "recuperaSenha": a.sv().Cfg.RecuperaSenha()})
 	}))
 	m.HandleFunc("PUT /api/preferencias", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		// Só muda o que veio no pedido.
@@ -152,6 +157,7 @@ func (a *API) Rotas() http.Handler {
 		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
 	}))
 	m.HandleFunc("PUT /api/ferias", a.logado(a.gravarFerias))
+	a.rotasEncaminhar(m)
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := a.sv().Filtros.Listar(p.s.Email, p.s.Senha)
 		return ou(w, x, err)
@@ -750,6 +756,9 @@ func (a *API) gravarFiltro(w http.ResponseWriter, r *http.Request, p pedido) err
 		if x.liga {
 			acoes = append(acoes, correio.AcaoLote{Nome: x.nome})
 		}
+	}
+	if err := a.podeEncaminhar(r.Context(), p, &e.Filtro); err != nil {
+		return err
 	}
 	id, err := a.sv().Filtros.Gravar(p.s.Email, p.s.Senha, e.Filtro)
 	if err != nil {

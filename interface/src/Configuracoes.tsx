@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ler, type Eu, type AcoesFiltro, type Assinatura, type Ferias, type Filtro, type Pasta, type Preferencias } from "./api";
+import { api, ler, type Eu, type AcoesFiltro, type Assinatura, type Encaminhando, type Ferias, type Filtro, type Pasta, type Preferencias } from "./api";
 import { Linha, Opcao, Opcoes, useAjustes } from "./Ajustes";
 import { EditorDeTexto } from "./Compositor";
+import { Encaminhar } from "./Encaminhar";
 import { ConfigFerias, diaDe, faltaNasFerias } from "./Ferias";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
 import { Perfil } from "./Perfil";
@@ -14,14 +15,14 @@ import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
 import { ingles, tr } from "./idioma";
 
-interface Props { aba: Aba; conta: Eu; rodape: ReactNode; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void; feriasSalvas: (f: Ferias) => void }
-const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["seguranca", tr("Segurança")], ["filtros", tr("Filtros")], ["temas", tr("Temas")]];
+interface Props { aba: Aba; conta: Eu; rodape: ReactNode; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void; feriasSalvas: (f: Ferias) => void; mudouEncaminhar: (e: Encaminhando | null) => void }
+const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["seguranca", tr("Segurança")], ["filtros", tr("Filtros")], ["encaminhar", tr("Encaminhamento")], ["temas", tr("Temas")]];
 
 // No celular, as abas rolam de lado.
 const aVista = (a: HTMLElement | null) => a?.scrollIntoView({ block: "nearest", inline: "center" });
 
 /** O título acompanha o tema; as abas e as opções ficam sempre em fundo claro, como a mensagem aberta. */
-export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao, escolherTema, feriasSalvas }: Props) {
+export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao, escolherTema, feriasSalvas, mudouEncaminhar }: Props) {
   return (
     <div className="config ajustes">
       <h1>{tr("Configurações")}</h1>
@@ -30,7 +31,7 @@ export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref,
       </nav></div>
       <div className="ajustes-rolagem" key={aba}>
         <div className="ajustes-corpo" data-tema="claro">
-          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "encaminhar" ? <Encaminhar {...{ conta, pref, mudarPref, avisar, abrirPainel, mudouEncaminhar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
         </div>
         {rodape}
       </div>

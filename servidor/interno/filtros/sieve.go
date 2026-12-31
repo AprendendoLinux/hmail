@@ -16,7 +16,8 @@ func texto(s string) string {
 	return `"` + strings.ReplaceAll(s, "${", "${d}{") + `"`
 }
 
-func gerar(fs []Filtro, inclui, eu, ferias string) (string, error) {
+func gerar(e *estado, eu string) (string, error) {
+	fs, inclui, ferias := e.filtros, e.inclui, e.ferias
 	var b strings.Builder
 	b.WriteString("# Filtros do Hmail. Não edite aqui: use Configurações > Filtros, no Hmail.\n")
 	j, _ := json.Marshal(inclui)
@@ -47,8 +48,18 @@ if header :contains "X-Spam-Flag" "YES" { set "aplicar" ""; set "spam" "1"; }
 		}
 		b.WriteString("}\n")
 	}
+	if e.encaminha != nil {
+		t, err := e.encaminha.antes()
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(t)
+	}
 	b.WriteString("\n# Spam que nenhum filtro salvou segue o caminho normal do mailcow.\nif string \"${aplicar}\" \"1\" {\n")
 	acao := func(i int, corpo string) { fmt.Fprintf(&b, "  if string \"${f%d}\" \"1\" { %s }\n", i, corpo) }
+	if e.encaminha != nil {
+		b.WriteString(e.encaminha.copia())
+	}
 	for i, f := range fs {
 		if f.Acoes.Lida {
 			acao(i, `addflag "\\Seen";`)

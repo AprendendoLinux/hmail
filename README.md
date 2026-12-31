@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.23.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.23.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -17,6 +17,10 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 ![Conversa com anexo](imagens/responder.png)
 
 ![Tema escuro](imagens/escuro.png)
+
+![Agenda](site/publico/img/agenda.webp)
+
+![Tarefas](site/publico/img/tarefas.webp)
 
 ![Segurança](site/publico/img/seguranca.webp)
 

@@ -4,8 +4,10 @@ Uso: python3 teste/demonstracao.py PORTA [en], com o Hmail atendendo 127.0.0.1:P
 Com "en", as mensagens vão em inglês, para as telas das páginas em inglês."""
 import base64, sys, time
 from comum import Api, SENHA, esperar, imap
+from agenda import ev, limpar as limpar_agenda
 from perfil import mailcow, limpar
 from povoar import msg, por
+from tarefas import zerar
 
 EN = "en" in sys.argv[2:]
 T = lambda s: INGLES.get(s, s) if EN else s
@@ -34,7 +36,11 @@ INGLES = {
     "Condomínio das Palmeiras <sindico@palmeiras.test>": "Palm Court Residents <manager@palmcourt.test>", "Assembleia no dia 8": "Meeting on the 8th", "A assembleia será às 19h, no salão. A pauta principal é a reforma da entrada.": "The meeting is at 7 PM in the hall. The main topic is the new entrance.",
     "Teresa Duarte <teresa@exemplo.test>": "Teresa Duarte <teresa@example.test>", "Almoço de domingo": "Sunday lunch", "Filha, domingo tem moqueca. Avisa seu irmão!": "Sweetheart, fish stew this Sunday. Tell your brother!",
     "Gráfica Ponto <arte@graficaponto.test>": "Dot Printing <art@dotprinting.test>", "Prova do cartão de visita": "Business card proof", "Segue a prova para aprovação. A impressão leva dois dias úteis.": "Here is the proof for your approval. Printing takes two business days.",
-    "Museu da Cidade <agenda@museudacidade.test>": "City Museum <events@citymuseum.test>", "Exposição de móveis brasileiros": "Brazilian furniture exhibition", "Entrada gratuita aos domingos, até o fim de fevereiro.": "Free entry on Sundays until the end of February.",
+    "Museu da Cidade <agenda@museudacidade.test>": "City Museum <events@citymuseum.test>", "Reunião com o Caio": "Meeting with Caio", "Escolher as pranchas": "Pick the boards", "Madeireira Serra Azul": "Blue Ridge Wood", "Medidas na casa da Bia": "Measuring at Bia's", "Rafael: revisão da mesa": "Rafael: table review", "Voo para Salvador": "Flight to Salvador",
+    "Salvador": "Salvador", "Lívia: molduras": "Lívia: frames", "Assembleia do prédio": "Building meeting", "Almoço na mãe": "Lunch at Mom's", "Oficina": "Workshop", "Entregas": "Deliveries", "Cortar as pranchas": "Cut the boards", "Colar o tampo": "Glue the top", "Acabamento com óleo": "Oil finish",
+    "Carga da Rota Sul": "Southway load", "Entregar o aparador": "Deliver the sideboard", "Mesa do Rafael": "Rafael's table", "Compras": "Shopping", "Pagar a guia do Simples": "Pay the tax slip", "Responder ao Pedro": "Reply to Pedro", "Puxadores de latão": "Brass handles", "Fazer a mala": "Pack for the trip",
+    "Confirmar as dez molduras": "Confirm the ten frames", "Separar as pranchas": "Set the boards aside", "Conferir a umidade": "Check the moisture", "Marcar os cortes": "Mark the cuts", "Fazer os pés": "Make the legs", "Combinar a entrega": "Arrange the delivery", "Lixa grão 220": "220 grit sandpaper", "Óleo de tungue": "Tung oil", "Café para a oficina": "Coffee for the workshop", "Cera de carnaúba": "Carnauba wax",
+    "Exposição de móveis brasileiros": "Brazilian furniture exhibition", "Entrada gratuita aos domingos, até o fim de fevereiro.": "Free entry on Sundays until the end of February.",
 }
 
 DOM, EU = "atelie.test", "Helena Duarte <helena@atelie.test>"
@@ -129,5 +135,24 @@ def hmail(porta):
     mailcow("edit/mailbox", {"items": ["helena@" + DOM], "attr": {"pw_recovery_email": "helena.duarte@" + ("example.test" if EN else "exemplo.test")}})
 
 
+def agenda(porta):
+    """A semana de 4 a 10 de janeiro de 2027. A etapa "agenda" das fotos acerta o relógio do navegador para o dia 5."""
+    a = Api(porta); assert a.entrar("helena")[0] == 200; zerar(a); limpar_agenda(a)
+    def cria(rota, d): s, r = a("POST", rota, d); assert s == 200, (rota, d, s, r); return r
+    a("PUT", "/agendas/personal", {"nome": "", "cor": "#3f51b5"}); oficina, entregas = (cria("/agendas", {"nome": T(n), "cor": c})["id"] for n, c in (("Oficina", "#ef6c00"), ("Entregas", "#0b8043")))
+    h = lambda dia, hora: f"2027-01-{dia + (hora + 3 >= 24):02d}T{int(hora + 3) % 24:02d}:{round(hora % 1 * 60):02d}:00Z"
+    for ag, dia, i, f, nome, lugar in (("personal", 4, 9, 10, "Reunião com o Caio", ""), (oficina, 4, 10.5, 12, "Cortar as pranchas", ""), ("personal", 4, 14, 15.5, "Escolher as pranchas", "Madeireira Serra Azul"), ("personal", 5, 9, 10, "Medidas na casa da Bia", ""), (oficina, 5, 11, 12.5, "Colar o tampo", ""),
+                                       ("personal", 5, 14, 15, "Rafael: revisão da mesa", ""), ("personal", 6, 7 + 2 / 3, 10, "Voo para Salvador", ""), (entregas, 7, 8, 12, "Carga da Rota Sul", ""), (oficina, 8, 8.5, 10, "Acabamento com óleo", ""), (entregas, 8, 10.5, 12, "Entregar o aparador", ""),
+                                       ("personal", 8, 14, 15, "Lívia: molduras", ""), ("personal", 10, 12.5, 15, "Almoço na mãe", "")):
+        cria("/agenda/eventos", {**ev(T(nome), ""), "agenda": ag, "inicio": h(dia, i), "fim": h(dia, f), "local": T(lugar) if lugar else ""})
+    cria("/agenda/eventos", {**ev(T("Salvador"), ""), "diaInteiro": True, "inicio": "2027-01-06", "fim": "2027-01-08", "cor": "uva"})
+    mesa_, compras = (cria("/tarefas/listas", {"nome": T(n)})["id"] for n in ("Mesa do Rafael", "Compras")); ordem = [int(time.time() * 1000)]
+    def tarefa(titulo, lista="personal", **m): ordem[0] -= 1000; return cria("/tarefas", {"titulo": T(titulo), "agenda": lista, "ordem": ordem[0], "fuso": "America/Sao_Paulo", **m})
+    tarefa("Responder ao Pedro", notas=T("Puxadores de latão"), vence="2027-01-05", estrela=True); tarefa("Fazer a mala", vence="2027-01-05T23:00:00Z"); tarefa("Confirmar as dez molduras", vence="2027-01-08"); tarefa("Pagar a guia do Simples", prazo="2027-01-20", estrela=True)
+    m = tarefa("Separar as pranchas", mesa_, vence="2027-01-06"); [tarefa(x, mesa_, mae=m["uid"]) for x in ("Conferir a umidade", "Marcar os cortes")]; tarefa("Fazer os pés", mesa_, vence="2027-01-11"); tarefa("Combinar a entrega", mesa_, prazo="2027-01-29")
+    tarefa("Café para a oficina", compras, vence="2027-01-08", repete="FREQ=WEEKLY"); [tarefa(x, compras) for x in ("Lixa grão 220", "Óleo de tungue")]
+    c = tarefa("Cera de carnaúba", compras); s, r = a("PUT", f"/tarefas/{compras}/{c['id']}?fuso=America/Sao_Paulo", {**c, "feita": True}); assert s == 200, r
+
+
 if __name__ == "__main__":
-    contas(); caixa(); hmail(int(sys.argv[1])); print("pronta")
+    contas(); caixa(); hmail(int(sys.argv[1])); agenda(int(sys.argv[1])); print("pronta")

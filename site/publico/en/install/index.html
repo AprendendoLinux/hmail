@@ -21,7 +21,7 @@
 <p>In Portainer, open your server, go to <b>Stacks</b> and click <b>Add stack</b>. Name it <code>hmail</code>, leave it on <b>Web editor</b> and paste this text:</p>
 <div class="bloco"><span>hmail stack</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.19.0
+    image: ghcr.io/aprendendolinux/hmail:0.20.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # finishes sending what is in progress before stopping
@@ -175,7 +175,7 @@ docker compose restart nginx-mailcow
 <h2 id="atualizar">Update and roll back</h2>
 <ol>
 <li>In Portainer, in <b>Stacks</b>, open <code>hmail</code> and go to <b>Editor</b>.</li>
-<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.19.0</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
+<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.20.0</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
 <li>Click <b>Update the stack</b> and confirm.</li>
 </ol>
 <p>People stay signed in. To go back, put the previous number and repeat. Always use a version number, and not <code>latest</code>, so you know what is running.</p>
@@ -219,7 +219,8 @@ docker logs hmail 2&gt;&amp;1 | grep codigo
 <h3>“This address isn't registered in Hmail”</h3>
 <p>The address open in the browser isn't in <b>Domains</b>, or the proxy isn't passing on the original <code>Host</code>.</p>
 <h3>I lost the panel password</h3>
-<p>On the server, run the command below and open <code>/admin</code> again: a new code appears in <b>Logs</b>. The settings don't change.</p>
+<p>If you set a recovery email in <b>My profile</b>, click <b>Forgot password?</b> on the panel sign-in screen.</p>
+<p>Without one, run the command below on the server and open <code>/admin</code> again: a new code appears in <b>Logs</b>. The list of administrators starts over; the settings don't change.</p>
 <div class="bloco"><pre><code>docker exec hmail /hmail esquecer-admins
 </code></pre></div>
 <h3>The API test says the IP isn't allowed</h3>

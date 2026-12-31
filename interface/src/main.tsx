@@ -4,6 +4,7 @@ import "./estilo.css";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ler, quandoSair, type Config, type Eu } from "./api";
+import { cuidarDasDicas } from "./dicas";
 import { aplicarTema } from "./tema";
 import { linkDeSenha, Login, Redefinir } from "./Login";
 import { Caixa } from "./Caixa";
@@ -31,11 +32,12 @@ function App() {
   useEffect(() => { const f = () => linkDeSenha() && setLink(linkDeSenha()); addEventListener("hashchange", f); f(); return () => removeEventListener("hashchange", f); }, []);
   if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>{tr("Tentar de novo")}</button></div>;
   if (!cfg || eu === undefined) return <div className="cheia"><img src="/hmail.svg" alt={tr("Abrindo o Hmail")} width="72" className="pulsa" /></div>;
-  if (link) return <Redefinir cfg={cfg} link={link} sair={async () => { history.replaceState(null, "", "/"); await carregar(); setLink(""); }} />;
+  if (link) return <Redefinir versao={cfg.versao} link={link} sair={async () => { history.replaceState(null, "", "/"); await carregar(); setLink(""); }} />;
   if (!eu) return <Login cfg={cfg} entrou={carregar} />;
   return <Caixa cfg={cfg} inicial={eu} saiu={() => setEu(null)} />;
 }
 
 aplicarTema();
+cuidarDasDicas();
 const original = /^\/original\/(\d+)$/.exec(location.pathname)?.[1];
 createRoot(document.getElementById("raiz")!).render(original ? <Suspense><Original id={original} /></Suspense> : /^\/admin\/?$/.test(location.pathname) ? <Suspense><PaginaAdmin /></Suspense> : <App />);

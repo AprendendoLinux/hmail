@@ -33,13 +33,14 @@ import (
 )
 
 type API struct {
-	Sessoes  *sessao.Sessoes
-	Gerente  *correio.Gerente
-	Admin    *admin.Servico
-	Protecao *protecao.Servico
-	Inicial  *config.Config // o que veio das variáveis de ambiente
-	Web      fs.FS
-	Versao   string
+	Sessoes        *sessao.Sessoes
+	Gerente        *correio.Gerente
+	Admin          *admin.Servico
+	Protecao       *protecao.Servico
+	ProtecaoPainel *protecao.Servico // dos administradores
+	Inicial        *config.Config    // o que veio das variáveis de ambiente
+	Web            fs.FS
+	Versao         string
 
 	servicos atomic.Pointer[Servicos]
 
@@ -316,6 +317,7 @@ func (a *API) Rotas() http.Handler {
 	m.HandleFunc("GET /api/mensagens/{id}/anexos.zip", a.logado(a.todosAnexos))
 	a.rotasEscrever(m)
 	a.rotasPerfil(m)
+	a.segundos, a.desafios = novoLimite(10, 15*time.Minute), novoLimite(300, 15*time.Minute)
 	a.rotasSeguranca(m)
 	a.rotasAdmin(m)
 	m.HandleFunc("GET /api/imagem", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {

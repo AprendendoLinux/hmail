@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve and CardDAV), without changing anything in it.
 
-**Version 0.19.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.20.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -55,10 +55,12 @@ It is at `/admin`, at any Hmail address, with its own accounts (separate from th
 
 - **First access:** the panel asks for a code that only appears in the container's log. In Portainer: container `hmail` > *Logs*. It changes at every restart and stops working once the first administrator is created.
 - **What you set up:** domains and the webmail address of each one, mail server (IMAP, SMTP, filters and contacts), mailcow API, the sender of the recovery emails and other administrators. Each item has a button to test it before saving, and what you save applies right away, without restarting.
-- **Accounts:** shows who uses Hmail and disconnects an account from all devices. Mailboxes and quotas stay in mailcow.
+- **Accounts:** shows who uses Hmail and who turned on two-step verification, disconnects an account from all devices and, with *Turn off protection*, removes a person's verification or passkeys, for example when they no longer have the phone or the codes. Mailboxes and quotas stay in mailcow.
+- **My profile:** each administrator has a first name, last name, photo and, if they want, a recovery email. Two-step verification, passkeys and the panel password are there too, separate from those of the mailbox.
+- **Administrators:** one administrator can turn off another's protection. Creating, removing and turning off ask for the password again if the last proof is more than 15 minutes old.
 - **The panel takes precedence over the compose file.** The `HMAIL_*` variables are the starting point; after the first *Save*, changing IMAP or domains in the compose file has no effect. The *Overview* shows where the configuration comes from, with buttons to store in the panel what came from the compose file and to go back to it.
 - **Secrets:** the API key and the password of the sending mailbox are encrypted in the database with `HMAIL_SEGREDO` and never go back to the screen. If `HMAIL_SEGREDO` changes, Hmail doesn't start until the old one is back or the row in the `ajustes` table is deleted.
-- **Lost the panel password?** Run `docker exec hmail /hmail esquecer-admins` and open `/admin`: a new code appears in the log. The settings don't change.
+- **Lost the panel password?** Click *Forgot password?* on the panel sign-in screen, if you set a recovery email. Without one, run `docker exec hmail /hmail esquecer-admins` and open `/admin`: a new code appears in the log. The list of administrators starts over, with their profiles and protections; the settings don't change.
 
 Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER` and `DBPASSWD`), `HMAIL_SEGREDO`, `HMAIL_ESCUTA` and `HMAIL_COOKIE_SEGURO`.
 
@@ -92,7 +94,7 @@ Each person manages their own in *Settings > Security*. Changing something there
 - **What is stored because of passkeys:** mailcow only opens the mailbox with the password, and people using a passkey don't type it. So, while someone has a passkey, the mailbox password is kept in the database, encrypted with `HMAIL_SEGREDO`. It is deleted when the last passkey is removed. Anyone with both the database **and** the secret can read it: keep them in separate places.
 - **Reminder:** people who haven't turned on verification see a card in the inbox once a week.
 - **It applies to Hmail only.** Outlook, phones and other programs still sign in to mailcow with just the password.
-- **If `HMAIL_SEGREDO` changes,** authenticator apps, recovery codes and passkeys stop working. The administrator unlocks each person in *Accounts > Lost phone*.
+- **If `HMAIL_SEGREDO` changes,** authenticator apps, recovery codes and passkeys stop working. The administrator unlocks each person in *Accounts > Turn off protection*.
 
 ## Profile, themes and shortcuts
 

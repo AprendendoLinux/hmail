@@ -64,7 +64,7 @@ export function Senha({ nome, rotulo, completar, foco }: { nome: string; rotulo:
     <button type="button" className="redondo" aria-label={ver ? tr("Ocultar a senha") : tr("Mostrar a senha")} onClick={() => setVer(!ver)}><Icone n={ver ? "visibility_off" : "visibility"} /></button></div></>;
 }
 export function conferirNovas(d: FormData) {
-  if (d.get("nova") !== d.get("repete")) throw new Error("As duas senhas novas não são iguais.");
+  if (d.get("nova") !== d.get("repete")) throw new Error(tr("As duas senhas novas não são iguais."));
   return String(d.get("nova"));
 }
 
@@ -151,7 +151,7 @@ export function Aparelhos({ avisar }: { avisar: (t: string) => void }) {
 
 const LADO = 280, FINAL = 320;
 /** Escolher, enquadrar e salvar a foto. */
-export function Foto({ tem, fechar, avisar }: { tem: boolean; fechar: () => void; avisar: (t: string) => void }) {
+export function Foto({ tem, fechar, avisar, rota = "/perfil/avatar", explica }: { tem: boolean; fechar: () => void; avisar: (t: string) => void; rota?: string; explica?: string }) {
   const [img, setImg] = useState<HTMLImageElement>(), [zoom, setZoom] = useState(1), [pos, setPos] = useState({ x: 0, y: 0 }), [indo, setIndo] = useState(false), [erro, setErro] = useState("");
   const arquivo = useRef<HTMLInputElement>(null), arrasta = useRef<{ x: number; y: number }>(null);
   const abrir = (f?: File) => {
@@ -171,7 +171,7 @@ export function Foto({ tem, fechar, avisar }: { tem: boolean; fechar: () => void
       const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, FINAL, FINAL); x.imageSmoothingQuality = "high";
       x.drawImage(img!, ((LADO - l) / 2 + pos.x) * k, ((LADO - a) / 2 + pos.y) * k, l * k, a * k);
       const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.92));
-      const r = await fetch("/api/perfil/avatar", { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "image/jpeg" }, body: b });
+      const r = await fetch("/api" + rota, { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "image/jpeg" }, body: b });
       if (!r.ok) throw new Error(trServidor((await r.json().catch(() => null))?.erro ?? "não foi possível salvar"));
       avisar(tr("Foto salva.")); fechar();
     } catch (e) { setErro((e as Error).message); setIndo(false); }
@@ -187,12 +187,12 @@ export function Foto({ tem, fechar, avisar }: { tem: boolean; fechar: () => void
             <img src={img.src} alt="" draggable={false} style={{ width: l, height: a, left: (LADO - l) / 2 + pos.x, top: (LADO - a) / 2 + pos.y }} /></div>
           <label>{tr("Zoom")}<input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => ampliar(Number(e.target.value))} /></label>
         </div>
-      ) : <><p>{tr("A foto aparece para os colegas e para quem troca e-mails com você e também usa este Hmail.")}</p>
+      ) : <><p>{explica ?? tr("A foto aparece para os colegas e para quem troca e-mails com você e também usa este Hmail.")}</p>
         <button type="button" className="solte-foto" onClick={() => arquivo.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); abrir(e.dataTransfer.files[0]); }}><Icone n="photo_camera" t={32} />{tr("Escolher uma imagem")}</button></>}
       <input ref={arquivo} type="file" hidden accept="image/*" aria-label={tr("Escolher a foto")} onChange={(e) => { abrir(e.target.files?.[0]); e.target.value = ""; }} />
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="dialogo-pe">
-        {!img && tem && <button type="button" className="texto" onClick={async () => { try { await api("DELETE", "/perfil/avatar"); avisar(tr("Foto removida.")); fechar(); } catch (e) { setErro((e as Error).message); } }}>{tr("Remover a foto atual")}</button>}
+        {!img && tem && <button type="button" className="texto" onClick={async () => { try { await api("DELETE", rota); avisar(tr("Foto removida.")); fechar(); } catch (e) { setErro((e as Error).message); } }}>{tr("Remover a foto atual")}</button>}
         <button type="button" className="texto" onClick={fechar}>{tr("Cancelar")}</button>{img && <button type="button" className="cheio" disabled={indo} onClick={salvar}>{tr("Salvar foto")}</button>}</div>
     </Dialogo>
   );

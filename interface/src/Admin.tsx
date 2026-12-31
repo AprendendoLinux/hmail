@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, ler, quandoSair } from "./api";
-import { Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
-import { conferirNovas, Formulario, Senha } from "./Perfil";
+import { Avatar, Botao, Dialogo, Icone, Marca, Menu, Rodape } from "./pecas";
+import { conferirNovas, Formulario, Foto, Senha } from "./Perfil";
+import { aceitaChaves, Desistiu } from "./chaves";
+import { BotaoChave, linkDeSenha, Recuperar, Redefinir, SegundaEtapa, useChave, type Entrada as Falta } from "./Login";
+import { DesativarProtecao, LembreteProtecao, Protecoes, useProva } from "./Seguranca";
+import { Linha } from "./Ajustes";
 import type { Tema } from "./tema";
 import { dataCompleta } from "./util";
 import { tr, local, trServidor, ingles } from "./idioma";
 
 const EXEMPLO = ingles ? "example.com" : "empresa.com.br";
 
-interface Estado { criar: boolean; usuario: string; versao: string }
+interface Estado { criar: boolean; usuario: string; lembrar: boolean; versao: string; recupera: boolean }
 interface Dominio { host: string; dominio: string; nome: string }
 interface Ajustes { imap: string; smtp: string; sieve: string; inseguro: boolean; dav: string; davInseguro: boolean; mailcow: string; avisos: string; remetente: string; temaEmails: Tema | ""; noMailcow: boolean; visualHmail: boolean; dominios: Dominio[]; redes: string[]; cloudflare: boolean; semBloqueio: boolean; errosConta: number; errosIP: number }
 interface Tela { ajustes: Ajustes; temChave: boolean; temSenha: boolean; alterado: string | null; por: string; temInicial: boolean; semSPF?: boolean }
@@ -17,32 +21,43 @@ interface Servico { que: string; ligado: boolean; ok: boolean; detalhe: string }
 interface Resumo { numeros: { contas: number; hoje: number; sessoes: number; programados: number }; servicos: Servico[]; dominios: number; avisos: boolean; redeCerta: boolean }
 interface Rede { proxy: boolean; redes: string[]; cloudflare: boolean; ip: string; certo: boolean; faixas: number; conferidas: string | null }
 interface Conta { id: number; email: string; nome: string; desde: string; visto: string | null; sessoes: number; mensagens: number; duasEtapas: boolean; chaves: number }
-interface Admin { id: number; usuario: string; criado: string; visto: string | null }
+interface Perfil { id: number; usuario: string; nome: string; sobrenome: string; email: string; foto: string; mandaEmails: boolean }
+interface Admin { id: number; usuario: string; nome: string; sobrenome: string; foto: string; criado: string; visto: string | null; duasEtapas: boolean; chaves: number }
+const nomeInteiro = (a: { nome: string; sobrenome: string }) => `${a.nome} ${a.sobrenome}`.trim();
+const Retrato = ({ a, t = 40 }: { a: { id: number; usuario: string; nome: string; sobrenome: string; foto: string }; t?: number }) => <Avatar nome={nomeInteiro(a) || a.usuario} email={a.usuario} propria={a.foto && `/api/admin/fotos/${a.id}?v=${a.foto}`} t={t} />;
+
 interface Base { tela: Tela; salvar: (d: Partial<Ajustes> & Segredos, texto: string) => Promise<void>; avisar: (t: string) => void }
 
-const ABAS = [["resumo", tr("Visão geral"), "dashboard"], ["dominios", tr("Domínios"), "language"], ["servidor", tr("Servidor de e-mail"), "dns"], ["mailcow", tr("Senhas"), "key"], ["seguranca", tr("Segurança"), "shield"], ["contas", tr("Contas"), "group"], ["admins", tr("Administradores"), "admin_panel_settings"]] as const;
+const ABAS = [["resumo", tr("Visão geral"), "dashboard"], ["dominios", tr("Domínios"), "language"], ["servidor", tr("Servidor de e-mail"), "dns"], ["mailcow", tr("Senhas"), "key"], ["seguranca", tr("Segurança"), "shield"], ["contas", tr("Contas"), "group"], ["admins", tr("Administradores"), "admin_panel_settings"], ["perfil", tr("Meu perfil"), "manage_accounts"]] as const;
 type Aba = (typeof ABAS)[number][0];
-const abaAtual = (): Aba => ABAS.find(([a]) => "#" + a === location.hash)?.[0] ?? "resumo";
+const abaAtual = (): Aba => ABAS.find(([a]) => "#" + a === location.hash.split("/")[0])?.[0] ?? "resumo";
 const SERVICOS: Record<string, [string, string]> = { imap: [tr("Mensagens (IMAP)"), "mail"], smtp: [tr("Envio (SMTP)"), "send"], sieve: [tr("Filtros (Sieve)"), "filter_alt"], dav: [tr("Contatos (CardDAV)"), "contacts"], api: [tr("API do mailcow"), "api"] };
 
 export function PaginaAdmin() {
   const [e, setE] = useState<Estado>(), [erro, setErro] = useState("");
   const carregar = useCallback(() => ler<Estado>("/admin/estado").then((x) => { setErro(""); setE(x); }, (x) => setErro(x.message)), []);
   useEffect(() => { document.title = tr("Administração - Hmail"); quandoSair(() => setE((x) => x && { ...x, usuario: "" })); carregar(); }, [carregar]);
+  const [link, setLink] = useState(linkDeSenha); // veio do e-mail de recuperação
+  useEffect(() => { const f = () => linkDeSenha() && setLink(linkDeSenha()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   if (erro) return <div className="cheia"><p>{erro}</p><button className="cheio" onClick={carregar}>{tr("Tentar de novo")}</button></div>;
   if (!e) return <div className="cheia"><img src="/hmail.svg" alt={tr("Abrindo o painel")} width="72" className="pulsa" /></div>;
-  return e.usuario ? <Painel eu={e.usuario} versao={e.versao} saiu={() => setE({ ...e, usuario: "" })} /> : <Entrada e={e} entrou={carregar} />;
+  if (link) return <Redefinir painel versao={e.versao} link={link} sair={async () => { history.replaceState(null, "", "/admin"); await carregar(); setLink(""); }} />;
+  return e.usuario ? <Painel eu={e.usuario} versao={e.versao} lembrar={e.lembrar} saiu={() => setE({ ...e, usuario: "" })} /> : <Entrada e={e} entrou={carregar} />;
 }
 
 function Entrada({ e, entrou }: { e: Estado; entrou: () => Promise<void> }) {
-  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
+  const [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [falta, setFalta] = useState<Falta>(), [recuperar, setRecuperar] = useState(false), chaves = aceitaChaves() && !e.criar;
+  const comChave = useChave(chaves && !falta && !recuperar, true, { entrar: async (p) => { await api("POST", "/admin/entrar/chave", p); await entrou(); }, setErro, setIndo });
   const enviar = async (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const d = new FormData(ev.currentTarget);
     setErro(""); setIndo(true);
     try {
       if (e.criar) await api("POST", "/admin/criar", { codigo: d.get("codigo"), usuario: d.get("usuario"), senha: conferirNovas(d) });
-      else await api("POST", "/admin/entrar", { usuario: d.get("usuario"), senha: d.get("senha") });
+      else {
+        const r = await api<{ usuario: string; etapa?: "codigo"; ficha?: string }>("POST", "/admin/entrar", { usuario: d.get("usuario"), senha: d.get("senha") });
+        if (r.etapa) { setFalta({ email: r.usuario, etapa: r.etapa, ficha: r.ficha }); setIndo(false); return; }
+      }
       await entrou();
     } catch (x) { setErro((x as Error).message); setIndo(false); }
   };
@@ -50,24 +65,29 @@ function Entrada({ e, entrou }: { e: Estado; entrou: () => Promise<void> }) {
     <div className="login">
       <main>
         <Marca grande />
-        <form onSubmit={enviar} key={String(e.criar)}>
+        {falta ? <SegundaEtapa painel entrada={falta} entrou={entrou} voltar={(motivo = "") => { setFalta(undefined); setRecuperar(false); setErro(motivo); }} /> : recuperar ? <Recuperar painel voltar={() => setRecuperar(false)} entrou={entrou} falta={setFalta} /> : <form onSubmit={enviar} key={String(e.criar)}>
           <h1>{e.criar ? tr("Criar o administrador") : tr("Administração")}</h1>
           <p>{e.criar ? tr("Este é o primeiro acesso ao painel. O código está no registro (log) do contêiner do Hmail.") : tr("Entre com a conta do painel, que é diferente da conta de e-mail.")}</p>
           {e.criar && <><label htmlFor="codigo">{tr("Código do primeiro acesso")}</label><div className="campo"><input id="codigo" name="codigo" required autoFocus autoComplete="off" spellCheck={false} placeholder={"XXXX-XXXX-XXXX-XXXX"} /></div></>}
-          <label htmlFor="usuario">{tr("Usuário")}</label><div className="campo"><input id="usuario" name="usuario" required autoFocus={!e.criar} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
+          <label htmlFor="usuario">{tr("Usuário")}</label><div className="campo"><input id="usuario" name="usuario" required autoFocus={!e.criar} autoComplete={chaves ? "username webauthn" : "username"} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
           {e.criar ? <><Senha nome="nova" rotulo={tr("Senha (12 caracteres ou mais)")} completar="new-password" /><Senha nome="repete" rotulo={tr("Repita a senha")} completar="new-password" /></> : <Senha nome="senha" rotulo={tr("Senha")} completar="current-password" />}
           {erro && <p className="erro" role="alert">{erro}</p>}
           <button className="cheio" disabled={indo}>{indo ? tr("Aguarde…") : e.criar ? tr("Criar e entrar") : tr("Entrar")}</button>
-        </form>
+          {chaves && <BotaoChave indo={indo} usar={() => comChave(false)} />}
+          {!e.criar && e.recupera && <button type="button" className="texto esqueceu" onClick={() => { setErro(""); setRecuperar(true); }}>{tr("Esqueceu a senha?")}</button>}
+        </form>}
       </main>
       <Rodape versao={e.versao} />
     </div>
   );
 }
 
-function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => void }) {
-  const [aba, setAba] = useState(abaAtual), [tela, setTela] = useState<Tela>(), [aviso, setAviso] = useState(""), [erro, setErro] = useState(""), [senha, setSenha] = useState(false);
-  useEffect(() => { const f = () => setAba(abaAtual()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+function Painel({ eu, versao, lembrar: aLembrar, saiu }: { eu: string; versao: string; lembrar: boolean; saiu: () => void }) {
+  const [aba, setAba] = useState(abaAtual), [tela, setTela] = useState<Tela>(), [aviso, setAviso] = useState(""), [erro, setErro] = useState(""), [senha, setSenha] = useState(false), [lembrar, setLembrar] = useState(aLembrar), [perfil, setPerfil] = useState<Perfil>();
+  const lerPerfil = useCallback(() => ler<Perfil>("/admin/perfil").then(setPerfil, (e) => setAviso(e.message)), []);
+  const semPerfil = !perfil;
+  useEffect(() => { if (semPerfil) lerPerfil(); }, [semPerfil, aba, lerPerfil]); // se a primeira leitura falhar, tenta de novo ao trocar de aba
+  useEffect(() => { const f = () => setAba(abaAtual()); f(); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   // No celular as abas rolam de lado; a atual fica sempre à vista.
   useEffect(() => { document.querySelector(".admin nav .ativo")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [aba]);
   const carregar = useCallback(() => { setErro(""); ler<Tela>("/admin/ajustes").then(setTela, (e) => setErro(e.message)); }, []);
@@ -78,15 +98,21 @@ function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => 
   return (
     <div className="admin">
       <header className="admin-topo"><a href="#resumo"><Marca /></a><span>{tr("Administração")}</span>
-        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="contorno" onClick={abrir}><Icone n="manage_accounts" />{eu}</button>}>
-          {(fechar) => <><button type="button" role="menuitem" className="menu-item" onClick={() => { fechar(); setSenha(true); }}><Icone n="key" />{tr("Trocar a senha do painel")}</button>
-            <button type="button" role="menuitem" className="menu-item" onClick={async () => { await api("POST", "/admin/sair").catch(() => {}); saiu(); }}><Icone n="logout" />{tr("Sair")}</button></>}
+        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="contorno botao-perfil" onClick={abrir} aria-label={tr`Conta: ${eu}`}>{perfil ? <Retrato a={perfil} t={28} /> : <Icone n="manage_accounts" />}<span>{perfil?.nome || eu}</span></button>}>
+          {(fechar) => (
+            <div className="conta-caixa">
+              {perfil && <Retrato a={perfil} t={72} />}<strong>{(perfil && nomeInteiro(perfil)) || eu}</strong>{perfil && nomeInteiro(perfil) && <span>{eu}</span>}<span>{tr("Administração")}</span>
+              <a href="#perfil" className="contorno" onClick={fechar}><Icone n="manage_accounts" /> {tr("Gerenciar seu perfil")}</a>
+              <button type="button" className="contorno" onClick={async () => { await api("POST", "/admin/sair").catch(() => {}); saiu(); }}><Icone n="logout" /> {tr("Sair")}</button>
+            </div>
+          )}
         </Menu></header>
       <nav aria-label={tr("Seções do painel")}>{ABAS.map(([a, t, i]) => <a key={a} href={"#" + a} className={"item" + (a === aba ? " ativo" : "")} aria-current={a === aba ? "page" : undefined}><Icone n={i} /><span className="nome">{t}</span></a>)}</nav>
       <main className="painel">
         <div className="config">
           <h1>{ABAS.find(([a]) => a === aba)![1]}</h1>
-          {erro ? <div className="vazio"><p>{erro}</p><button className="contorno" onClick={carregar}>{tr("Tentar de novo")}</button></div> : !base ? <p>{tr("Carregando...")}</p>
+          {aba === "resumo" && lembrar && <LembreteProtecao painel depois={async () => { try { await api("POST", "/admin/protecao/depois"); setLembrar(false); setAviso(tr("Tudo bem! Lembramos você daqui a uma semana.")); } catch (e) { setAviso((e as Error).message); } }} />}
+          {aba === "perfil" ? perfil ? <MeuPerfil perfil={perfil} ler={lerPerfil} avisar={setAviso} trocar={() => setSenha(true)} mudou={setLembrar} /> : <p>{tr("Carregando...")}</p> : erro ? <div className="vazio"><p>{erro}</p><button className="contorno" onClick={carregar}>{tr("Tentar de novo")}</button></div> : !base ? <p>{tr("Carregando...")}</p>
             : aba === "resumo" ? <VisaoGeral {...base} atualizar={setTela} /> : aba === "dominios" ? <Dominios {...base} /> : aba === "servidor" ? <Servidor key={tela.alterado} {...base} /> : aba === "mailcow" ? <Mailcow key={tela.alterado} {...base} atualizar={setTela} /> : aba === "seguranca" ? <Seguranca key={tela.alterado} {...base} /> : aba === "contas" ? <Contas avisar={setAviso} /> : <Admins eu={eu} avisar={setAviso} />}
         </div>
         <Rodape versao={versao} />
@@ -99,6 +125,52 @@ function Painel({ eu, versao, saiu }: { eu: string; versao: string; saiu: () => 
         </Formulario>
       )}
     </div>
+  );
+}
+
+/** Quem está usando o painel: nome, foto, e-mail de recuperação e a proteção do próprio acesso. */
+function MeuPerfil({ perfil, ler: recarregar, avisar, trocar, mudou }: { perfil: Perfil; ler: () => Promise<void>; avisar: (t: string) => void; trocar: () => void; mudou: (lembrar: boolean) => void }) {
+  const [nome, setNome] = useState(perfil.nome), [sobrenome, setSobrenome] = useState(perfil.sobrenome), [foto, setFoto] = useState(false), [cadastra, setCadastra] = useState(false), [tira, setTira] = useState(false), [erro, setErro] = useState("");
+  const { provar, janela } = useProva(false, true), igual = nome.trim() === perfil.nome && sobrenome.trim() === perfil.sobrenome;
+  useEffect(() => () => { ler<Estado>("/admin/estado").then((x) => mudou(x.lembrar), () => {}); }, [mudou]);
+  const trocarFoto = <button type="button" className="foto-grande" aria-label={perfil.foto ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => setFoto(true)}><Retrato a={perfil} t={96} /><span><Icone n="photo_camera" t={16} /></span></button>;
+  return (
+    <div className="meu-perfil">
+      <form className="cartao-perfil" onSubmit={async (e) => { e.preventDefault(); setErro(""); try { await api("PUT", "/admin/perfil", { nome, sobrenome }); await recarregar(); avisar(tr("Perfil salvo.")); } catch (x) { setErro((x as Error).message); } }}>
+        {trocarFoto}
+        <div className="cartao-campos">
+          <div className="dois"><div><label htmlFor="p-nome">{tr("Nome")}</label><div className="campo"><input id="p-nome" value={nome} maxLength={100} autoComplete="given-name" onChange={(e) => setNome(e.target.value)} /></div></div>
+            <div><label htmlFor="p-sobrenome">{tr("Sobrenome")}</label><div className="campo"><input id="p-sobrenome" value={sobrenome} maxLength={100} autoComplete="family-name" onChange={(e) => setSobrenome(e.target.value)} /></div></div></div>
+          {erro && <p className="erro" role="alert">{erro}</p>}
+          <div className="cartao-pe"><p>{tr("Usuário do painel:")} <b>{perfil.usuario}</b></p><button className="cheio" disabled={igual}>{tr("Salvar")}</button></div>
+        </div>
+      </form>
+      <Protecoes painel usuario={perfil.usuario} aba="#perfil" avisar={avisar}>
+        <Linha t={tr("Senha do painel")}><p>{tr("Não tem relação com a senha do e-mail.")}</p><button type="button" className="elo" onClick={trocar}>{tr("Trocar senha")}</button></Linha>
+        <Linha t={tr("E-mail de recuperação")}><p>{perfil.email ? <>{tr("Se você esquecer a senha do painel, o link para criar outra vai para")} <b>{perfil.email}</b>. {tr("Os avisos de segurança também.")}</> : perfil.mandaEmails ? tr("Opcional. Se você esquecer a senha do painel, é para lá que vai o link para criar outra.") : tr("Para cadastrar, defina antes o remetente dos e-mails de recuperação.")}</p>
+          {perfil.mandaEmails || perfil.email ? <span className="elos">{perfil.mandaEmails && <button type="button" className="elo" onClick={() => setCadastra(true)}>{perfil.email ? tr("Mudar") : tr("Cadastrar")}</button>}{perfil.email && <button type="button" className="elo" onClick={() => setTira(true)}>{tr("Remover")}</button>}</span> : <a className="elo" href="#mailcow">{tr("Definir em Senhas")}</a>}</Linha>
+        <p className="explica nota-seguranca">{tr("Estas proteções valem só para o seu acesso a este painel. A caixa de e-mail tem as próprias, em Configurações > Segurança.")}</p>
+      </Protecoes>
+      {foto && <Foto tem={!!perfil.foto} rota="/admin/perfil/foto" explica={tr("A foto aparece só neste painel, para você e os outros administradores.")} fechar={() => { setFoto(false); recarregar(); }} avisar={avisar} />}
+      {cadastra && <EmailRecuperacao atual={perfil.email} provar={provar} avisar={avisar} fechar={() => { setCadastra(false); recarregar(); }} />}
+      {tira && <Formulario titulo={tr("Remover o e-mail de recuperação?")} botao={tr("Remover")} fechar={() => setTira(false)} enviar={async () => { await provar(() => api("DELETE", "/admin/perfil/email")); await recarregar(); setTira(false); avisar(tr("E-mail de recuperação removido.")); }}>
+        <p>{tr("Sem ele, se você esquecer a senha, só dá para recuperar o acesso com um comando no servidor.")}</p></Formulario>}
+      {janela}
+    </div>
+  );
+}
+
+function EmailRecuperacao({ atual, provar, avisar, fechar }: { atual: string; provar: <T>(f: () => Promise<T>) => Promise<T>; avisar: (t: string) => void; fechar: () => void }) {
+  const [email, setEmail] = useState("");
+  if (email) return (
+    <Formulario key="codigo" titulo={tr("Confirme o código")} botao={tr("Confirmar")} fechar={fechar} enviar={async (d) => { await api("POST", "/admin/perfil/email/confirmar", { codigo: d.get("codigo") }); avisar(tr("E-mail de recuperação confirmado.")); fechar(); }}>
+      <p>{tr("Mandamos um código de 8 números para")} <strong>{email}</strong>{tr(". Ele vale por 15 minutos. Se não aparecer, olhe também no spam.")}</p>
+      <label htmlFor="cod">{tr("Código")}</label><div className="campo"><input id="cod" name="codigo" inputMode="numeric" autoComplete="one-time-code" required autoFocus maxLength={12} /></div></Formulario>
+  );
+  return (
+    <Formulario key="email" titulo={atual ? tr("Mudar o e-mail de recuperação") : tr("Cadastrar e-mail de recuperação")} botao={tr("Enviar código")} fechar={fechar} enviar={async (d) => { const e = String(d.get("email")).trim(); await provar(() => api("POST", "/admin/perfil/email", { email: e })); setEmail(e); }}>
+      <p>{tr("Use um endereço que você consiga abrir mesmo sem este painel. Mandamos um código para confirmar.")}</p>
+      <label htmlFor="es">{tr("Endereço de e-mail")}</label><div className="campo"><input id="es" name="email" type="email" autoComplete="email" required autoFocus placeholder={tr("voce@exemplo.com")} /></div></Formulario>
   );
 }
 
@@ -333,7 +405,7 @@ function Seguranca({ tela, salvar }: Base) {
 }
 
 function Contas({ avisar }: { avisar: (t: string) => void }) {
-  const [cs, setCs] = useState<Conta[]>(), [q, setQ] = useState(""), [sai, setSai] = useState<Conta>(), [tira, setTira] = useState<Conta>(), [erro, setErro] = useState("");
+  const [cs, setCs] = useState<Conta[]>(), [q, setQ] = useState(""), [sai, setSai] = useState<Conta>(), [tira, setTira] = useState<Conta>(), [erro, setErro] = useState(""), { provar, janela } = useProva(false, true);
   const carregar = useCallback(() => { ler<Conta[]>("/admin/contas").then(setCs, (e) => setErro(e.message)); }, []);
   useEffect(carregar, [carregar]);
   const vis = cs?.filter((c) => (c.email + " " + c.nome).toLowerCase().includes(q.toLowerCase()));
@@ -344,32 +416,37 @@ function Contas({ avisar }: { avisar: (t: string) => void }) {
       {cs && cs.length > 8 && <div className="campo"><input type="search" aria-label={tr("Procurar conta")} placeholder={tr("Procurar conta")} value={q} onChange={(e) => setQ(e.target.value)} /></div>}
       {vis && <ul className="itens">{vis.map((c) => (
         <li key={c.id}><Icone n="alternate_email" /><div><strong>{c.email}</strong><p>{[c.nome, `${c.mensagens.toLocaleString(local)} ${c.mensagens === 1 ? tr("mensagem") : tr("mensagens")}`, c.sessoes ? tr`${c.sessoes} ${c.sessoes === 1 ? tr("aparelho") : tr("aparelhos")}, visto em ${dataCompleta(c.visto!)}` : tr("desconectada"), c.duasEtapas && tr("verificação em duas etapas"), c.chaves > 0 && (c.chaves === 1 ? tr("1 chave de acesso") : tr`${c.chaves} chaves de acesso`)].filter(Boolean).join(" · ")}</p></div>
-          {(c.duasEtapas || c.chaves > 0) && <button type="button" className="texto" aria-label={tr`Tirar a proteção extra de ${c.email}`} onClick={() => setTira(c)}>{tr("Perdeu o celular")}</button>}
+          {(c.duasEtapas || c.chaves > 0) && <button type="button" className="texto" aria-label={tr`Desativar a proteção de ${c.email}`} onClick={() => setTira(c)}>{tr("Desativar proteção")}</button>}
           {c.sessoes > 0 && <button type="button" className="texto" aria-label={tr`Desconectar ${c.email}`} onClick={() => setSai(c)}>{tr("Desconectar")}</button>}</li>
       ))}</ul>}
       {vis?.length === 0 && <p>{q ? tr("Nenhuma conta encontrada.") : tr("Ninguém entrou ainda.")}</p>}
-      {tira && <Formulario titulo={tr("Tirar a proteção extra?")} botao={tr("Tirar a proteção")} fechar={() => setTira(undefined)} enviar={async () => { await api("DELETE", `/admin/contas/${tira.id}/protecao`); setTira(undefined); avisar(tr("Pronto. A conta volta a entrar só com a senha.")); carregar(); }}>
-        <p>{tr("Use quando a pessoa perdeu o celular e os códigos de recuperação. A verificação em duas etapas e as chaves de acesso desta conta são apagadas:")} <strong>{tira.email}</strong></p><p>{tr("Antes, tenha certeza de que o pedido veio mesmo dela. Ela recebe um aviso por e-mail.")}</p></Formulario>}
+      {tira && <DesativarProtecao de={tira.email} duasEtapas={tira.duasEtapas} chaves={tira.chaves} caminho={`/admin/contas/${tira.id}/protecao`} provar={provar} fechar={() => setTira(undefined)} feito={() => { setTira(undefined); avisar(tr("Proteção desativada.")); carregar(); }}>
+        <p>{tr("Use, por exemplo, quando a pessoa perdeu o celular e os códigos de recuperação. Antes, tenha certeza de que o pedido veio mesmo dela.")}</p></DesativarProtecao>}
       {sai && <Formulario titulo={tr`Desconectar ${sai.email}?`} botao={tr("Desconectar")} fechar={() => setSai(undefined)} enviar={async () => { await api("DELETE", `/admin/contas/${sai.id}/sessoes`); setSai(undefined); avisar(tr("Conta desconectada de todos os aparelhos.")); carregar(); }}>
         <p>{tr("Ela sai do Hmail em todos os aparelhos e pode entrar de novo com a senha. O Outlook e o celular não mudam.")}</p></Formulario>}
+      {janela}
     </>
   );
 }
 
 function Admins({ eu, avisar }: { eu: string; avisar: (t: string) => void }) {
-  const [l, setL] = useState<Admin[]>([]), [novo, setNovo] = useState(false), [tira, setTira] = useState<Admin>();
+  const [l, setL] = useState<Admin[]>([]), [novo, setNovo] = useState(false), [tira, setTira] = useState<Admin>(), [desprotege, setDesprotege] = useState<Admin>(), { provar, janela } = useProva(false, true);
   const carregar = useCallback(() => { ler<Admin[]>("/admin/admins").then(setL, (e) => avisar(e.message)); }, [avisar]);
   useEffect(carregar, [carregar]);
   return (
     <>
       <p className="explica">{tr("Quem entra neste painel. Estas contas não têm relação com as caixas de e-mail.")}</p>
-      <ul className="itens">{l.map((a) => <li key={a.id}><Icone n="admin_panel_settings" /><div><strong>{a.usuario}</strong><p>{a.usuario === eu ? tr("Você") : a.visto ? tr("Visto em ") + dataCompleta(a.visto) : tr("Sem acesso recente")}</p></div>{a.usuario !== eu && <Botao n="delete" dica={tr`Remover ${a.usuario}`} t={18} onClick={() => setTira(a)} />}</li>)}</ul>
+      <ul className="itens">{l.map((a) => <li key={a.id}><Retrato a={a} t={36} /><div><strong>{nomeInteiro(a) || a.usuario}</strong><p>{[nomeInteiro(a) && a.usuario, a.usuario === eu ? tr("Você") : a.visto ? tr("Visto em ") + dataCompleta(a.visto) : tr("Sem acesso recente"), a.duasEtapas && tr("verificação em duas etapas"), a.chaves > 0 && (a.chaves === 1 ? tr("1 chave de acesso") : tr`${a.chaves} chaves de acesso`)].filter(Boolean).join(" · ")}</p></div>
+        {a.usuario === eu ? <a className="texto" href="#perfil">{tr("Meu perfil")}</a> : (a.duasEtapas || a.chaves > 0) && <button type="button" className="texto" aria-label={tr`Desativar a proteção de ${a.usuario}`} onClick={() => setDesprotege(a)}>{tr("Desativar proteção")}</button>}{a.usuario !== eu && <Botao n="delete" dica={tr`Remover ${a.usuario}`} t={18} onClick={() => setTira(a)} />}</li>)}</ul>
       <button type="button" className="contorno" onClick={() => setNovo(true)}><Icone n="person_add" />{tr("Adicionar administrador")}</button>
-      {novo && <Formulario titulo={tr("Adicionar administrador")} botao={tr("Adicionar")} fechar={() => setNovo(false)} enviar={async (d) => { await api("POST", "/admin/admins", { usuario: d.get("usuario"), senha: conferirNovas(d) }); setNovo(false); avisar(tr("Administrador adicionado.")); carregar(); }}>
+      {novo && <Formulario titulo={tr("Adicionar administrador")} botao={tr("Adicionar")} fechar={() => setNovo(false)} enviar={async (d) => { const nova = conferirNovas(d); await provar(() => api("POST", "/admin/admins", { usuario: d.get("usuario"), senha: nova })); setNovo(false); avisar(tr("Administrador adicionado.")); carregar(); }}>
         <label htmlFor="n-u">{tr("Usuário")}</label><div className="campo"><input id="n-u" name="usuario" required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} /></div>
         <Senha nome="nova" rotulo={tr("Senha (12 caracteres ou mais)")} completar="new-password" /><Senha nome="repete" rotulo={tr("Repita a senha")} completar="new-password" /></Formulario>}
       {tira && <Dialogo titulo={tr`Remover ${tira.usuario}?`} fechar={() => setTira(undefined)}><p>{tr("Essa pessoa sai do painel na hora.")}</p><div className="dialogo-pe"><button type="button" className="texto" onClick={() => setTira(undefined)}>{tr("Cancelar")}</button>
-        <button type="button" className="cheio" onClick={async () => { try { await api("DELETE", `/admin/admins/${tira.id}`); avisar(tr("Administrador removido.")); } catch (e) { avisar((e as Error).message); } setTira(undefined); carregar(); }}>{tr("Remover")}</button></div></Dialogo>}
+        <button type="button" className="cheio" onClick={async () => { setTira(undefined); try { await provar(() => api("DELETE", `/admin/admins/${tira.id}`)); avisar(tr("Administrador removido.")); } catch (e) { if (!(e instanceof Desistiu)) avisar((e as Error).message); } carregar(); }}>{tr("Remover")}</button></div></Dialogo>}
+      {desprotege && <DesativarProtecao de={desprotege.usuario} duasEtapas={desprotege.duasEtapas} chaves={desprotege.chaves} caminho={`/admin/admins/${desprotege.id}/protecao`} provar={provar} fechar={() => setDesprotege(undefined)} feito={() => { setDesprotege(undefined); avisar(tr("Proteção desativada.")); carregar(); }}>
+        <p>{tr("Use, por exemplo, quando a pessoa perdeu o celular e os códigos de recuperação. Antes, tenha certeza de que o pedido veio mesmo dela.")}</p></DesativarProtecao>}
+      {janela}
     </>
   );
 }

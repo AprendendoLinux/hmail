@@ -48,16 +48,24 @@ type Servico struct {
 	Segredo []byte
 
 	mu     sync.Mutex
-	codigo string // do primeiro acesso; vale enquanto não houver administrador
+	codigo string                 // do primeiro acesso; vale enquanto não houver administrador
+	provas map[[32]byte]time.Time // sessões que provaram de novo quem são; reiniciar só faz pedir outra vez
 	conta  sync.Mutex
 }
 
 type Admin struct {
-	ID      int64      `json:"id"`
-	Usuario string     `json:"usuario"`
-	Criado  time.Time  `json:"criado"`
-	Visto   *time.Time `json:"visto"`
-	sessao  [32]byte
+	ID         int64      `json:"id"`
+	Usuario    string     `json:"usuario"`
+	Nome       string     `json:"nome"`
+	Sobrenome  string     `json:"sobrenome"`
+	Email      string     `json:"email"` // recebe o link para criar outra senha
+	Foto       string     `json:"foto"`  // a versão dela; vazio sem foto
+	Criado     time.Time  `json:"criado"`
+	Visto      *time.Time `json:"visto"`
+	DuasEtapas bool       `json:"duasEtapas"`
+	Chaves     int        `json:"chaves"`
+	Confirmada time.Time  `json:"-"` // quando esta sessão provou quem é: ao entrar ou depois
+	sessao     [32]byte
 }
 
 // Falta diz se ainda não há administrador; nesse caso deixa o código do primeiro acesso no registro.
@@ -106,12 +114,20 @@ func derivar(senha string, sal []byte) ([]byte, error) {
 	return pbkdf2.Key(sha256.New, senha, sal, voltas, 32)
 }
 
-func cifrarSenha(senha string) ([]byte, error) {
+// SenhaAceita diz se a senha serve para o painel.
+func SenhaAceita(senha string) error {
 	if len([]rune(senha)) < SenhaMin {
-		return nil, correio.ErrPedido(fmt.Sprintf("a senha do painel precisa de %d caracteres ou mais", SenhaMin))
+		return correio.ErrPedido(fmt.Sprintf("a senha do painel precisa de %d caracteres ou mais", SenhaMin))
 	}
 	if len(senha) > 512 {
-		return nil, correio.ErrPedido("a senha é longa demais")
+		return correio.ErrPedido("a senha é longa demais")
+	}
+	return nil
+}
+
+func cifrarSenha(senha string) ([]byte, error) {
+	if err := SenhaAceita(senha); err != nil {
+		return nil, err
 	}
 	sal := make([]byte, 16)
 	rand.Read(sal)
@@ -138,32 +154,53 @@ func (s *Servico) Criar(ctx context.Context, usuario, senha string) error {
 	return nil
 }
 
-// Entrar confere a senha e devolve o valor do cookie.
-func (s *Servico) Entrar(ctx context.Context, usuario, senha, navegador string) (string, error) {
-	var id int64
+// Conferir diz de quem são o usuário e a senha.
+func (s *Servico) Conferir(ctx context.Context, usuario, senha string) (*Admin, error) {
+	a := &Admin{}
 	h := make([]byte, 48) // com usuário desconhecido, faz a mesma conta e leva o mesmo tempo
-	err := s.BD.QueryRowContext(ctx, `SELECT id, senha FROM admins WHERE usuario = ?`, strings.ToLower(strings.TrimSpace(usuario))).Scan(&id, &h)
+	err := s.BD.QueryRowContext(ctx, `SELECT id, usuario, senha FROM admins WHERE usuario = ?`, strings.ToLower(strings.TrimSpace(usuario))).Scan(&a.ID, &a.Usuario, &h)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", err
+		return nil, err
 	}
 	if len(senha) > 512 || len(h) != 48 {
-		return "", ErrLogin
+		return nil, ErrLogin
 	}
 	k, errK := derivar(senha, h[:16])
 	if errK != nil {
-		return "", errK
+		return nil, errK
 	}
 	if subtle.ConstantTimeCompare(k, h[16:]) != 1 || err != nil {
-		return "", ErrLogin
+		return nil, ErrLogin
 	}
+	return a, nil
+}
+
+// Entrar abre a sessão de quem já provou quem é e devolve o valor do cookie.
+func (s *Servico) Entrar(ctx context.Context, id int64, navegador string) (string, error) {
 	token := make([]byte, 32)
 	rand.Read(token)
 	sid := sha256.Sum256(token)
 	if r := []rune(navegador); len(r) > 250 {
 		navegador = string(r[:250])
 	}
-	_, err = s.BD.ExecContext(ctx, `INSERT INTO admin_sessoes (id, admin_id, navegador, expira_em) VALUES (?,?,?,?)`, sid[:], id, navegador, time.Now().UTC().Add(Validade))
+	_, err := s.BD.ExecContext(ctx, `INSERT INTO admin_sessoes (id, admin_id, navegador, expira_em) VALUES (?,?,?,?)`, sid[:], id, navegador, time.Now().UTC().Add(Validade))
 	return base64.RawURLEncoding.EncodeToString(token), err
+}
+
+// Confirmar anota que a sessão acabou de provar de novo quem é.
+func (s *Servico) Confirmar(a *Admin) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.provas == nil {
+		s.provas = map[[32]byte]time.Time{}
+	}
+	s.provas[a.sessao] = time.Now()
+}
+
+// EncerrarOutras derruba as outras sessões da pessoa.
+func (s *Servico) EncerrarOutras(ctx context.Context, eu *Admin) error {
+	_, err := s.BD.ExecContext(ctx, `DELETE FROM admin_sessoes WHERE admin_id = ? AND id <> ?`, eu.ID, eu.sessao[:])
+	return err
 }
 
 // Abrir valida o cookie do painel.
@@ -174,8 +211,8 @@ func (s *Servico) Abrir(ctx context.Context, cookie string) (*Admin, error) {
 	}
 	a := &Admin{sessao: sha256.Sum256(token)}
 	var vista time.Time
-	err = s.BD.QueryRowContext(ctx, `SELECT a.id, a.usuario, s.vista_em FROM admin_sessoes s JOIN admins a ON a.id = s.admin_id WHERE s.id = ? AND s.expira_em > UTC_TIMESTAMP() AND s.vista_em > ?`,
-		a.sessao[:], time.Now().UTC().Add(-parado)).Scan(&a.ID, &a.Usuario, &vista)
+	err = s.BD.QueryRowContext(ctx, `SELECT a.id, a.usuario, s.vista_em, s.criada_em FROM admin_sessoes s JOIN admins a ON a.id = s.admin_id WHERE s.id = ? AND s.expira_em > UTC_TIMESTAMP() AND s.vista_em > ?`,
+		a.sessao[:], time.Now().UTC().Add(-parado)).Scan(&a.ID, &a.Usuario, &vista, &a.Confirmada)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSessao
 	} else if err != nil {
@@ -183,6 +220,11 @@ func (s *Servico) Abrir(ctx context.Context, cookie string) (*Admin, error) {
 	}
 	if time.Since(vista) > time.Minute {
 		s.BD.ExecContext(ctx, `UPDATE admin_sessoes SET vista_em = UTC_TIMESTAMP() WHERE id = ?`, a.sessao[:])
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p, tem := s.provas[a.sessao]; tem {
+		a.Confirmada = p
 	}
 	return a, nil
 }
@@ -193,7 +235,7 @@ func (s *Servico) Sair(ctx context.Context, a *Admin) error {
 }
 
 func (s *Servico) Listar(ctx context.Context) ([]Admin, error) {
-	rs, err := s.BD.QueryContext(ctx, `SELECT a.id, a.usuario, a.criado_em, MAX(s.vista_em) FROM admins a LEFT JOIN admin_sessoes s ON s.admin_id = a.id GROUP BY a.id ORDER BY a.usuario`)
+	rs, err := s.BD.QueryContext(ctx, `SELECT a.id, a.usuario, COALESCE(MAX(f.nome), ''), COALESCE(MAX(f.sobrenome), ''), COALESCE(MAX(f.foto_versao), ''), a.criado_em, MAX(s.vista_em), EXISTS (SELECT 1 FROM admin_protecao p WHERE p.conta_id = a.id AND p.totp_desde IS NOT NULL), (SELECT COUNT(*) FROM admin_chaves k WHERE k.conta_id = a.id) FROM admins a LEFT JOIN admin_perfis f ON f.conta_id = a.id LEFT JOIN admin_sessoes s ON s.admin_id = a.id GROUP BY a.id ORDER BY a.usuario`)
 	if err != nil {
 		return nil, err
 	}
@@ -201,12 +243,80 @@ func (s *Servico) Listar(ctx context.Context) ([]Admin, error) {
 	r := []Admin{}
 	for rs.Next() {
 		var a Admin
-		if err := rs.Scan(&a.ID, &a.Usuario, &a.Criado, &a.Visto); err != nil {
+		if err := rs.Scan(&a.ID, &a.Usuario, &a.Nome, &a.Sobrenome, &a.Foto, &a.Criado, &a.Visto, &a.DuasEtapas, &a.Chaves); err != nil {
 			return nil, err
 		}
 		r = append(r, a)
 	}
 	return r, rs.Err()
+}
+
+const lerPerfil = `SELECT a.id, a.usuario, a.criado_em, COALESCE(f.nome, ''), COALESCE(f.sobrenome, ''), COALESCE(f.email, ''), COALESCE(f.foto_versao, '') FROM admins a LEFT JOIN admin_perfis f ON f.conta_id = a.id WHERE `
+
+func (a *Admin) perfil() []any {
+	return []any{&a.ID, &a.Usuario, &a.Criado, &a.Nome, &a.Sobrenome, &a.Email, &a.Foto}
+}
+
+func (s *Servico) Perfil(ctx context.Context, id int64) (*Admin, error) {
+	a := &Admin{}
+	return a, s.BD.QueryRowContext(ctx, lerPerfil+`a.id = ?`, id).Scan(a.perfil()...)
+}
+
+// Email é o endereço de recuperação, ou vazio.
+func (s *Servico) Email(ctx context.Context, id int64) (e string) {
+	s.BD.QueryRowContext(ctx, `SELECT email FROM admin_perfis WHERE conta_id = ?`, id).Scan(&e)
+	return
+}
+
+// PorEmail acha quem usa o endereço para recuperar a senha.
+func (s *Servico) PorEmail(ctx context.Context, email string) ([]Admin, error) {
+	rs, err := s.BD.QueryContext(ctx, lerPerfil+`f.email = ? AND f.email <> '' ORDER BY a.id`, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	var l []Admin
+	for rs.Next() {
+		var a Admin
+		if err := rs.Scan(a.perfil()...); err != nil {
+			return nil, err
+		}
+		l = append(l, a)
+	}
+	return l, rs.Err()
+}
+
+func (s *Servico) DefinirNome(ctx context.Context, id int64, nome, sobrenome string) error {
+	_, err := s.BD.ExecContext(ctx, `INSERT INTO admin_perfis (conta_id, nome, sobrenome) VALUES (?,?,?) ON DUPLICATE KEY UPDATE nome = VALUES(nome), sobrenome = VALUES(sobrenome)`, id, nome, sobrenome)
+	return err
+}
+
+func (s *Servico) DefinirEmail(ctx context.Context, id int64, email string) error {
+	_, err := s.BD.ExecContext(ctx, `INSERT INTO admin_perfis (conta_id, email) VALUES (?,?) ON DUPLICATE KEY UPDATE email = VALUES(email)`, id, email)
+	return err
+}
+
+func (s *Servico) DefinirFoto(ctx context.Context, id int64, versao string, foto []byte) error {
+	_, err := s.BD.ExecContext(ctx, `INSERT INTO admin_perfis (conta_id, foto_versao, foto) VALUES (?,?,?) ON DUPLICATE KEY UPDATE foto_versao = VALUES(foto_versao), foto = VALUES(foto)`, id, versao, foto)
+	return err
+}
+
+func (s *Servico) Foto(ctx context.Context, id int64) (b []byte, err error) {
+	err = s.BD.QueryRowContext(ctx, `SELECT foto FROM admin_perfis WHERE conta_id = ?`, id).Scan(&b)
+	return
+}
+
+// DefinirSenha cria outra senha para quem a recuperou, e derruba todas as sessões da pessoa.
+func (s *Servico) DefinirSenha(ctx context.Context, id int64, nova string) error {
+	h, err := cifrarSenha(nova)
+	if err != nil {
+		return err
+	}
+	if _, err := s.BD.ExecContext(ctx, `UPDATE admins SET senha = ? WHERE id = ?`, h, id); err != nil {
+		return err
+	}
+	_, err = s.BD.ExecContext(ctx, `DELETE FROM admin_sessoes WHERE admin_id = ?`, id)
+	return err
 }
 
 // Remover tira outro administrador. Ninguém remove a si mesmo, então sempre sobra um.
@@ -241,12 +351,20 @@ func (s *Servico) TrocarSenha(ctx context.Context, eu *Admin, atual, nova string
 	if _, err := s.BD.ExecContext(ctx, `UPDATE admins SET senha = ? WHERE id = ?`, n, eu.ID); err != nil {
 		return err
 	}
-	_, err = s.BD.ExecContext(ctx, `DELETE FROM admin_sessoes WHERE admin_id = ? AND id <> ?`, eu.ID, eu.sessao[:])
-	return err
+	return s.EncerrarOutras(ctx, eu)
 }
 
 func (s *Servico) Limpar(ctx context.Context) {
 	s.BD.ExecContext(ctx, `DELETE FROM admin_sessoes WHERE expira_em < UTC_TIMESTAMP()`)
+	s.BD.ExecContext(ctx, `DELETE FROM admin_codigos WHERE expira_em < UTC_TIMESTAMP()`)
+	s.BD.ExecContext(ctx, `DELETE FROM admin_confiaveis WHERE expira_em < UTC_TIMESTAMP()`)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, t := range s.provas {
+		if time.Since(t) > Validade {
+			delete(s.provas, k)
+		}
+	}
 }
 
 // Esquecer apaga os administradores, para recomeçar com um código novo.

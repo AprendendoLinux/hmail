@@ -30,6 +30,15 @@ export function escreverRegra(r: Regra, ini: Date, diaInteiro: boolean): string 
   return p.join(";");
 }
 
+/** As repetições oferecidas para um dia, e a que já está escolhida. */
+export const repeticoesProntas = (ini: Date, atual: string) => [...new Set(["", "FREQ=DAILY", `FREQ=WEEKLY;BYDAY=${DIAS[ini.getDay()]}`, `FREQ=MONTHLY;BYMONTHDAY=${ini.getDate()}`, `FREQ=MONTHLY;BYDAY=${posicao(ini)}${DIAS[ini.getDay()]}`, "FREQ=YEARLY", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", atual])];
+/** A repetição simples segue o dia escolhido. */
+export function seguirDia(regra: string, ini: Date, diaInteiro: boolean) {
+  if (!regra) return regra;
+  const r = lerRegra(regra);
+  return (r.freq === "WEEKLY" && r.dias.length === 1) || r.freq === "MONTHLY" ? escreverRegra({ ...r, dias: r.freq === "WEEKLY" ? [DIAS[ini.getDay()]] : r.dias }, ini, diaInteiro) : regra;
+}
+
 const ordem = (n: number, d: number) => {
   const mulher = d >= 1 && d <= 5; // segunda a sexta-feira
   if (ingles) return n < 0 ? "last" : ["first", "second", "third", "fourth", "fifth"][n - 1];

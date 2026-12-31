@@ -1,11 +1,12 @@
 import "./agenda.css";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { api, type Preferencias } from "./api";
-import { ANIVERSARIOS, corAniversarios, CORES_AGENDA, corFeriados, corTarefas, dataLonga, deIso, FERIADOS, inicioDaSemana, inicioDoDia, iso, lerAgendas, letraSobre, mais, maisMeses, mesmoDia, PRINCIPAL, proximaHora, refazerAgenda, TAREFAS, useAgendas, useItens, type AgendaInfo, type PrefAgenda, type Visao } from "./agenda";
+import { ANIVERSARIOS, CONCLUIDAS, corAniversarios, CORES_AGENDA, corFeriados, corTarefas, dataLonga, deIso, FERIADOS, inicioDaSemana, inicioDoDia, iso, lerAgendas, letraSobre, mais, maisMeses, mesmoDia, PRINCIPAL, proximaHora, refazerAgenda, TAREFAS, useAgendas, useItens, type AgendaInfo, type PrefAgenda, type Visao } from "./agenda";
 import { useAtalhos } from "./atalhos";
 import type { Avisar } from "./Compositor";
 import { sem } from "./Destinatarios";
 import { useAcoesDaAgenda } from "./AgendaEvento";
+import { AgendaOuTarefas } from "./AreaTarefas";
 import { Agendamentos } from "./Agendamentos";
 import { Grade } from "./AgendaGrade";
 import { Ano, Mes, MesPequeno, Programacao } from "./AgendaMes";
@@ -60,8 +61,10 @@ export default function Agenda({ rota, pref, mudarPref, eu, avisar, alternar, ga
         </>}
         <Menu alinhar="direita" botao={(abrir) => <button type="button" className="contorno visoes" aria-label={tr("Visualização")} onClick={abrir}>{celular ? <Icone n="date_range" t={22} /> : <><span>{VISOES.find((v) => v[0] === visao)![1]}</span><Icone n="arrow_drop_down" /></>}</button>}>
           {(f) => <>{VISOES.map(([v, t, k]) => <button key={v} type="button" role="menuitemradio" aria-checked={v === visao} className="menu-item visao-item" onClick={() => { f(); mudarVisao(v); }}>{t}{pref.atalhos && <kbd>{k.toUpperCase()}</kbd>}</button>)}<hr />
-            {([["fimDeSemana", tr("Mostrar fins de semana")], ["recusados", tr("Mostrar eventos recusados")]] as const).map(([k, t]) => <button key={k} type="button" role="menuitemcheckbox" aria-checked={p[k]} className="menu-item opcao-lista" onClick={() => { f(); mudarPref({ agenda: { ...p, [k]: !p[k] } }); }}>{p[k] ? <Icone n="check" t={18} /> : <span />}{t}</button>)}</>}
+            {([["fimDeSemana", tr("Mostrar fins de semana")], ["recusados", tr("Mostrar eventos recusados")]] as const).map(([k, t]) => <button key={k} type="button" role="menuitemcheckbox" aria-checked={p[k]} className="menu-item opcao-lista" onClick={() => { f(); mudarPref({ agenda: { ...p, [k]: !p[k] } }); }}>{p[k] ? <Icone n="check" t={18} /> : <span />}{t}</button>)}
+            <button type="button" role="menuitemcheckbox" aria-checked={!p.ocultas.includes(CONCLUIDAS)} className="menu-item opcao-lista" onClick={() => { f(); mudarPref({ agenda: trocarOculta(p, CONCLUIDAS) }); }}>{!p.ocultas.includes(CONCLUIDAS) ? <Icone n="check" t={18} /> : <span />}{tr("Mostrar tarefas concluídas")}</button></>}
         </Menu>
+        {!celular && <AgendaOuTarefas atual="agenda" />}
         <a className="redondo so-mesa" href="#configuracoes/agenda" aria-label={tr("Configurações da agenda")} data-dica={tr("Configurações da agenda")}><Icone n="settings" t={24} /></a>
         {conta}
       </header>
@@ -112,7 +115,7 @@ function LateralAgenda({ pref, mudarPref, eu, avisar, agendas, dia, criar, escol
         return (
           <li key={a.id}><label title={a.nome}><input type="checkbox" checked={vista} style={{ "--cor": a.cor, "--letra": letraSobre(a.cor) } as CSSProperties} onChange={() => mudarPref({ agenda: trocarOculta(p, a.id) })} /><span>{a.nome}</span></label>
             <Menu alinhar="direita" botao={(abrir, aberto) => <Botao n="more_vert" dica={tr`Opções de ${a.nome}`} className={"mais" + (aberto ? " aberto" : "")} t={18} onClick={abrir} />}>{(f) => <>
-              <button type="button" role="menuitem" className="menu-item" onClick={() => { f(); mudarPref({ agenda: { ...p, ocultas: [...minhas, ...outras].map((x) => x.id).filter((x) => x !== a.id) } }); }}>{tr("Mostrar apenas esta")}</button>
+              <button type="button" role="menuitem" className="menu-item" onClick={() => { f(); mudarPref({ agenda: { ...p, ocultas: [...[...minhas, ...outras].map((x) => x.id).filter((x) => x !== a.id), ...p.ocultas.filter((x) => x.startsWith("lista/") || x === CONCLUIDAS)] } }); }}>{tr("Mostrar apenas esta")}</button>
               {!a.fixa && (!a.alheia || a.deFora) && <button type="button" role="menuitem" className="menu-item" onClick={() => { f(); setEdita(a); }}>{tr("Mudar o nome")}</button>}
               {!a.fixa && (!a.alheia || a.deFora) && a.id !== PRINCIPAL && <button type="button" role="menuitem" className="menu-item" onClick={() => { f(); setApaga(a); }}>{a.deFora ? tr("Remover") : tr("Excluir agenda")}</button>}
               <hr /><div className="cores-agenda" role="radiogroup" aria-label={tr("Cor")}>{CORES_AGENDA.map((c) => <button key={c} type="button" role="radio" aria-checked={c === a.cor} aria-label={c} style={{ background: c, color: letraSobre(c) }} onClick={() => { f(); mudarCor(a, c); }}>{c === a.cor && <Icone n="check" t={16} />}</button>)}</div></>}</Menu></li>

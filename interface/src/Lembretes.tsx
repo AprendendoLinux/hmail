@@ -4,7 +4,7 @@ import { ler } from "./api";
 import { FUSO_LOCAL, hora, iso, limites, mesmoDia, quandoTexto } from "./agenda";
 import { avisos, tocar } from "./notificar";
 import { Botao, Icone } from "./pecas";
-import { mudarTarefa, type LembreteAviso } from "./tarefas";
+import { mudarTarefa, temHora, type LembreteAviso } from "./tarefas";
 import { tr } from "./idioma";
 
 // O que já foi visto fica no navegador, para o aviso não voltar ao recarregar nem repetir em cada aba.
@@ -14,7 +14,7 @@ const anotar = (tipo: "v" | "n", chave: string) => { const antigos = Date.now() 
 const primeira = async (chave: string) => { const vez = () => { if (lidos()["n" + chave]) return false; anotar("n", chave); return true; }; return navigator.locks ? navigator.locks.request("hmail-lembrar", vez) : vez(); };
 
 function falta(l: LembreteAviso, agora: number) {
-  if (l.tarefa) return tr("Tarefa para agora");
+  if (l.tarefa) return l.prazo ? tr("O prazo é hoje") : temHora(l.tarefa) ? tr("Tarefa para agora") : tr("Tarefa para hoje");
   const [ini, fim] = limites(l.evento!), m = Math.round((+ini - agora) / 6e4);
   if (l.evento!.diaInteiro) return quandoTexto({ ini, fim, dia: true });
   if (m > 0 && m < 60) return m === 1 ? tr("Começa em 1 minuto") : tr`Começa em ${m} minutos`;

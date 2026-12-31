@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.22.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.23.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -92,7 +92,7 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 - **Invitations:** guests get an email that calendar apps recognize, and their replies are recorded in the event. In a received invitation, *Yes*, *Maybe* and *No* are in the message itself. Between accounts of the same mailcow, guests' busy times are shown. Without *See guest list*, guests don't see each other in Hmail or in the invitation; in SOGo and on phones, colleagues of the same mailcow still do.
 - **External calendars:** by iCal (`.ics`) address, read-only. The address is encrypted in the database.
 - **Reminders:** on screen, with Hmail open in a tab; by email, always (mailcow sends them, and only the first one of each event counts).
-- **Tasks:** with date, time and details, also created from an email. Those with a date appear in the calendar. They don't repeat.
+- **Full-screen tasks:** several lists side by side, with subtasks, stars, deadlines, repetition, printing and keyboard shortcuts. Drag to change the order or the list. They also open next to your mail and can be created from an email. Those with a date appear in the calendar. On the phone and in SOGo, each list shows up as a calendar; the deadline is only shown in Hmail.
 - **Booking pages:** a link where anyone books a free time, without an account. They confirm with a code sent to their email and get a link to reschedule or cancel. Busy times aren't offered, and nobody sees why.
   - Bookings go to the *Appointments* calendar, which Hmail creates and shares only with the mailbox that sends its codes. The main calendar isn't shared, and no password is stored. Turning off the last page ends the sharing.
   - It needs the sender set in the panel. If its mailbox was created by Hmail, DAV access is turned on automatically; otherwise, turn it on in mailcow.

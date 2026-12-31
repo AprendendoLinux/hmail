@@ -13,7 +13,7 @@ export const deCima = (i: Item) => i.dia || +i.fim - +i.ini >= 864e5;
 /** A cara de um evento: cheio, só com o contorno (convite sem resposta) ou riscado (recusado, cancelado). */
 export function classeDe(i: Item, agora: Date) {
   const r = i.ev?.resposta;
-  return (i.fim < agora ? " passou" : "") + (r === "pendente" ? " pendente" : r === "talvez" ? " talvez" : r === "nao" || i.ev?.cancelado ? " recusado" : "") + (i.tarefa ? (i.tarefa.feita ? " eh-tarefa pronta" : " eh-tarefa") : "");
+  return (i.fim < agora ? " passou" : "") + (r === "pendente" ? " pendente" : r === "talvez" ? " talvez" : r === "nao" || i.ev?.cancelado ? " recusado" : "") + (i.tarefa ? (i.tarefa.feita ? " eh-tarefa pronta" : " eh-tarefa") : i.pendentes ? " eh-tarefa" : "");
 }
 export const estiloDe = (i: Item) => ({ "--cor": i.cor, "--letra": letraSobre(i.cor) }) as CSSProperties;
 

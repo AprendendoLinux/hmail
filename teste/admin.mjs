@@ -65,14 +65,14 @@ async function painel() {
   await p.setExtraHTTPHeaders({});
   await ir("Contas"); await p.locator(".itens li").first().waitFor(); await p.getByLabel("Procurar conta").fill("lia@"); ok("procura uma conta", (await p.locator(".itens li").count()) === 1); await p.getByLabel("Procurar conta").fill(""); await p.foto("adm-contas");
   // Antes, "python3 teste/seguranca.py ligar" ativa a verificação de nina.
-  await p.getByLabel("Procurar conta").fill("nina@"); const nina = p.locator(".itens li"); await nina.getByText("verificação em duas etapas").waitFor(); await p.foto("adm-protegida"); await nina.getByRole("button", { name: /proteção extra/ }).click(); await p.foto("adm-tirar"); await d.getByRole("button", { name: "Tirar a proteção" }).click();
-  ok("tira a proteção extra de quem perdeu o celular", await aviso(p, "volta a entrar só com a senha") && await nina.getByRole("button", { name: /proteção extra/ }).waitFor({ state: "detached" }).then(() => true, () => false)); await p.getByLabel("Procurar conta").fill("");
+  await p.getByLabel("Procurar conta").fill("nina@"); const nina = p.locator(".itens li"); await nina.getByText("verificação em duas etapas").waitFor(); await p.foto("adm-protegida"); await nina.getByRole("button", { name: /Desativar a proteção/ }).click(); await p.foto("adm-tirar"); await d.getByRole("button", { name: "Desativar", exact: true }).click();
+  ok("desativa a proteção de uma conta", await aviso(p, "Proteção desativada") && await nina.getByRole("button", { name: /Desativar a proteção/ }).waitFor({ state: "detached" }).then(() => true, () => false)); await p.getByLabel("Procurar conta").fill("");
   await ir("Administradores"); await p.getByRole("button", { name: "Adicionar administrador" }).click(); await d.getByLabel("Usuário").fill("ajuda-" + U); await d.getByLabel(/^Senha/).fill(FORTE); await d.getByLabel("Repita a senha").fill(FORTE); await d.getByRole("button", { name: "Adicionar" }).click(); await p.locator(".itens li", { hasText: "ajuda-" + U }).waitFor(); await p.foto("adm-admins");
   await p.getByRole("button", { name: "Remover ajuda-" + U }).click(); await d.getByRole("button", { name: "Remover" }).click(); ok("adiciona e remove administrador", await aviso(p, "Administrador removido"));
 
   await ir("Visão geral"); await p.getByRole("button", { name: "Voltar à do docker-compose" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); ok("volta à configuração do docker-compose", await aviso(p, "docker-compose"));
   await p.reload(); await p.locator(".numeros").waitFor(); ok("recarregar mantém a sessão", true);
-  await p.getByRole("button", { name: "chefe" }).click(); await p.getByRole("menuitem", { name: "Sair" }).click(); await p.getByRole("button", { name: "Entrar" }).waitFor(); ok("sair volta para a entrada", true);
+  await p.getByRole("button", { name: "Conta: chefe" }).click(); await p.getByRole("button", { name: "Sair" }).click(); await p.getByRole("button", { name: "Entrar" }).waitFor(); ok("sair volta para a entrada", true);
   ok("sem erros no console", !p.erros.length, p.erros); await p.context().close();
 }
 

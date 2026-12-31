@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.19.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.20.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -53,11 +53,13 @@ Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separada
 
 - **Primeiro acesso:** o painel pede um código que só aparece no registro (log) do contêiner. No Portainer: contêiner `hmail` > *Logs*. Ele muda a cada reinício e deixa de valer quando o primeiro administrador é criado.
 - **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, o remetente dos e-mails de recuperação e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
-- **Contas:** mostra quem usa o Hmail e quem ativou a verificação em duas etapas, desconecta uma conta de todos os aparelhos e, com *Perdeu o celular*, tira a proteção extra de quem ficou sem o aplicativo e sem os códigos. Caixas e cotas continuam no mailcow.
+- **Contas:** mostra quem usa o Hmail e quem ativou a verificação em duas etapas, desconecta uma conta de todos os aparelhos e, com *Desativar proteção*, tira a verificação ou as chaves de acesso de uma pessoa, por exemplo de quem ficou sem o celular e sem os códigos. Caixas e cotas continuam no mailcow.
+- **Meu perfil:** cada administrador tem nome, sobrenome, foto e, se quiser, um e-mail de recuperação. Ali também ficam a verificação em duas etapas, as chaves de acesso e a senha do painel, separadas das da caixa de e-mail.
+- **Administradores:** um administrador pode desativar a proteção de outro. Criar, remover e desativar pedem a senha de novo se a última prova tiver mais de 15 minutos.
 - **O painel vale mais que o compose.** As variáveis `HMAIL_*` são o ponto de partida; depois do primeiro *Salvar*, mudar IMAP ou domínios no compose não tem efeito. A *Visão geral* mostra de onde vem a configuração, com os botões para guardar no painel o que veio do compose e para voltar a ele.
 - **Tirar os ajustes do compose:** clique em *Guardar no painel* (ou rode `docker exec hmail /hmail guardar-ajustes`, que lista as variáveis que já podem sair) e só depois apague as linhas.
 - **Segredos:** a chave da API e a senha da caixa de envio ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
-- **Perdeu a senha do painel?** Rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. Os ajustes não mudam.
+- **Perdeu a senha do painel?** Clique em *Esqueceu a senha?* na entrada do painel, se você cadastrou um e-mail de recuperação. Sem ele, rode `docker exec hmail /hmail esquecer-admins` e abra `/admin`: um código novo aparece no registro. A lista de administradores recomeça, com os perfis e as proteções deles; os ajustes não mudam.
 
 Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER` e `DBPASSWD`), `HMAIL_SEGREDO`, `HMAIL_ESCUTA` e `HMAIL_COOKIE_SEGURO`. A forma antiga dos dados do banco, `HMAIL_BANCO_DSN`, continua valendo.
 
@@ -93,7 +95,7 @@ Cada pessoa cuida da sua em *Configurações > Segurança*. Mexer ali pede a sen
 - **O que fica guardado por causa das chaves:** o mailcow só abre a caixa com a senha, e quem entra com a chave não a digita. Por isso, enquanto a pessoa tiver alguma chave de acesso, a senha da caixa fica cifrada no banco com o `HMAIL_SEGREDO`. Ela é apagada quando a última chave é removida. Quem tiver o banco **e** o segredo consegue lê-la: guarde os dois em lugares separados.
 - **Lembrete:** quem não ativou a verificação vê um cartão na Caixa de entrada, uma vez por semana.
 - **Só vale para o Hmail.** O Outlook, o celular e os outros programas continuam entrando no mailcow só com a senha.
-- **Se o `HMAIL_SEGREDO` mudar,** os aplicativos, os códigos de recuperação e as chaves de acesso deixam de funcionar. O administrador libera cada pessoa em *Contas > Perdeu o celular*.
+- **Se o `HMAIL_SEGREDO` mudar,** os aplicativos, os códigos de recuperação e as chaves de acesso deixam de funcionar. O administrador libera cada pessoa em *Contas > Desativar proteção*.
 
 ## Perfil, tema e atalhos
 
@@ -171,6 +173,9 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |
 | `python3 teste/seguranca.py` | Verificação em duas etapas, códigos de recuperação, aparelhos de confiança e lembrete. Usa nina. Com `preparar`, cria as contas de `seguranca.mjs` |
 | `teste/seguranca.mjs MOTOR [partes]` | O mesmo pela interface, mais as chaves de acesso, com um autenticador virtual no Chromium. Partes: `etapas,chaves,aparencia` |
+| `python3 teste/painel.py` | Segurança, perfil e recuperação de senha dos administradores. Cria e apaga os próprios administradores. Usa nilo2 e nair2. `preparar` e `apagar` servem a `painel.mjs` |
+| `teste/painel.mjs MOTOR [partes]` | O mesmo pela interface. Partes: `perfil,etapas,chaves,recuperar` |
+| `teste/dicas.mjs MOTOR com` | Passa o mouse em todos os botões e confere que nenhuma dica cria barra de rolagem |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
 | `teste/admin.mjs MOTOR [partes]` | O painel, a notificação e o som pela interface. Partes: `painel,celular,notificacao`. O início do arquivo explica o código |

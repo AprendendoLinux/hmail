@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -82,13 +83,30 @@ func (a *API) biscoitoAdmin(valor string, idade int) *http.Cookie {
 
 func (a *API) rotasAdmin(m *http.ServeMux) {
 	porIP, porNome := novoLimite(10, 15*time.Minute), novoLimite(30, 15*time.Minute)
-	entrar := func(w http.ResponseWriter, r *http.Request, usuario, senha string) error {
-		v, err := a.Admin.Entrar(r.Context(), usuario, senha, r.UserAgent())
+	// abrir põe no painel quem já provou tudo o que precisava.
+	abrir := func(w http.ResponseWriter, r *http.Request, id int64, usuario string) error {
+		v, err := a.Admin.Entrar(r.Context(), id, r.UserAgent())
 		if err != nil {
 			return err
 		}
 		http.SetCookie(w, a.biscoitoAdmin(v, int(admin.Validade.Seconds())))
-		return responder(w, map[string]string{"usuario": strings.ToLower(strings.TrimSpace(usuario))})
+		slog.Info("painel: entrada", "admin", usuario, "ip", a.ip(r))
+		return responder(w, map[string]string{"usuario": usuario})
+	}
+	entrar := func(w http.ResponseWriter, r *http.Request, usuario, senha string) error {
+		x, err := a.Admin.Conferir(r.Context(), usuario, senha)
+		if err != nil {
+			return err
+		}
+		if tem, err := a.ProtecaoPainel.DuasEtapas(r.Context(), x.ID); err != nil {
+			return err
+		} else if tem {
+			if k, err := r.Cookie(cookieConfiancaPainel); err != nil || !a.ProtecaoPainel.Confiavel(r.Context(), x.ID, k.Value) {
+				ficha, err := a.etapas.criar("entrada do painel", 10*time.Minute, x)
+				return ou(w, map[string]string{"etapa": "codigo", "ficha": ficha, "usuario": x.Usuario}, err)
+			}
+		}
+		return abrir(w, r, x.ID, x.Usuario)
 	}
 	// aberta atende sem sessão, com limite de tentativas. Só o erro de senha ou código conta.
 	aberta := func(f func(http.ResponseWriter, *http.Request, map[string]string) error) http.HandlerFunc {
@@ -118,9 +136,7 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 			porNome.perdoar(nome)
 			if err != nil {
 				a.responderErro(w, err)
-				return
 			}
-			slog.Info("painel: entrada", "admin", nome, "ip", ip)
 		}
 	}
 	m.HandleFunc("GET /api/admin/estado", func(w http.ResponseWriter, r *http.Request) {
@@ -129,13 +145,16 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 			erroInterno(w, err)
 			return
 		}
-		usuario := ""
+		usuario, lembrar := "", false
 		if k, err := r.Cookie(cookieAdmin); err == nil {
 			if x, err := a.Admin.Abrir(r.Context(), k.Value); err == nil {
 				usuario = x.Usuario
+				if lembrar, err = a.ProtecaoPainel.Lembrar(r.Context(), x.ID); err != nil {
+					slog.Error("lendo o lembrete do painel", "erro", err)
+				}
 			}
 		}
-		responder(w, map[string]any{"criar": falta, "usuario": usuario, "versao": a.Versao})
+		responder(w, map[string]any{"criar": falta, "usuario": usuario, "lembrar": lembrar, "versao": a.Versao, "recupera": a.mandaEmails()})
 	})
 	m.HandleFunc("POST /api/admin/criar", aberta(func(w http.ResponseWriter, r *http.Request, e map[string]string) error {
 		if err := a.Admin.Primeiro(r.Context(), e["codigo"], e["usuario"], e["senha"]); err != nil {
@@ -146,6 +165,98 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 	m.HandleFunc("POST /api/admin/entrar", aberta(func(w http.ResponseWriter, r *http.Request, e map[string]string) error {
 		return entrar(w, r, e["usuario"], e["senha"])
 	}))
+	m.HandleFunc("POST /api/admin/entrar/codigo", func(w http.ResponseWriter, r *http.Request) {
+		a.semLogin(w, r, func() error {
+			var e struct {
+				Ficha, Codigo string
+				Confiar       bool
+			}
+			if err := ler(w, r, &e); err != nil {
+				return err
+			}
+			d, ok := a.etapas.ver("entrada do painel", e.Ficha)
+			if !ok {
+				return erroStatus{http.StatusGone, string(errEntrada)}
+			}
+			x := d.(*admin.Admin)
+			if err := a.conferirSegundo(r, true, x.ID, x.Usuario, e.Codigo); err != nil {
+				if es := (erroStatus{}); errors.As(err, &es) && es.status == http.StatusUnauthorized {
+					a.etapas.errou(e.Ficha)
+				}
+				return err
+			}
+			if _, ok := a.etapas.tirar("entrada do painel", e.Ficha); !ok {
+				return erroStatus{http.StatusGone, string(errEntrada)}
+			}
+			if e.Confiar {
+				if err := a.confiar(w, r, true, x.ID); err != nil {
+					return err
+				}
+			}
+			return abrir(w, r, x.ID, x.Usuario)
+		})
+	})
+	m.HandleFunc("POST /api/admin/entrar/chave/opcoes", func(w http.ResponseWriter, r *http.Request) {
+		a.semLogin(w, r, func() error { return a.pedirChave(w, r, true) })
+	})
+	m.HandleFunc("POST /api/admin/entrar/chave", func(w http.ResponseWriter, r *http.Request) {
+		a.semLogin(w, r, func() error {
+			var e struct {
+				Ficha    string
+				Resposta json.RawMessage
+			}
+			if err := ler(w, r, &e); err != nil {
+				return err
+			}
+			ip := a.ip(r)
+			if !porIP.tentar(ip) {
+				return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
+			}
+			p, err := a.provarChave(r, true, e.Ficha, e.Resposta)
+			if err != nil {
+				return err
+			}
+			porIP.perdoar(ip)
+			return abrir(w, r, p.Conta, p.Email)
+		})
+	})
+	// conferirSenha confere de novo a senha de quem já está no painel.
+	conferirSenha := func(r *http.Request, x *admin.Admin, senha string) error {
+		if !porNome.tentar(x.Usuario) {
+			return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
+		}
+		_, err := a.Admin.Conferir(r.Context(), x.Usuario, senha)
+		if errors.Is(err, admin.ErrLogin) {
+			slog.Warn("painel: senha atual recusada", "admin", x.Usuario, "ip", a.ip(r))
+			return erroStatus{http.StatusForbidden, "a senha atual não confere"}
+		}
+		porNome.perdoar(x.Usuario)
+		return err
+	}
+	a.rotasProtecao(m, "/api/admin/protecao", true, func(f fQuem) http.HandlerFunc {
+		return a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+			return f(w, r, quem{id: x.ID, usuario: x.Usuario, conta: noPainel(x.Usuario), nome: x.Usuario + " (" + painelNoAplicativo(r.Context()) + ")", emissor: painelNoAplicativo(r.Context()), confirmada: x.Confirmada,
+				conferirSenha:  func(s string) error { return conferirSenha(r, x, s) },
+				confirmar:      func() error { a.Admin.Confirmar(x); return nil },
+				encerrarOutras: func() error { return a.Admin.EncerrarOutras(r.Context(), x) },
+				mudou: func(assunto, texto string) {
+					if assunto != "" {
+						a.avisarAdmin(r.Context(), a.Admin.Email(r.Context(), x.ID), assunto, texto)
+						slog.Info("painel: segurança", "admin", x.Usuario, "mudou", assunto)
+					}
+				}})
+		})
+	})
+	// Quem mexe na segurança dos outros também prova de novo quem é.
+	soAdminSeguro := func(f fAdmin) http.HandlerFunc {
+		return a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+			if err := recentemente(x.Confirmada); err != nil {
+				return err
+			}
+			return f(w, r, x)
+		})
+	}
+	a.rotasPerfilAdmin(m, soAdminSeguro)
 	m.HandleFunc("POST /api/admin/sair", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		http.SetCookie(w, a.biscoitoAdmin("", -1))
 		return ou(w, map[string]bool{"ok": true}, a.Admin.Sair(r.Context(), x))
@@ -312,25 +423,58 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		}
 		return ou(w, map[string]bool{"ok": true}, a.Sessoes.EncerrarDaConta(r.Context(), id))
 	}))
-	// Para quem perdeu o celular e os códigos de recuperação: volta a entrar só com a senha.
-	m.HandleFunc("DELETE /api/admin/contas/{id}/protecao", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+	// Desativar a proteção de alguém: de quem perdeu o celular e os códigos, por exemplo.
+	oQue := func(r *http.Request) (app, chaves bool, texto string, err error) {
+		app, chaves = r.URL.Query().Get("app") == "1", r.URL.Query().Get("chaves") == "1"
+		switch {
+		case app && chaves:
+			texto = "a verificação em duas etapas e as chaves de acesso"
+		case app:
+			texto = "a verificação em duas etapas"
+		case chaves:
+			texto = "as chaves de acesso"
+		default:
+			err = correio.ErrPedido("escolha o que desativar")
+		}
+		return
+	}
+	m.HandleFunc("DELETE /api/admin/contas/{id}/protecao", soAdminSeguro(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		app, chaves, texto, err := oQue(r)
+		if err != nil {
+			return err
+		}
 		id := numero(r.PathValue("id"))
 		var email string
 		if a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT email FROM contas WHERE id = ?`, id).Scan(&email) != nil {
 			return erroStatus{http.StatusNotFound, "conta não encontrada"}
 		}
-		if err := a.Protecao.Remover(r.Context(), id); err != nil {
+		if err := a.Protecao.Remover(r.Context(), id, app, chaves); err != nil {
 			return err
 		}
-		slog.Info("painel: proteção extra removida", "admin", x.Usuario, "conta", id)
-		a.avisarSeguranca(r.Context(), email, a.emailSeguranca(r.Context(), id), "A verificação em duas etapas foi desativada", "O administrador removeu a verificação em duas etapas e as chaves de acesso da conta "+email+". Ative de novo assim que entrar.")
+		slog.Info("painel: proteção de uma conta desativada", "admin", x.Usuario, "conta", id, "tirou", texto)
+		a.avisarSeguranca(r.Context(), email, a.emailSeguranca(r.Context(), id), "A proteção da sua conta mudou", "O administrador removeu "+texto+" da conta "+email+". Se quiser, ative de novo em Configurações > Segurança.")
+		return responder(w, map[string]bool{"ok": true})
+	}))
+	m.HandleFunc("DELETE /api/admin/admins/{id}/protecao", soAdminSeguro(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+		app, chaves, texto, err := oQue(r)
+		if err != nil {
+			return err
+		}
+		id := numero(r.PathValue("id"))
+		slog.Info("painel: proteção de um administrador desativada", "admin", x.Usuario, "de", id, "tirou", texto)
+		if err := a.ProtecaoPainel.Remover(r.Context(), id, app, chaves); err != nil {
+			return err
+		}
+		if p, err := a.Admin.Perfil(r.Context(), id); err == nil {
+			a.avisarAdmin(r.Context(), p.Email, "A proteção da sua conta mudou", "O administrador removeu "+texto+" da conta "+noPainel(p.Usuario)+". Se quiser, ative de novo em Meu perfil.")
+		}
 		return responder(w, map[string]bool{"ok": true})
 	}))
 	m.HandleFunc("GET /api/admin/admins", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
 		l, err := a.Admin.Listar(r.Context())
 		return ou(w, l, err)
 	}))
-	m.HandleFunc("POST /api/admin/admins", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+	m.HandleFunc("POST /api/admin/admins", soAdminSeguro(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		var e struct{ Usuario, Senha string }
 		if err := ler(w, r, &e); err != nil {
 			return err
@@ -338,7 +482,7 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		slog.Info("painel: novo administrador", "admin", x.Usuario, "novo", e.Usuario)
 		return ou(w, map[string]bool{"ok": true}, a.Admin.Criar(r.Context(), e.Usuario, e.Senha))
 	}))
-	m.HandleFunc("DELETE /api/admin/admins/{id}", a.soAdmin(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
+	m.HandleFunc("DELETE /api/admin/admins/{id}", soAdminSeguro(func(w http.ResponseWriter, r *http.Request, x *admin.Admin) error {
 		slog.Info("painel: administrador removido", "admin", x.Usuario, "removido", r.PathValue("id"))
 		return ou(w, map[string]bool{"ok": true}, a.Admin.Remover(r.Context(), x, numero(r.PathValue("id"))))
 	}))
@@ -353,6 +497,8 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 		err := a.Admin.TrocarSenha(r.Context(), x, e.Atual, e.Nova)
 		if err == nil {
 			porNome.perdoar(x.Usuario)
+			a.avisarAdmin(r.Context(), a.Admin.Email(r.Context(), x.ID), "A senha do painel mudou", "A senha da conta "+noPainel(x.Usuario)+" foi trocada. Os outros aparelhos precisam entrar de novo com a senha nova.")
+			err = a.ProtecaoPainel.EsquecerAparelhos(r.Context(), x.ID)
 		}
 		return ou(w, map[string]bool{"ok": true}, err)
 	}))

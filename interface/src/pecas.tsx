@@ -41,9 +41,10 @@ export function Menu({ botao, children, alinhar = "esquerda" }: { botao: (abrir:
   );
 }
 
-export function Avatar({ nome, email, t = 40 }: { nome: string; email: string; t?: number }) {
+/** `propria`: o endereço da foto de quem não tem caixa, como os administradores. */
+export function Avatar({ nome, email, propria, t = 40 }: { nome: string; email: string; propria?: string; t?: number }) {
   const ini = (nome || email || "?").trim().match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? "?";
-  const foto = useFoto(email);
+  const daCaixa = useFoto(email), foto = propria ?? daCaixa;
   if (foto) return <img className="avatar" src={foto} width={t} height={t} alt="" />;
   return <span className="avatar" style={{ background: corPessoa(email || nome), width: t, height: t, fontSize: t * 0.45 }} aria-hidden="true">{ini}</span>;
 }

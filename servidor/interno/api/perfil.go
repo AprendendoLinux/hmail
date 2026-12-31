@@ -44,26 +44,11 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 	ok := map[string]bool{"ok": true}
 
 	m.HandleFunc("PUT /api/perfil/avatar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 3<<20))
+		versao, foto, err := lerFoto(w, r)
 		if err != nil {
-			return erroStatus{http.StatusBadRequest, "a imagem é grande demais"}
-		}
-		// A imagem é desenhada de novo: nada do arquivo original (local da foto, por exemplo) sobra.
-		c, _, err := image.DecodeConfig(bytes.NewReader(b))
-		if err != nil || c.Width > 1024 || c.Height > 1024 || c.Width < 16 || c.Height < 16 {
-			return erroStatus{http.StatusBadRequest, "esta imagem não pôde ser usada"}
-		}
-		img, _, err := image.Decode(bytes.NewReader(b))
-		if err != nil {
-			return erroStatus{http.StatusBadRequest, "esta imagem não pôde ser usada"}
-		}
-		var s bytes.Buffer
-		if err := jpeg.Encode(&s, img, &jpeg.Options{Quality: 88}); err != nil {
 			return err
 		}
-		h := sha256.Sum256(s.Bytes())
-		versao := hex.EncodeToString(h[:6])
-		if _, err := a.Sessoes.BD.ExecContext(r.Context(), `REPLACE INTO avatares (conta_id, versao, dados) VALUES (?,?,?)`, p.s.ContaID, versao, s.Bytes()); err != nil {
+		if _, err := a.Sessoes.BD.ExecContext(r.Context(), `REPLACE INTO avatares (conta_id, versao, dados) VALUES (?,?,?)`, p.s.ContaID, versao, foto); err != nil {
 			return err
 		}
 		p.c.AvisarPerfil()
@@ -92,11 +77,7 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 		if err := a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT a.dados FROM avatares a JOIN contas c ON c.id = a.conta_id WHERE c.email = ?`, email).Scan(&b); err != nil {
 			return err
 		}
-		h := w.Header()
-		h.Set("Content-Type", "image/jpeg")
-		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-		h.Set("Cache-Control", "private, max-age=604800") // o endereço muda com a foto
-		w.Write(b)
+		mandarFoto(w, b)
 		return nil
 	}))
 
@@ -238,6 +219,37 @@ func (a *API) rotasPerfil(m *http.ServeMux) {
 
 	m.HandleFunc("POST /api/recuperar", a.recuperar)
 	m.HandleFunc("POST /api/recuperar/confirmar", a.recuperarConfirmar)
+}
+
+// lerFoto recebe a foto do perfil, de uma caixa ou de um administrador. A imagem é desenhada de novo:
+// nada do arquivo original (local da foto, por exemplo) sobra.
+func lerFoto(w http.ResponseWriter, r *http.Request) (versao string, foto []byte, err error) {
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 3<<20))
+	if err != nil {
+		return "", nil, erroStatus{http.StatusBadRequest, "a imagem é grande demais"}
+	}
+	c, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil || c.Width > 1024 || c.Height > 1024 || c.Width < 16 || c.Height < 16 {
+		return "", nil, erroStatus{http.StatusBadRequest, "esta imagem não pôde ser usada"}
+	}
+	img, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		return "", nil, erroStatus{http.StatusBadRequest, "esta imagem não pôde ser usada"}
+	}
+	var s bytes.Buffer
+	if err := jpeg.Encode(&s, img, &jpeg.Options{Quality: 88}); err != nil {
+		return "", nil, err
+	}
+	h := sha256.Sum256(s.Bytes())
+	return hex.EncodeToString(h[:6]), s.Bytes(), nil
+}
+
+func mandarFoto(w http.ResponseWriter, foto []byte) {
+	h := w.Header()
+	h.Set("Content-Type", "image/jpeg")
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Cache-Control", "private, max-age=604800") // o endereço muda com a foto
+	w.Write(foto)
 }
 
 // --- Recuperação pela tela de entrada ------------------------------------------
@@ -655,6 +667,21 @@ func (a *API) resumoCodigo(id int64, uso, codigo string) []byte {
 	return h.Sum(nil)
 }
 
+// tabelaCodigos separa os códigos dos administradores do painel dos das caixas.
+func tabelaCodigos(uso string) string {
+	if strings.HasPrefix(uso, "painel-") {
+		return "admin_codigos"
+	}
+	return "codigos"
+}
+
+// codigoConfere compara sem contar a tentativa: serve aos links, longos demais para adivinhar.
+func (a *API) codigoConfere(ctx context.Context, id int64, uso, codigo, destino string) bool {
+	var certo []byte
+	err := a.Sessoes.BD.QueryRowContext(ctx, `SELECT codigo FROM `+tabelaCodigos(uso)+` WHERE conta_id = ? AND uso = ? AND destino = ? AND expira_em > UTC_TIMESTAMP()`, id, uso, destino).Scan(&certo)
+	return err == nil && hmac.Equal(certo, a.resumoCodigo(id, uso, codigo))
+}
+
 // novoCodigo troca o anterior; vem com um espaço no meio, para ler melhor.
 func (a *API) novoCodigo(ctx context.Context, id int64, uso, destino string) (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1e8))
@@ -666,7 +693,7 @@ func (a *API) novoCodigo(ctx context.Context, id int64, uso, destino string) (st
 }
 
 func (a *API) guardarCodigo(ctx context.Context, id int64, uso, destino, c string) error {
-	_, err := a.Sessoes.BD.ExecContext(ctx, `REPLACE INTO codigos (conta_id, uso, codigo, destino, expira_em) VALUES (?,?,?,?,?)`,
+	_, err := a.Sessoes.BD.ExecContext(ctx, `REPLACE INTO `+tabelaCodigos(uso)+` (conta_id, uso, codigo, destino, expira_em) VALUES (?,?,?,?,?)`,
 		id, uso, a.resumoCodigo(id, uso, c), destino, time.Now().UTC().Add(validadeCodigo))
 	return err
 }
@@ -675,7 +702,7 @@ func (a *API) guardarCodigo(ctx context.Context, id int64, uso, destino, c strin
 func (a *API) conferirCodigo(ctx context.Context, id int64, uso, codigo string) (string, error) {
 	codigo = strings.Join(strings.Fields(codigo), "")
 	bd := a.Sessoes.BD
-	res, err := bd.ExecContext(ctx, `UPDATE codigos SET tentativas = tentativas + 1 WHERE conta_id = ? AND uso = ? AND tentativas < ? AND expira_em > UTC_TIMESTAMP()`, id, uso, maxTentativas)
+	res, err := bd.ExecContext(ctx, `UPDATE `+tabelaCodigos(uso)+` SET tentativas = tentativas + 1 WHERE conta_id = ? AND uso = ? AND tentativas < ? AND expira_em > UTC_TIMESTAMP()`, id, uso, maxTentativas)
 	if err != nil {
 		return "", err
 	}
@@ -684,7 +711,7 @@ func (a *API) conferirCodigo(ctx context.Context, id int64, uso, codigo string) 
 	}
 	var certo []byte
 	var destino string
-	if err := bd.QueryRowContext(ctx, `SELECT codigo, destino FROM codigos WHERE conta_id = ? AND uso = ?`, id, uso).Scan(&certo, &destino); err != nil {
+	if err := bd.QueryRowContext(ctx, `SELECT codigo, destino FROM `+tabelaCodigos(uso)+` WHERE conta_id = ? AND uso = ?`, id, uso).Scan(&certo, &destino); err != nil {
 		return "", errCodigo
 	}
 	if !hmac.Equal(certo, a.resumoCodigo(id, uso, codigo)) {
@@ -694,11 +721,11 @@ func (a *API) conferirCodigo(ctx context.Context, id int64, uso, codigo string) 
 }
 
 func (a *API) devolverTentativa(ctx context.Context, id int64, uso string) {
-	a.Sessoes.BD.ExecContext(ctx, `UPDATE codigos SET tentativas = GREATEST(tentativas - 1, 0) WHERE conta_id = ? AND uso = ?`, id, uso)
+	a.Sessoes.BD.ExecContext(ctx, `UPDATE `+tabelaCodigos(uso)+` SET tentativas = GREATEST(tentativas - 1, 0) WHERE conta_id = ? AND uso = ?`, id, uso)
 }
 
 func (a *API) gastarCodigo(ctx context.Context, id int64, uso string) {
-	if _, err := a.Sessoes.BD.ExecContext(ctx, `DELETE FROM codigos WHERE conta_id = ? AND uso = ?`, id, uso); err != nil {
+	if _, err := a.Sessoes.BD.ExecContext(ctx, `DELETE FROM `+tabelaCodigos(uso)+` WHERE conta_id = ? AND uso = ?`, id, uso); err != nil {
 		slog.Error("apagando o código usado", "erro", err)
 	}
 }

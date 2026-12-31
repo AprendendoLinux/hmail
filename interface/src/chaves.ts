@@ -27,9 +27,9 @@ function explicar(e: unknown): never {
   throw new Error(tr("Não foi possível usar a chave de acesso neste navegador."));
 }
 
-/** Pede a resposta de uma chave. `sozinha`: o navegador a oferece no campo do usuário, sem abrir janela. */
-export async function usarChave(sinal?: AbortSignal, sozinha = false): Promise<Prova> {
-  const { ficha, opcoes } = await api<{ ficha: string; opcoes: OpcoesUsar }>("POST", "/login/chave/opcoes", undefined, sinal);
+/** Pede a resposta de uma chave. `sozinha`: o navegador a oferece no campo do usuário, sem abrir janela. `painel`: a do administrador. */
+export async function usarChave(sinal?: AbortSignal, sozinha = false, painel = false): Promise<Prova> {
+  const { ficha, opcoes } = await api<{ ficha: string; opcoes: OpcoesUsar }>("POST", painel ? "/admin/entrar/chave/opcoes" : "/login/chave/opcoes", undefined, sinal);
   try {
     const c = (await navigator.credentials.get({ signal: sinal, ...(sozinha && { mediation: "conditional" as const }), publicKey: { ...opcoes, challenge: bytes(opcoes.challenge), allowCredentials: lista(opcoes.allowCredentials) } })) as PublicKeyCredential | null;
     if (!c) throw new Desistiu();

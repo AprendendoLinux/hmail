@@ -1,4 +1,4 @@
-// Pacote protecao guarda a segunda camada de segurança das contas: o aplicativo autenticador, os
+// Pacote protecao guarda a segunda camada de segurança das caixas e do painel: o aplicativo autenticador, os
 // códigos de reserva, os aparelhos de confiança e as chaves de acesso (passkeys).
 package protecao
 
@@ -38,8 +38,26 @@ var (
 )
 
 type Servico struct {
-	BD    *sql.DB
-	Cofre *sessao.Sessoes // cifra com o segredo do servidor
+	BD     *sql.DB
+	Cofre  *sessao.Sessoes // cifra com o segredo do servidor
+	Painel bool            // protege os administradores do painel, e não as caixas
+}
+
+// q aponta a consulta para as tabelas certas. As do painel são iguais às das caixas, com "admin_" na
+// frente, e nelas conta_id é o administrador.
+func (s *Servico) q(consulta string) string {
+	if s.Painel {
+		return strings.ReplaceAll(consulta, "@", "admin_")
+	}
+	return strings.ReplaceAll(consulta, "@", "")
+}
+
+// uso separa o que é cifrado para o painel: a caixa 1 e o administrador 1 não se confundem.
+func (s *Servico) uso(u string) string {
+	if s.Painel {
+		return u + "/painel"
+	}
+	return u
 }
 
 type Chave struct {
@@ -60,15 +78,15 @@ type Estado struct {
 
 func (s *Servico) Estado(ctx context.Context, conta int64) (*Estado, error) {
 	e := &Estado{Chaves: []Chave{}}
-	err := s.BD.QueryRowContext(ctx, `SELECT totp_desde, (SELECT COUNT(*) FROM reservas r WHERE r.conta_id = p.conta_id),
-		(SELECT COUNT(*) FROM confiaveis k WHERE k.conta_id = p.conta_id AND k.expira_em > UTC_TIMESTAMP()) FROM protecao p WHERE conta_id = ?`, conta).Scan(&e.Desde, &e.Reservas, &e.Confiaveis)
+	err := s.BD.QueryRowContext(ctx, s.q(`SELECT totp_desde, (SELECT COUNT(*) FROM @reservas r WHERE r.conta_id = p.conta_id),
+		(SELECT COUNT(*) FROM @confiaveis k WHERE k.conta_id = p.conta_id AND k.expira_em > UTC_TIMESTAMP()) FROM @protecao p WHERE conta_id = ?`), conta).Scan(&e.Desde, &e.Reservas, &e.Confiaveis)
 	if errors.Is(err, sql.ErrNoRows) {
 		return e, nil
 	} else if err != nil {
 		return nil, err
 	}
 	e.DuasEtapas = e.Desde != nil
-	rs, err := s.BD.QueryContext(ctx, `SELECT id, nome, site, criada_em, usada_em FROM chaves WHERE conta_id = ? ORDER BY id`, conta)
+	rs, err := s.BD.QueryContext(ctx, s.q(`SELECT id, nome, site, criada_em, usada_em FROM @chaves WHERE conta_id = ? ORDER BY id`), conta)
 	if err != nil {
 		return nil, err
 	}
@@ -87,10 +105,10 @@ func (s *Servico) Estado(ctx context.Context, conta int64) (*Estado, error) {
 func (s *Servico) dono(ctx context.Context, conta int64) ([]byte, error) {
 	b := make([]byte, 32)
 	rand.Read(b)
-	if _, err := s.BD.ExecContext(ctx, `INSERT IGNORE INTO protecao (conta_id, dono) VALUES (?,?)`, conta, b); err != nil {
+	if _, err := s.BD.ExecContext(ctx, s.q(`INSERT IGNORE INTO @protecao (conta_id, dono) VALUES (?,?)`), conta, b); err != nil {
 		return nil, err
 	}
-	err := s.BD.QueryRowContext(ctx, `SELECT dono FROM protecao WHERE conta_id = ?`, conta).Scan(&b)
+	err := s.BD.QueryRowContext(ctx, s.q(`SELECT dono FROM @protecao WHERE conta_id = ?`), conta).Scan(&b)
 	return b, err
 }
 
@@ -98,7 +116,7 @@ func (s *Servico) dono(ctx context.Context, conta int64) ([]byte, error) {
 
 func (s *Servico) DuasEtapas(ctx context.Context, conta int64) (bool, error) {
 	var tem bool
-	err := s.BD.QueryRowContext(ctx, `SELECT totp_desde IS NOT NULL FROM protecao WHERE conta_id = ?`, conta).Scan(&tem)
+	err := s.BD.QueryRowContext(ctx, s.q(`SELECT totp_desde IS NOT NULL FROM @protecao WHERE conta_id = ?`), conta).Scan(&tem)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -125,7 +143,7 @@ func (s *Servico) Ativar(ctx context.Context, conta int64, segredo []byte, codig
 	if _, err := s.dono(ctx, conta); err != nil {
 		return nil, err
 	}
-	selado, err := s.Cofre.Selar(usoTOTP, segredo, strconv.FormatInt(conta, 10))
+	selado, err := s.Cofre.Selar(s.uso(usoTOTP), segredo, strconv.FormatInt(conta, 10))
 	if err != nil {
 		return nil, err
 	}
@@ -134,10 +152,10 @@ func (s *Servico) Ativar(ctx context.Context, conta int64, segredo []byte, codig
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE protecao SET totp = ?, totp_desde = UTC_TIMESTAMP(), totp_passo = ? WHERE conta_id = ?`, selado, passo, conta); err != nil {
+	if _, err := tx.ExecContext(ctx, s.q(`UPDATE @protecao SET totp = ?, totp_desde = UTC_TIMESTAMP(), totp_passo = ? WHERE conta_id = ?`), selado, passo, conta); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM confiaveis WHERE conta_id = ?`, conta); err != nil {
+	if _, err := tx.ExecContext(ctx, s.q(`DELETE FROM @confiaveis WHERE conta_id = ?`), conta); err != nil {
 		return nil, err
 	}
 	cs, err := s.trocarReservas(ctx, tx, conta)
@@ -153,7 +171,7 @@ func (s *Servico) Desativar(ctx context.Context, conta int64) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, q := range []string{`UPDATE protecao SET totp = NULL, totp_desde = NULL, lembrada_em = UTC_TIMESTAMP() WHERE conta_id = ?`, `DELETE FROM reservas WHERE conta_id = ?`, `DELETE FROM confiaveis WHERE conta_id = ?`} {
+	for _, q := range []string{s.q(`UPDATE @protecao SET totp = NULL, totp_desde = NULL, lembrada_em = UTC_TIMESTAMP() WHERE conta_id = ?`), s.q(`DELETE FROM @reservas WHERE conta_id = ?`), s.q(`DELETE FROM @confiaveis WHERE conta_id = ?`)} {
 		if _, err := tx.ExecContext(ctx, q, conta); err != nil {
 			return err
 		}
@@ -161,16 +179,20 @@ func (s *Servico) Desativar(ctx context.Context, conta int64) error {
 	return tx.Commit()
 }
 
-// Remover tira tudo: é o que o administrador faz por quem perdeu o celular.
-func (s *Servico) Remover(ctx context.Context, conta int64) error {
-	if err := s.Desativar(ctx, conta); err != nil {
+// Remover é o que o administrador faz por outra pessoa: tira o aplicativo, as chaves de acesso ou os dois.
+func (s *Servico) Remover(ctx context.Context, conta int64, app, chaves bool) error {
+	if app {
+		if err := s.Desativar(ctx, conta); err != nil {
+			return err
+		}
+	}
+	if !chaves {
+		return nil
+	}
+	if _, err := s.BD.ExecContext(ctx, s.q(`DELETE FROM @chaves WHERE conta_id = ?`), conta); err != nil {
 		return err
 	}
-	if _, err := s.BD.ExecContext(ctx, `DELETE FROM chaves WHERE conta_id = ?`, conta); err != nil {
-		return err
-	}
-	_, err := s.BD.ExecContext(ctx, `UPDATE protecao SET senha = NULL WHERE conta_id = ?`, conta)
-	return err
+	return s.esquecerSenha(ctx, conta)
 }
 
 func limpar(codigo string) string {
@@ -188,7 +210,7 @@ func (s *Servico) Conferir(ctx context.Context, conta int64, codigo string) (res
 		if len(codigo) != 8 {
 			return false, ErrCodigo
 		}
-		r, err := s.BD.ExecContext(ctx, `DELETE FROM reservas WHERE conta_id = ? AND codigo = ?`, conta, s.resumo(conta, codigo))
+		r, err := s.BD.ExecContext(ctx, s.q(`DELETE FROM @reservas WHERE conta_id = ? AND codigo = ?`), conta, s.resumo(conta, codigo))
 		if err != nil {
 			return false, err
 		}
@@ -198,10 +220,10 @@ func (s *Servico) Conferir(ctx context.Context, conta int64, codigo string) (res
 		return true, nil
 	}
 	var selado []byte
-	if err := s.BD.QueryRowContext(ctx, `SELECT totp FROM protecao WHERE conta_id = ? AND totp_desde IS NOT NULL`, conta).Scan(&selado); err != nil {
+	if err := s.BD.QueryRowContext(ctx, s.q(`SELECT totp FROM @protecao WHERE conta_id = ? AND totp_desde IS NOT NULL`), conta).Scan(&selado); err != nil {
 		return false, err
 	}
-	segredo, err := s.Cofre.AbrirSelo(usoTOTP, selado, strconv.FormatInt(conta, 10))
+	segredo, err := s.Cofre.AbrirSelo(s.uso(usoTOTP), selado, strconv.FormatInt(conta, 10))
 	if err != nil {
 		return false, fmt.Errorf("abrindo o autenticador: %w", err)
 	}
@@ -210,7 +232,7 @@ func (s *Servico) Conferir(ctx context.Context, conta int64, codigo string) (res
 		return false, ErrCodigo
 	}
 	// Quem viu o código por cima do ombro não consegue usá-lo de novo.
-	r, err := s.BD.ExecContext(ctx, `UPDATE protecao SET totp_passo = ? WHERE conta_id = ? AND totp_passo < ?`, passo, conta, passo)
+	r, err := s.BD.ExecContext(ctx, s.q(`UPDATE @protecao SET totp_passo = ? WHERE conta_id = ? AND totp_passo < ?`), passo, conta, passo)
 	if err != nil {
 		return false, err
 	}
@@ -224,7 +246,7 @@ func (s *Servico) Conferir(ctx context.Context, conta int64, codigo string) (res
 
 func (s *Servico) resumo(conta int64, codigo string) []byte {
 	h := hmac.New(sha256.New, s.Cofre.Segredo)
-	fmt.Fprintf(h, "hmail/reserva/v1\x00%d\x00%s", conta, codigo)
+	fmt.Fprintf(h, "%s\x00%d\x00%s", s.uso("hmail/reserva/v1"), conta, codigo)
 	return h.Sum(nil)
 }
 
@@ -233,7 +255,7 @@ type executor interface {
 }
 
 func (s *Servico) trocarReservas(ctx context.Context, bd executor, conta int64) ([]string, error) {
-	if _, err := bd.ExecContext(ctx, `DELETE FROM reservas WHERE conta_id = ?`, conta); err != nil {
+	if _, err := bd.ExecContext(ctx, s.q(`DELETE FROM @reservas WHERE conta_id = ?`), conta); err != nil {
 		return nil, err
 	}
 	cs := make([]string, Reservas)
@@ -241,7 +263,7 @@ func (s *Servico) trocarReservas(ctx context.Context, bd executor, conta int64) 
 		b := make([]byte, 5)
 		rand.Read(b)
 		c := strings.ToLower(base.EncodeToString(b)) // 8 letras e números, sem 0, 1, 8 e 9
-		if _, err := bd.ExecContext(ctx, `INSERT INTO reservas (conta_id, codigo) VALUES (?,?)`, conta, s.resumo(conta, c)); err != nil {
+		if _, err := bd.ExecContext(ctx, s.q(`INSERT INTO @reservas (conta_id, codigo) VALUES (?,?)`), conta, s.resumo(conta, c)); err != nil {
 			return nil, err
 		}
 		cs[i] = c[:4] + "-" + c[4:]
@@ -282,18 +304,18 @@ func (s *Servico) Confiar(ctx context.Context, conta int64, cookie string) (stri
 		cookie = base64.RawURLEncoding.EncodeToString(b)
 		id = idConfianca(cookie)
 	}
-	_, err := s.BD.ExecContext(ctx, `REPLACE INTO confiaveis (conta_id, id, expira_em) VALUES (?,?,?)`, conta, id, time.Now().UTC().Add(Confianca))
+	_, err := s.BD.ExecContext(ctx, s.q(`REPLACE INTO @confiaveis (conta_id, id, expira_em) VALUES (?,?,?)`), conta, id, time.Now().UTC().Add(Confianca))
 	return cookie, err
 }
 
 func (s *Servico) Confiavel(ctx context.Context, conta int64, cookie string) bool {
 	var x int
 	id := idConfianca(cookie)
-	return id != nil && s.BD.QueryRowContext(ctx, `SELECT 1 FROM confiaveis WHERE conta_id = ? AND id = ? AND expira_em > UTC_TIMESTAMP()`, conta, id).Scan(&x) == nil
+	return id != nil && s.BD.QueryRowContext(ctx, s.q(`SELECT 1 FROM @confiaveis WHERE conta_id = ? AND id = ? AND expira_em > UTC_TIMESTAMP()`), conta, id).Scan(&x) == nil
 }
 
 func (s *Servico) EsquecerAparelhos(ctx context.Context, conta int64) error {
-	_, err := s.BD.ExecContext(ctx, `DELETE FROM confiaveis WHERE conta_id = ?`, conta)
+	_, err := s.BD.ExecContext(ctx, s.q(`DELETE FROM @confiaveis WHERE conta_id = ?`), conta)
 	return err
 }
 
@@ -302,7 +324,7 @@ func (s *Servico) EsquecerAparelhos(ctx context.Context, conta int64) error {
 // Lembrar diz se está na hora de sugerir a verificação em duas etapas a quem não a usa.
 func (s *Servico) Lembrar(ctx context.Context, conta int64) (bool, error) {
 	var sim bool
-	err := s.BD.QueryRowContext(ctx, `SELECT totp_desde IS NULL AND (lembrada_em IS NULL OR lembrada_em < ?) FROM protecao WHERE conta_id = ?`, time.Now().UTC().Add(-EntreLembretes), conta).Scan(&sim)
+	err := s.BD.QueryRowContext(ctx, s.q(`SELECT totp_desde IS NULL AND (lembrada_em IS NULL OR lembrada_em < ?) FROM @protecao WHERE conta_id = ?`), time.Now().UTC().Add(-EntreLembretes), conta).Scan(&sim)
 	if errors.Is(err, sql.ErrNoRows) {
 		return true, nil
 	}
@@ -313,7 +335,7 @@ func (s *Servico) Adiar(ctx context.Context, conta int64) error {
 	if _, err := s.dono(ctx, conta); err != nil {
 		return err
 	}
-	_, err := s.BD.ExecContext(ctx, `UPDATE protecao SET lembrada_em = UTC_TIMESTAMP() WHERE conta_id = ?`, conta)
+	_, err := s.BD.ExecContext(ctx, s.q(`UPDATE @protecao SET lembrada_em = UTC_TIMESTAMP() WHERE conta_id = ?`), conta)
 	return err
 }
 
@@ -342,7 +364,7 @@ func (s *Servico) Pessoa(ctx context.Context, conta int64, email, nome string) (
 		nome = email
 	}
 	p := &Pessoa{Conta: conta, Email: email, Nome: nome, Dono: d}
-	rs, err := s.BD.QueryContext(ctx, `SELECT dados FROM chaves WHERE conta_id = ?`, conta)
+	rs, err := s.BD.QueryContext(ctx, s.q(`SELECT dados FROM @chaves WHERE conta_id = ?`), conta)
 	if err != nil {
 		return nil, err
 	}
@@ -363,11 +385,15 @@ func (s *Servico) Pessoa(ctx context.Context, conta int64, email, nome string) (
 
 // PorChave acha de quem é a chave que respondeu.
 func (s *Servico) PorChave(ctx context.Context, credencial, dono []byte, site string) (*Pessoa, error) {
+	nome, tabela := "email", "contas"
+	if s.Painel {
+		nome, tabela = "usuario", "admins"
+	}
 	p := &Pessoa{Dono: dono}
 	var j []byte
 	var c webauthn.Credential
-	err := s.BD.QueryRowContext(ctx, `SELECT k.id, k.dados, c.id, c.email FROM chaves k JOIN protecao p ON p.conta_id = k.conta_id JOIN contas c ON c.id = k.conta_id
-		WHERE k.credencial = ? AND p.dono = ? AND k.site = ?`, credencial, dono, site).Scan(&p.Chave, &j, &p.Conta, &p.Email)
+	err := s.BD.QueryRowContext(ctx, s.q(`SELECT k.id, k.dados, c.id, c.`+nome+` FROM @chaves k JOIN @protecao p ON p.conta_id = k.conta_id JOIN `+tabela+` c ON c.id = k.conta_id
+		WHERE k.credencial = ? AND p.dono = ? AND k.site = ?`), credencial, dono, site).Scan(&p.Chave, &j, &p.Conta, &p.Email)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrChave
 	} else if err != nil {
@@ -381,16 +407,18 @@ func (s *Servico) PorChave(ctx context.Context, credencial, dono []byte, site st
 }
 
 // GuardarChave também guarda a senha da caixa, cifrada: o mailcow só abre as mensagens com ela, e
-// quem entra com a chave não a digita.
+// quem entra com a chave não a digita. No painel não há o que guardar.
 func (s *Servico) GuardarChave(ctx context.Context, conta int64, c *webauthn.Credential, site, nome, senha string) (int64, error) {
 	j, err := json.Marshal(c)
 	if err != nil {
 		return 0, err
 	}
-	if err := s.guardarSenha(ctx, conta, senha); err != nil {
-		return 0, err
+	if !s.Painel {
+		if err := s.guardarSenha(ctx, conta, senha); err != nil {
+			return 0, err
+		}
 	}
-	r, err := s.BD.ExecContext(ctx, `INSERT INTO chaves (conta_id, credencial, dados, site, nome, criada_em) VALUES (?,?,?,?,?,UTC_TIMESTAMP())`, conta, c.ID, string(j), site, nome)
+	r, err := s.BD.ExecContext(ctx, s.q(`INSERT INTO @chaves (conta_id, credencial, dados, site, nome, criada_em) VALUES (?,?,?,?,?,UTC_TIMESTAMP())`), conta, c.ID, string(j), site, nome)
 	if err != nil {
 		return 0, err
 	}
@@ -402,14 +430,14 @@ func (s *Servico) guardarSenha(ctx context.Context, conta int64, senha string) e
 	if err != nil {
 		return err
 	}
-	_, err = s.BD.ExecContext(ctx, `UPDATE protecao SET senha = ? WHERE conta_id = ?`, b, conta)
+	_, err = s.BD.ExecContext(ctx, s.q(`UPDATE @protecao SET senha = ? WHERE conta_id = ?`), b, conta)
 	return err
 }
 
 // RenovarSenha atualiza a senha guardada, se a conta tiver alguma chave.
 func (s *Servico) RenovarSenha(ctx context.Context, conta int64, senha string) error {
 	var x int
-	err := s.BD.QueryRowContext(ctx, `SELECT 1 FROM chaves WHERE conta_id = ? LIMIT 1`, conta).Scan(&x)
+	err := s.BD.QueryRowContext(ctx, s.q(`SELECT 1 FROM @chaves WHERE conta_id = ? LIMIT 1`), conta).Scan(&x)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	} else if err != nil {
@@ -420,7 +448,7 @@ func (s *Servico) RenovarSenha(ctx context.Context, conta int64, senha string) e
 
 func (s *Servico) Senha(ctx context.Context, conta int64) (string, error) {
 	var b []byte
-	if err := s.BD.QueryRowContext(ctx, `SELECT senha FROM protecao WHERE conta_id = ?`, conta).Scan(&b); err != nil {
+	if err := s.BD.QueryRowContext(ctx, s.q(`SELECT senha FROM @protecao WHERE conta_id = ?`), conta).Scan(&b); err != nil {
 		return "", err
 	}
 	x, err := s.Cofre.AbrirSelo(usoSenha, b, strconv.FormatInt(conta, 10))
@@ -433,24 +461,31 @@ func (s *Servico) UsouChave(ctx context.Context, id int64, c *webauthn.Credentia
 	if err != nil {
 		return err
 	}
-	_, err = s.BD.ExecContext(ctx, `UPDATE chaves SET dados = ?, usada_em = UTC_TIMESTAMP() WHERE id = ?`, string(j), id)
+	_, err = s.BD.ExecContext(ctx, s.q(`UPDATE @chaves SET dados = ?, usada_em = UTC_TIMESTAMP() WHERE id = ?`), string(j), id)
 	return err
 }
 
 func (s *Servico) RenomearChave(ctx context.Context, conta, id int64, nome string) error {
-	_, err := s.BD.ExecContext(ctx, `UPDATE chaves SET nome = ? WHERE id = ? AND conta_id = ?`, nome, id, conta)
+	_, err := s.BD.ExecContext(ctx, s.q(`UPDATE @chaves SET nome = ? WHERE id = ? AND conta_id = ?`), nome, id, conta)
 	return err
 }
 
 func (s *Servico) ApagarChave(ctx context.Context, conta, id int64) error {
-	r, err := s.BD.ExecContext(ctx, `DELETE FROM chaves WHERE id = ? AND conta_id = ?`, id, conta)
+	r, err := s.BD.ExecContext(ctx, s.q(`DELETE FROM @chaves WHERE id = ? AND conta_id = ?`), id, conta)
 	if err != nil {
 		return err
 	}
 	if n, _ := r.RowsAffected(); n == 0 {
 		return ErrChave
 	}
-	// Sem nenhuma chave, a senha não precisa mais ficar guardada.
-	_, err = s.BD.ExecContext(ctx, `UPDATE protecao SET senha = NULL WHERE conta_id = ? AND NOT EXISTS (SELECT 1 FROM chaves WHERE chaves.conta_id = protecao.conta_id)`, conta)
+	return s.esquecerSenha(ctx, conta)
+}
+
+// esquecerSenha apaga a senha guardada quando não resta nenhuma chave que precise dela.
+func (s *Servico) esquecerSenha(ctx context.Context, conta int64) error {
+	if s.Painel {
+		return nil
+	}
+	_, err := s.BD.ExecContext(ctx, `UPDATE protecao SET senha = NULL WHERE conta_id = ? AND NOT EXISTS (SELECT 1 FROM chaves WHERE chaves.conta_id = protecao.conta_id)`, conta)
 	return err
 }

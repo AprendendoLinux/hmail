@@ -25,7 +25,8 @@ import (
 )
 
 const (
-	cookieConfianca = "hmail_aparelho"
+	cookieConfianca       = "hmail_aparelho"
+	cookieConfiancaPainel = "hmail_admin_aparelho"
 	// Mexer na segurança pede que a pessoa tenha provado quem é há pouco: uma sessão esquecida
 	// aberta não basta para tirar a proteção da conta.
 	recente = 15 * time.Minute
@@ -69,7 +70,7 @@ func (e *etapas) criar(tipo string, validade time.Duration, dados any) (string, 
 			if len(e.m) < maxEtapas {
 				break
 			}
-			if y.tipo == "chave" {
+			if strings.HasPrefix(y.tipo, "chave") {
 				delete(e.m, x)
 			}
 		}
@@ -206,7 +207,7 @@ func (a *API) loginCodigo(w http.ResponseWriter, r *http.Request) {
 		if dom, ok := a.sv().Cfg.DominioDoHost(r.Host); !ok || !strings.HasSuffix(x.email, "@"+dom.Dominio) {
 			return erroStatus{http.StatusForbidden, "este endereço não está cadastrado no Hmail"}
 		}
-		if err := a.conferirSegundo(r, x.conta, x.email, e.Codigo); err != nil {
+		if err := a.conferirSegundo(r, false, x.conta, x.email, e.Codigo); err != nil {
 			if es := (erroStatus{}); errors.As(err, &es) && es.status == http.StatusUnauthorized {
 				a.etapas.errou(e.Ficha)
 			}
@@ -216,36 +217,63 @@ func (a *API) loginCodigo(w http.ResponseWriter, r *http.Request) {
 			return erroStatus{http.StatusGone, string(errEntrada)}
 		}
 		if e.Confiar {
-			antes := ""
-			if k, err := r.Cookie(cookieConfianca); err == nil {
-				antes = k.Value
-			}
-			v, err := a.Protecao.Confiar(r.Context(), x.conta, antes)
-			if err != nil {
+			if err := a.confiar(w, r, false, x.conta); err != nil {
 				return err
 			}
-			http.SetCookie(w, &http.Cookie{Name: cookieConfianca, Value: v, Path: "/api/login", MaxAge: int(protecao.Confianca.Seconds()), HttpOnly: true, Secure: a.sv().Cfg.CookieSeguro, SameSite: http.SameSiteStrictMode})
 		}
 		return a.entrar(w, r, x)
 	})
 }
 
-func (a *API) conferirSegundo(r *http.Request, conta int64, email, codigo string) error {
-	if !a.segundos.tentar(email) {
+// confiar faz este aparelho não pedir o código por um tempo.
+func (a *API) confiar(w http.ResponseWriter, r *http.Request, painel bool, conta int64) error {
+	nome, caminho, antes := cookieConfianca, "/api/login", ""
+	if painel {
+		nome, caminho = cookieConfiancaPainel, "/api/admin/entrar"
+	}
+	if k, err := r.Cookie(nome); err == nil {
+		antes = k.Value
+	}
+	v, err := a.protecaoDe(painel).Confiar(r.Context(), conta, antes)
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{Name: nome, Value: v, Path: caminho, MaxAge: int(protecao.Confianca.Seconds()), HttpOnly: true, Secure: a.sv().Cfg.CookieSeguro, SameSite: http.SameSiteStrictMode})
+	return nil
+}
+
+// protecaoDe escolhe entre a proteção das caixas e a dos administradores do painel.
+func (a *API) protecaoDe(painel bool) *protecao.Servico {
+	if painel {
+		return a.ProtecaoPainel
+	}
+	return a.Protecao
+}
+
+// conferirSegundo confere o código; email é a caixa ou, no painel, o nome do administrador.
+func (a *API) conferirSegundo(r *http.Request, painel bool, conta int64, email, codigo string) error {
+	limite := email
+	if painel {
+		limite = "painel:" + email
+	}
+	if !a.segundos.tentar(limite) {
 		return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
 	}
-	reserva, err := a.Protecao.Conferir(r.Context(), conta, codigo)
+	reserva, err := a.protecaoDe(painel).Conferir(r.Context(), conta, codigo)
 	switch {
 	case errors.Is(err, protecao.ErrUsado):
 		return erroStatus{http.StatusUnauthorized, "este código já foi usado. Espere o próximo aparecer no aplicativo"}
 	case errors.Is(err, protecao.ErrCodigo):
-		slog.Warn("código da segunda etapa recusado", "ip", a.ip(r), "conta", conta)
+		slog.Warn("código da segunda etapa recusado", "ip", a.ip(r), "conta", conta, "painel", painel)
 		return erroStatus{http.StatusUnauthorized, "código errado. Confira no aplicativo e tente de novo"}
 	case err != nil:
 		return err
 	}
-	a.segundos.perdoar(email)
-	if reserva {
+	a.segundos.perdoar(limite)
+	if reserva && painel {
+		a.avisarAdmin(r.Context(), a.Admin.Email(r.Context(), conta), "Um código de recuperação foi usado", "Alguém entrou na conta "+noPainel(email)+" com um dos seus códigos de recuperação. Cada um vale uma vez só.")
+		slog.Warn("painel: código de recuperação usado", "admin", email, "ip", a.ip(r))
+	} else if reserva {
 		a.avisarSeguranca(r.Context(), email, a.emailSeguranca(r.Context(), conta), "Um código de recuperação foi usado", "Alguém entrou na conta "+email+" com um dos seus códigos de recuperação. Cada um vale uma vez só.")
 	}
 	return nil
@@ -265,10 +293,22 @@ func siteDaChave(host string) string {
 	return host
 }
 
-func (a *API) webauthn(r *http.Request) (*webauthn.WebAuthn, string, error) {
-	d, ok := a.sv().Cfg.DominioDoHost(r.Host)
-	if !ok {
-		return nil, "", erroStatus{http.StatusForbidden, "este endereço não está cadastrado no Hmail"}
+// painelNoAplicativo é como o painel aparece no autenticador e no gerenciador de senhas.
+func painelNoAplicativo(ctx context.Context) string {
+	if emIngles(ctx) {
+		return "Hmail - Administration"
+	}
+	return "Hmail - Administração"
+}
+
+func (a *API) webauthn(r *http.Request, painel bool) (*webauthn.WebAuthn, string, error) {
+	nome := painelNoAplicativo(r.Context()) // o painel abre até em um endereço ainda não cadastrado
+	if !painel {
+		d, ok := a.sv().Cfg.DominioDoHost(r.Host)
+		if !ok {
+			return nil, "", erroStatus{http.StatusForbidden, "este endereço não está cadastrado no Hmail"}
+		}
+		nome = "Hmail - " + d.Nome
 	}
 	site := siteDaChave(r.Host)
 	if site == "" {
@@ -279,7 +319,7 @@ func (a *API) webauthn(r *http.Request) (*webauthn.WebAuthn, string, error) {
 	if u, err := url.Parse(r.Header.Get("Origin")); err == nil && strings.EqualFold(u.Hostname(), site) && (u.Scheme == "https" || site == "localhost") {
 		origens = append(origens, u.Scheme+"://"+strings.ToLower(u.Host))
 	}
-	w, err := webauthn.New(&webauthn.Config{RPID: site, RPDisplayName: "Hmail - " + d.Nome, RPOrigins: origens, AttestationPreference: protocol.PreferNoAttestation,
+	w, err := webauthn.New(&webauthn.Config{RPID: site, RPDisplayName: nome, RPOrigins: origens, AttestationPreference: protocol.PreferNoAttestation,
 		// Alguns gerenciadores de senha respondem mais do que foi perguntado.
 		ExtensionsUnsolicitedOutputPolicy: protocol.UnsolicitedOutputPolicyIgnore})
 	return w, site, err
@@ -289,11 +329,11 @@ const errResposta = correio.ErrPedido("não foi possível usar esta chave de ace
 
 // pedirChave monta o desafio que qualquer chave deste endereço pode responder. A chave sempre
 // confere quem é a pessoa (digital, rosto, PIN ou senha-mestra): por isso ela vale pelas duas etapas.
-func (a *API) pedirChave(w http.ResponseWriter, r *http.Request) error {
+func (a *API) pedirChave(w http.ResponseWriter, r *http.Request, painel bool) error {
 	if !a.desafios.tentar(a.ip(r)) {
 		return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
 	}
-	wa, _, err := a.webauthn(r)
+	wa, _, err := a.webauthn(r, painel)
 	if err != nil {
 		return err
 	}
@@ -301,19 +341,26 @@ func (a *API) pedirChave(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	ficha, err := a.etapas.criar("chave", time.Hour, *s) // a tela de entrada pode ficar aberta
+	ficha, err := a.etapas.criar(etapaChave(painel), time.Hour, *s) // a tela de entrada pode ficar aberta
 	if err != nil {
 		return err
 	}
 	return responder(w, map[string]any{"ficha": ficha, "opcoes": o.Response})
 }
 
-func (a *API) provarChave(r *http.Request, ficha string, resposta json.RawMessage) (*protecao.Pessoa, error) {
-	d, ok := a.etapas.tirar("chave", ficha)
+func etapaChave(painel bool) string {
+	if painel {
+		return "chave do painel"
+	}
+	return "chave"
+}
+
+func (a *API) provarChave(r *http.Request, painel bool, ficha string, resposta json.RawMessage) (*protecao.Pessoa, error) {
+	d, ok := a.etapas.tirar(etapaChave(painel), ficha)
 	if !ok {
 		return nil, erroStatus{http.StatusGone, "o tempo acabou. Tente de novo"}
 	}
-	wa, site, err := a.webauthn(r)
+	wa, site, err := a.webauthn(r, painel)
 	if err != nil {
 		return nil, err
 	}
@@ -323,14 +370,24 @@ func (a *API) provarChave(r *http.Request, ficha string, resposta json.RawMessag
 	}
 	var achada *protecao.Pessoa
 	var falha error
+	var outroLado bool
 	c, err := wa.ValidateDiscoverableLogin(func(id, dono []byte) (webauthn.User, error) {
-		achada, falha = a.Protecao.PorChave(r.Context(), id, dono, site)
+		achada, falha = a.protecaoDe(painel).PorChave(r.Context(), id, dono, site)
+		if errors.Is(falha, protecao.ErrChave) { // o navegador oferece juntas as do painel e as das caixas
+			if _, err := a.protecaoDe(!painel).PorChave(r.Context(), id, dono, site); err == nil {
+				outroLado = true
+			}
+		}
 		if falha != nil {
 			return nil, falha
 		}
 		return achada, nil
 	}, d.(webauthn.SessionData), p)
 	switch {
+	case outroLado && painel:
+		return nil, erroStatus{http.StatusUnauthorized, "esta chave de acesso é de uma caixa de e-mail, e não do painel"}
+	case outroLado:
+		return nil, erroStatus{http.StatusUnauthorized, "esta chave de acesso é do painel do administrador, e não de uma caixa de e-mail"}
 	case errors.Is(falha, protecao.ErrChave):
 		return nil, erroStatus{http.StatusUnauthorized, "esta chave de acesso não está mais cadastrada. Entre com a sua senha e crie outra"}
 	case falha != nil:
@@ -339,10 +396,10 @@ func (a *API) provarChave(r *http.Request, ficha string, resposta json.RawMessag
 		slog.Warn("chave de acesso recusada", "ip", a.ip(r), "erro", err)
 		return nil, erroStatus{http.StatusUnauthorized, string(errResposta)}
 	case c.Authenticator.CloneWarning:
-		slog.Warn("chave de acesso com contador atrasado: pode ser uma cópia", "ip", a.ip(r), "conta", achada.Conta)
+		slog.Warn("chave de acesso com contador atrasado: pode ser uma cópia", "ip", a.ip(r), "conta", achada.Conta, "painel", painel)
 		return nil, erroStatus{http.StatusUnauthorized, string(errResposta)}
 	}
-	return achada, a.Protecao.UsouChave(r.Context(), achada.Chave, c)
+	return achada, a.protecaoDe(painel).UsouChave(r.Context(), achada.Chave, c)
 }
 
 func (a *API) loginChave(w http.ResponseWriter, r *http.Request) {
@@ -359,7 +416,7 @@ func (a *API) loginChave(w http.ResponseWriter, r *http.Request) {
 		if !a.palpites.tentar(ip) {
 			return erroStatus{http.StatusTooManyRequests, "muitas tentativas; aguarde alguns minutos"}
 		}
-		p, err := a.provarChave(r, e.Ficha, e.Resposta)
+		p, err := a.provarChave(r, false, e.Ficha, e.Resposta)
 		if err != nil {
 			return err
 		}
@@ -395,14 +452,28 @@ type errConfirmar struct{}
 
 func (errConfirmar) Error() string { return "confirme que é você" }
 
-// seguro é o logado que também exige uma prova recente. Sem ela, a tela pede e repete o pedido.
-func (a *API) seguro(f func(http.ResponseWriter, *http.Request, pedido) error) http.HandlerFunc {
-	return a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		if time.Since(p.s.Confirmada) > recente {
-			return errConfirmar{}
-		}
-		return f(w, r, p)
-	})
+// quem é a pessoa que mexe na própria proteção: de uma caixa ou do painel.
+type quem struct {
+	id             int64
+	usuario, nome  string // o que a identifica e como aparece
+	conta          string // como os avisos a chamam
+	emissor        string // o nome do Hmail no aplicativo autenticador
+	senha          string // da caixa; o painel não tem o que guardar
+	confirmada     time.Time
+	conferirSenha  func(senha string) error
+	confirmar      func() error
+	encerrarOutras func() error
+	mudou          func(assunto, texto string) // conta a quem precisa saber
+}
+
+type fQuem func(http.ResponseWriter, *http.Request, quem) error
+
+// recentemente exige uma prova recente de quem é a pessoa. Sem ela, a tela pede e repete o pedido.
+func recentemente(confirmada time.Time) error {
+	if time.Since(confirmada) > recente {
+		return errConfirmar{}
+	}
+	return nil
 }
 
 func nomeDaChave(n string) (string, error) {
@@ -413,20 +484,49 @@ func nomeDaChave(n string) (string, error) {
 }
 
 func (a *API) rotasSeguranca(m *http.ServeMux) {
-	a.segundos, a.desafios = novoLimite(10, 15*time.Minute), novoLimite(300, 15*time.Minute)
-	ok := map[string]bool{"ok": true}
-	avisar := func(r *http.Request, p pedido, assunto, texto string) {
-		a.avisarSeguranca(r.Context(), p.s.Email, a.emailSeguranca(r.Context(), p.s.ContaID), assunto, texto)
-	}
-
 	m.HandleFunc("POST /api/login/codigo", a.loginCodigo)
 	m.HandleFunc("POST /api/login/chave", a.loginChave)
 	m.HandleFunc("POST /api/login/chave/opcoes", func(w http.ResponseWriter, r *http.Request) {
-		a.semLogin(w, r, func() error { return a.pedirChave(w, r) })
+		a.semLogin(w, r, func() error { return a.pedirChave(w, r, false) })
 	})
+	a.rotasProtecao(m, "/api/seguranca", false, func(f fQuem) http.HandlerFunc {
+		return a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+			d, _ := a.sv().Cfg.DominioDoHost(r.Host)
+			return f(w, r, quem{id: p.s.ContaID, usuario: p.s.Email, conta: p.s.Email, nome: p.c.Nome(r.Context()), emissor: d.Nome, senha: p.s.Senha, confirmada: p.s.Confirmada,
+				conferirSenha:  func(s string) error { return a.conferirSenha(r, p, s) },
+				confirmar:      func() error { return a.Sessoes.Confirmar(r.Context(), p.s.ID) },
+				encerrarOutras: func() error { return a.Sessoes.EncerrarOutras(r.Context(), p.s, "") },
+				mudou: func(assunto, texto string) {
+					if assunto != "" {
+						a.avisarSeguranca(r.Context(), p.s.Email, a.emailSeguranca(r.Context(), p.s.ContaID), assunto, texto)
+					}
+					p.c.AvisarPerfil()
+				}})
+		})
+	})
+}
 
-	m.HandleFunc("GET /api/seguranca", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		e, err := a.Protecao.Estado(r.Context(), p.s.ContaID)
+// rotasProtecao cuida do aplicativo, dos códigos, dos aparelhos de confiança e das chaves de acesso
+// de quem já entrou. com descobre quem é a pessoa.
+func (a *API) rotasProtecao(m *http.ServeMux, base string, painel bool, com func(fQuem) http.HandlerFunc) {
+	ok, pr := map[string]bool{"ok": true}, a.protecaoDe(painel)
+	seguro := func(f fQuem) http.HandlerFunc {
+		return com(func(w http.ResponseWriter, r *http.Request, q quem) error {
+			if err := recentemente(q.confirmada); err != nil {
+				return err
+			}
+			return f(w, r, q)
+		})
+	}
+	etapa := func(tipo string, q quem) string { // o andamento de uma pessoa não serve a outra
+		if painel {
+			tipo = "painel " + tipo
+		}
+		return tipo + ":" + q.usuario
+	}
+
+	m.HandleFunc("GET "+base, com(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		e, err := pr.Estado(r.Context(), q.id)
 		if err != nil {
 			return err
 		}
@@ -435,11 +535,11 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 			Site string `json:"site"` // vazio onde não dá para usar chaves
 		}{e, siteDaChave(r.Host)})
 	}))
-	m.HandleFunc("POST /api/seguranca/depois", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		return ou(w, ok, a.Protecao.Adiar(r.Context(), p.s.ContaID))
+	m.HandleFunc("POST "+base+"/depois", com(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		return ou(w, ok, pr.Adiar(r.Context(), q.id))
 	}))
 	// A prova de que é a pessoa: a senha ou uma chave de acesso da própria conta.
-	m.HandleFunc("POST /api/seguranca/confirmar", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+	m.HandleFunc("POST "+base+"/confirmar", com(func(w http.ResponseWriter, r *http.Request, q quem) error {
 		var e struct {
 			Senha, Ficha string
 			Resposta     json.RawMessage
@@ -448,7 +548,7 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 			return err
 		}
 		if e.Ficha != "" {
-			x, err := a.provarChave(r, e.Ficha, e.Resposta)
+			x, err := a.provarChave(r, painel, e.Ficha, e.Resposta)
 			if err != nil {
 				var es erroStatus
 				if errors.As(err, &es) && es.status == http.StatusUnauthorized {
@@ -457,22 +557,21 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 				}
 				return err
 			}
-			if x.Conta != p.s.ContaID {
+			if x.Conta != q.id {
 				return erroStatus{http.StatusForbidden, "esta chave de acesso é de outra conta"}
 			}
-		} else if err := a.conferirSenha(r, p, e.Senha); err != nil {
+		} else if err := q.conferirSenha(e.Senha); err != nil {
 			return err
 		}
-		return ou(w, ok, a.Sessoes.Confirmar(r.Context(), p.s.ID))
+		return ou(w, ok, q.confirmar())
 	}))
 
-	m.HandleFunc("POST /api/seguranca/app", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		d, _ := a.sv().Cfg.DominioDoHost(r.Host)
-		segredo, x, err := a.Protecao.NovoApp(p.s.Email, d.Nome)
+	m.HandleFunc("POST "+base+"/app", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		segredo, x, err := pr.NovoApp(q.usuario, q.emissor)
 		if err != nil {
 			return err
 		}
-		ficha, err := a.etapas.criar("app:"+p.s.Email, 30*time.Minute, segredo)
+		ficha, err := a.etapas.criar(etapa("app", q), 30*time.Minute, segredo)
 		if err != nil {
 			return err
 		}
@@ -481,64 +580,62 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 			Ficha string `json:"ficha"`
 		}{x, ficha})
 	}))
-	m.HandleFunc("POST /api/seguranca/app/ativar", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+	m.HandleFunc("POST "+base+"/app/ativar", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
 		var e struct{ Ficha, Codigo string }
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
-		segredo, tem := a.etapas.ver("app:"+p.s.Email, e.Ficha)
+		segredo, tem := a.etapas.ver(etapa("app", q), e.Ficha)
 		if !tem {
 			return erroStatus{http.StatusGone, "o tempo acabou. Comece de novo"}
 		}
-		tinha, err := a.Protecao.DuasEtapas(r.Context(), p.s.ContaID)
+		tinha, err := pr.DuasEtapas(r.Context(), q.id)
 		if err != nil {
 			return err
 		}
-		cs, err := a.Protecao.Ativar(r.Context(), p.s.ContaID, segredo.([]byte), e.Codigo)
+		cs, err := pr.Ativar(r.Context(), q.id, segredo.([]byte), e.Codigo)
 		if errors.Is(err, protecao.ErrCodigo) {
 			return erroStatus{http.StatusBadRequest, "o código não confere. Veja se leu o QR code mais recente e se a hora do celular está certa"}
 		} else if err != nil {
 			return err
 		}
-		a.etapas.tirar("app:"+p.s.Email, e.Ficha)
+		a.etapas.tirar(etapa("app", q), e.Ficha)
 		if !tinha { // quem já estava dentro sem o código precisa entrar de novo
-			if err := a.Sessoes.EncerrarOutras(r.Context(), p.s, ""); err != nil {
+			if err := q.encerrarOutras(); err != nil {
 				slog.Error("encerrando as outras sessões", "erro", err)
 			}
-			avisar(r, p, "A verificação em duas etapas foi ativada", "A conta "+p.s.Email+" agora pede um código do aplicativo autenticador para entrar no Hmail.")
+			q.mudou("A verificação em duas etapas foi ativada", "A conta "+q.conta+" agora pede um código do aplicativo autenticador para entrar no Hmail.")
 		} else {
-			avisar(r, p, "O aplicativo autenticador da sua conta mudou", "A conta "+p.s.Email+" agora usa outro aplicativo autenticador. Os códigos do anterior não valem mais.")
+			q.mudou("O aplicativo autenticador da sua conta mudou", "A conta "+q.conta+" agora usa outro aplicativo autenticador. Os códigos do anterior não valem mais.")
 		}
-		p.c.AvisarPerfil()
 		return responder(w, map[string][]string{"codigos": cs})
 	}))
-	m.HandleFunc("POST /api/seguranca/app/desativar", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		if err := a.Protecao.Desativar(r.Context(), p.s.ContaID); err != nil {
+	m.HandleFunc("POST "+base+"/app/desativar", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		if err := pr.Desativar(r.Context(), q.id); err != nil {
 			return err
 		}
-		avisar(r, p, "A verificação em duas etapas foi desativada", "A conta "+p.s.Email+" voltou a pedir só a senha para entrar no Hmail.")
-		p.c.AvisarPerfil()
+		q.mudou("A verificação em duas etapas foi desativada", "A conta "+q.conta+" voltou a pedir só a senha para entrar no Hmail.")
 		return responder(w, ok)
 	}))
-	m.HandleFunc("POST /api/seguranca/codigos", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		if tem, err := a.Protecao.DuasEtapas(r.Context(), p.s.ContaID); err != nil {
+	m.HandleFunc("POST "+base+"/codigos", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		if tem, err := pr.DuasEtapas(r.Context(), q.id); err != nil {
 			return err
 		} else if !tem {
 			return correio.ErrPedido("ative primeiro a verificação em duas etapas")
 		}
-		cs, err := a.Protecao.NovasReservas(r.Context(), p.s.ContaID)
+		cs, err := pr.NovasReservas(r.Context(), q.id)
 		return ou(w, map[string][]string{"codigos": cs}, err)
 	}))
-	m.HandleFunc("POST /api/seguranca/confiaveis/esquecer", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		return ou(w, ok, a.Protecao.EsquecerAparelhos(r.Context(), p.s.ContaID))
+	m.HandleFunc("POST "+base+"/confiaveis/esquecer", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		return ou(w, ok, pr.EsquecerAparelhos(r.Context(), q.id))
 	}))
 
-	m.HandleFunc("POST /api/seguranca/chaves/opcoes", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		wa, _, err := a.webauthn(r)
+	m.HandleFunc("POST "+base+"/chaves/opcoes", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		wa, _, err := a.webauthn(r, painel)
 		if err != nil {
 			return err
 		}
-		x, err := a.Protecao.Pessoa(r.Context(), p.s.ContaID, p.s.Email, p.c.Nome(r.Context()))
+		x, err := pr.Pessoa(r.Context(), q.id, q.usuario, q.nome)
 		if err != nil {
 			return err
 		}
@@ -550,13 +647,13 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		ficha, err := a.etapas.criar("nova:"+p.s.Email, 10*time.Minute, *s)
+		ficha, err := a.etapas.criar(etapa("nova", q), 10*time.Minute, *s)
 		if err != nil {
 			return err
 		}
 		return responder(w, map[string]any{"ficha": ficha, "opcoes": o.Response})
 	}))
-	m.HandleFunc("POST /api/seguranca/chaves", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+	m.HandleFunc("POST "+base+"/chaves", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
 		var e struct {
 			Ficha, Nome string
 			Resposta    json.RawMessage
@@ -564,15 +661,15 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 		if err := ler(w, r, &e); err != nil {
 			return err
 		}
-		d, tem := a.etapas.tirar("nova:"+p.s.Email, e.Ficha)
+		d, tem := a.etapas.tirar(etapa("nova", q), e.Ficha)
 		if !tem {
 			return erroStatus{http.StatusGone, "o tempo acabou. Tente de novo"}
 		}
-		wa, site, err := a.webauthn(r)
+		wa, site, err := a.webauthn(r, painel)
 		if err != nil {
 			return err
 		}
-		x, err := a.Protecao.Pessoa(r.Context(), p.s.ContaID, p.s.Email, "")
+		x, err := pr.Pessoa(r.Context(), q.id, q.usuario, "")
 		if err != nil {
 			return err
 		}
@@ -592,15 +689,14 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 				nome = "Chave de acesso"
 			}
 		}
-		id, err := a.Protecao.GuardarChave(r.Context(), p.s.ContaID, c, site, nome, p.s.Senha)
+		id, err := pr.GuardarChave(r.Context(), q.id, c, site, nome, q.senha)
 		if err != nil {
 			return err
 		}
-		avisar(r, p, "Uma chave de acesso foi criada", "A conta "+p.s.Email+" tem uma chave de acesso nova: "+nome+". Com ela, dá para entrar no Hmail sem digitar a senha.")
-		p.c.AvisarPerfil()
+		q.mudou("Uma chave de acesso foi criada", "A conta "+q.conta+" tem uma chave de acesso nova: "+nome+". Com ela, dá para entrar no Hmail sem digitar a senha.")
 		return responder(w, map[string]any{"id": id, "nome": nome})
 	}))
-	m.HandleFunc("PATCH /api/seguranca/chaves/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+	m.HandleFunc("PATCH "+base+"/chaves/{id}", com(func(w http.ResponseWriter, r *http.Request, q quem) error {
 		var e struct{ Nome string }
 		if err := ler(w, r, &e); err != nil {
 			return err
@@ -609,14 +705,14 @@ func (a *API) rotasSeguranca(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		return ou(w, ok, a.Protecao.RenomearChave(r.Context(), p.s.ContaID, numero(r.PathValue("id")), n))
+		return ou(w, ok, pr.RenomearChave(r.Context(), q.id, numero(r.PathValue("id")), n))
 	}))
-	m.HandleFunc("DELETE /api/seguranca/chaves/{id}", a.seguro(func(w http.ResponseWriter, r *http.Request, p pedido) error {
-		err := a.Protecao.ApagarChave(r.Context(), p.s.ContaID, numero(r.PathValue("id")))
+	m.HandleFunc("DELETE "+base+"/chaves/{id}", seguro(func(w http.ResponseWriter, r *http.Request, q quem) error {
+		err := pr.ApagarChave(r.Context(), q.id, numero(r.PathValue("id")))
 		if errors.Is(err, protecao.ErrChave) {
 			return erroStatus{http.StatusNotFound, "esta chave de acesso já foi removida"}
 		}
-		p.c.AvisarPerfil()
+		q.mudou("", "")
 		return ou(w, ok, err)
 	}))
 }

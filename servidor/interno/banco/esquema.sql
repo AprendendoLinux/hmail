@@ -221,6 +221,61 @@ CREATE TABLE IF NOT EXISTS admin_sessoes (
   KEY (expira_em),
   CONSTRAINT admin_sessoes_admin FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS admin_perfis (
+  conta_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  nome VARCHAR(100) NOT NULL DEFAULT '',
+  sobrenome VARCHAR(100) NOT NULL DEFAULT '',
+  email VARCHAR(320) CHARACTER SET ascii NOT NULL DEFAULT '',
+  foto_versao CHAR(12) CHARACTER SET ascii NOT NULL DEFAULT '',
+  foto MEDIUMBLOB NULL,
+  KEY (email),
+  CONSTRAINT admin_perfis_admin FOREIGN KEY (conta_id) REFERENCES admins(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS admin_codigos (
+  conta_id BIGINT UNSIGNED NOT NULL,
+  uso VARCHAR(16) CHARACTER SET ascii NOT NULL,
+  codigo BINARY(32) NOT NULL,
+  destino VARCHAR(320) CHARACTER SET ascii NOT NULL,
+  tentativas INT NOT NULL DEFAULT 0,
+  expira_em DATETIME NOT NULL,
+  PRIMARY KEY (conta_id, uso),
+  CONSTRAINT admin_codigos_admin FOREIGN KEY (conta_id) REFERENCES admins(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS admin_protecao (
+  conta_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  dono BINARY(32) NOT NULL UNIQUE,
+  totp VARBINARY(255) NULL,
+  totp_desde DATETIME NULL,
+  totp_passo BIGINT NOT NULL DEFAULT 0,
+  lembrada_em DATETIME NULL,
+  CONSTRAINT admin_protecao_admin FOREIGN KEY (conta_id) REFERENCES admins(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS admin_chaves (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  conta_id BIGINT UNSIGNED NOT NULL,
+  credencial VARBINARY(1023) NOT NULL UNIQUE,
+  dados MEDIUMTEXT NOT NULL,
+  site VARCHAR(255) CHARACTER SET ascii NOT NULL,
+  nome VARCHAR(100) NOT NULL,
+  criada_em DATETIME NOT NULL,
+  usada_em DATETIME NULL,
+  KEY (conta_id),
+  CONSTRAINT admin_chaves_admin FOREIGN KEY (conta_id) REFERENCES admins(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS admin_reservas (
+  conta_id BIGINT UNSIGNED NOT NULL,
+  codigo BINARY(32) NOT NULL,
+  PRIMARY KEY (conta_id, codigo),
+  CONSTRAINT admin_reservas_admin FOREIGN KEY (conta_id) REFERENCES admins(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS admin_confiaveis (
+  conta_id BIGINT UNSIGNED NOT NULL,
+  id BINARY(32) NOT NULL,
+  expira_em DATETIME NOT NULL,
+  PRIMARY KEY (conta_id, id),
+  KEY (expira_em),
+  CONSTRAINT admin_confiaveis_admin FOREIGN KEY (conta_id) REFERENCES admins(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS ajustes (
   unico BOOL NOT NULL DEFAULT TRUE PRIMARY KEY,
   valores JSON NOT NULL,

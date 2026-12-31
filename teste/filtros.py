@@ -6,6 +6,7 @@ import sys, time, uuid
 from email.message import EmailMessage
 from urllib.parse import quote
 from comum import Api, Sieve, entregar, esperar, imap, procurar
+from seguranca import banco
 
 EU = "dora@empresa-a.test"
 rel = []
@@ -55,6 +56,9 @@ def onde(assunto):
             r[n[1:-1] if n[0] == '"' else n] = " ".join(x for x in ("Seen", "Flagged") if x in m.uid("FETCH", u, "(FLAGS)")[1][0].decode())
     return r
 
+
+# Os filtros só encaminham para endereços confirmados; a confirmação em si está em encaminhar.py.
+banco(f"INSERT IGNORE INTO encaminhamentos (conta_id, email, confirmado_em) SELECT id, 'carga@empresa-a.test', UTC_TIMESTAMP() FROM contas WHERE email = '{EU}'")
 
 print("Busca avançada")
 velha = "Mon, 05 Jan 2026 10:00:00 -0300"

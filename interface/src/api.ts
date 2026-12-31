@@ -38,7 +38,10 @@ export interface Falha { id: string; assunto: string; erro: string; mensagem: nu
 export interface Aparelho { id: string; navegador: string; entrou: string; visto: string; este: boolean }
 export interface ChaveAcesso { id: number; nome: string; site: string; criada: string; usada: string | null }
 export interface EstadoSeguranca { duasEtapas: boolean; desde: string | null; reservas: number; confiaveis: number; chaves: ChaveAcesso[]; site: string }
-export interface Eu { duasEtapas: boolean; lembrarProtecao: boolean; email: string; preferencias: Preferencias; avatar: string; seguranca: string; trocaSenha: boolean; recuperaSenha: boolean }
+/** Para onde vai a cópia do que chega. `atual` é o que está valendo no mailcow. */
+export interface Encaminhando { para: string; desde: string }
+export interface Encaminhamento { atual: (Encaminhando & { copia: string; semSpam: boolean }) | null; enderecos: string[]; pendente: string; outros: string[]; filtros: string[]; mandaEmails: boolean }
+export interface Eu { encaminha: Encaminhando | null; duasEtapas: boolean; lembrarProtecao: boolean; email: string; preferencias: Preferencias; avatar: string; seguranca: string; trocaSenha: boolean; recuperaSenha: boolean }
 export interface AcoesFiltro { arquivar: boolean; lida: boolean; estrela: boolean; marcador: string; excluir: boolean; nuncaSpam: boolean; encaminhar: string }
 export interface Filtro { id: string; busca: string; acoes: AcoesFiltro }
 export interface Mensagem {

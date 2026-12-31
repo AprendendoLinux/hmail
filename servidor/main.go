@@ -26,7 +26,7 @@ import (
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.20.0"
+const Versao = "0.21.0"
 
 //go:embed all:web
 var web embed.FS

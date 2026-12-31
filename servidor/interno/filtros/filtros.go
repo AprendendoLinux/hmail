@@ -128,11 +128,12 @@ func (s *Servico) usar(email, senha string, f func(*managesieve.Client) error) e
 }
 
 type estado struct {
-	filtros []Filtro
-	inclui  string // script de outro programa que continua valendo
-	ferias  string // a parte da resposta automática, como está no script
-	existe  bool
-	ativo   bool
+	filtros   []Filtro
+	inclui    string // script de outro programa que continua valendo
+	ferias    string // a parte da resposta automática, como está no script
+	encaminha *Encaminhamento
+	existe    bool
+	ativo     bool
 }
 
 func lerEstado(c *managesieve.Client) (*estado, error) {
@@ -150,6 +151,9 @@ func lerEstado(c *managesieve.Client) (*estado, error) {
 			return nil, err
 		}
 		e.ferias = lerBloco(txt)
+		if e.encaminha, err = lerEncaminhamento(txt); err != nil {
+			return nil, err
+		}
 	}
 	if ativo != "" && !e.ativo {
 		e.inclui = ativo
@@ -158,8 +162,8 @@ func lerEstado(c *managesieve.Client) (*estado, error) {
 }
 
 func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
-	if len(e.filtros) == 0 && e.ferias == "" {
-		// Sem filtros nem resposta automática, tudo volta a ser como era antes do Hmail.
+	if len(e.filtros) == 0 && e.ferias == "" && e.encaminha == nil {
+		// Sem filtros, resposta automática nem encaminhamento, tudo volta a ser como era antes do Hmail.
 		if !e.existe {
 			return nil
 		}
@@ -176,7 +180,7 @@ func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
 		}
 		return c.DeleteScript(nomeScript)
 	}
-	txt, err := gerar(e.filtros, e.inclui, eu, e.ferias)
+	txt, err := gerar(e, eu)
 	if err != nil {
 		return err
 	}
@@ -298,18 +302,28 @@ func ConferirBusca(q, email string) error {
 	return err
 }
 
+// conferirDestino arruma e confere o endereço que vai receber as cópias.
+func conferirDestino(para *string, email string) error {
+	e := strings.ToLower(strings.TrimSpace(*para))
+	x, err := mail.ParseAddress(e)
+	if err != nil || x.Address != e || !busca.Endereco(e) || strings.ContainsAny(e, "\"\\$") {
+		return ErrPedido("o endereço para encaminhar é inválido")
+	}
+	if e == email {
+		return ErrPedido("não dá para encaminhar para a própria caixa")
+	}
+	*para = e
+	return nil
+}
+
 func validar(f *Filtro, email string) error {
 	if err := ConferirBusca(f.Busca, email); err != nil {
 		return err
 	}
 	a := &f.Acoes
-	if a.Encaminhar = strings.ToLower(strings.TrimSpace(a.Encaminhar)); a.Encaminhar != "" {
-		x, err := mail.ParseAddress(a.Encaminhar)
-		if err != nil || x.Address != a.Encaminhar || !busca.Endereco(a.Encaminhar) || strings.ContainsAny(a.Encaminhar, "\"\\$") {
-			return ErrPedido("o endereço para encaminhar é inválido")
-		}
-		if a.Encaminhar == email {
-			return ErrPedido("não dá para encaminhar para a própria caixa")
+	if a.Encaminhar = strings.TrimSpace(a.Encaminhar); a.Encaminhar != "" {
+		if err := conferirDestino(&a.Encaminhar, email); err != nil {
+			return err
 		}
 	}
 	if (*a == Acoes{}) {

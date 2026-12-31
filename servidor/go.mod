@@ -3,12 +3,14 @@ module hmail
 go 1.27
 
 require (
+	github.com/emersion/go-ical v0.0.0-20261223184706-a50ced66ec10
 	github.com/emersion/go-imap/v2 v2.0.0-beta.10
 	github.com/emersion/go-message v0.18.2
 	github.com/emersion/go-vcard v0.0.0-20241024213814-c9703dde27ff
 	github.com/emersion/go-webdav v0.8.2
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/go-webauthn/webauthn v0.18.2
+	github.com/teambition/rrule-go v1.8.2
 	go.guido-berhoerster.org/managesieve v0.8.1
 	golang.org/x/net v0.58.0
 	golang.org/x/text v0.42.0

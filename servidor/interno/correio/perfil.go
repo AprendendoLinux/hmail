@@ -46,6 +46,50 @@ type Preferencias struct {
 	GuardarContatos    bool              `json:"guardarContatos"`  // quem recebe uma mensagem entra em Outros contatos
 	Ferias             Ferias            `json:"ferias"`
 	Lista              map[string]string `json:"lista"` // itens do menu lateral: mostrar | ocultar | naolidas
+	Agenda             AgendaPref        `json:"agenda"`
+}
+
+// AgendaPref é o jeito de ver a agenda. Os eventos ficam no mailcow.
+type AgendaPref struct {
+	Visao        string            `json:"visao"`        // dia | 4dias | semana | mes | ano | lista
+	Semana       int               `json:"semana"`       // o primeiro dia dela: 0 domingo, 1 segunda, 6 sábado
+	FimDeSemana  bool              `json:"fimDeSemana"`  // sábado e domingo aparecem
+	Recusados    bool              `json:"recusados"`    // os convites que a pessoa recusou aparecem
+	Duracao      int               `json:"duracao"`      // minutos de um evento novo
+	Lembretes    []LembretePadrao  `json:"lembretes"`    // de um evento novo
+	LembretesDia []LembretePadrao  `json:"lembretesDia"` // de um evento novo de dia inteiro
+	Ocultas      []string          `json:"ocultas"`      // as agendas desmarcadas
+	Cores        map[string]string `json:"cores"`        // das agendas que não guardam a cor no mailcow
+	Convites     string            `json:"convites"`     // entram na agenda sozinhos: todos | conhecidos | nunca
+}
+
+type LembretePadrao struct {
+	Tipo    string `json:"tipo"`
+	Minutos int    `json:"minutos"`
+}
+
+var reCorHex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+func agendaPadrao() AgendaPref {
+	return AgendaPref{Visao: "semana", FimDeSemana: true, Recusados: true, Duracao: 60, Lembretes: []LembretePadrao{{"aviso", 30}}, LembretesDia: []LembretePadrao{}, Ocultas: []string{}, Cores: map[string]string{}, Convites: "conhecidos"}
+}
+
+func (a AgendaPref) conferir() error {
+	ok := slices.Contains([]string{"dia", "4dias", "semana", "mes", "ano", "lista"}, a.Visao) && slices.Contains([]int{0, 1, 6}, a.Semana) && slices.Contains([]int{15, 30, 45, 60, 90, 120}, a.Duracao) &&
+		slices.Contains([]string{"todos", "conhecidos", "nunca"}, a.Convites) && len(a.Lembretes) <= 5 && len(a.LembretesDia) <= 5 && len(a.Ocultas) <= 300 && len(a.Cores) <= 300
+	for _, l := range slices.Concat(a.Lembretes, a.LembretesDia) {
+		ok = ok && (l.Tipo == "aviso" || l.Tipo == "email") && l.Minutos >= -1440 && l.Minutos <= 40320
+	}
+	for _, o := range a.Ocultas {
+		ok = ok && len(o) <= 300
+	}
+	for k, v := range a.Cores {
+		ok = ok && len(k) <= 300 && reCorHex.MatchString(v)
+	}
+	if !ok {
+		return ErrPedido("opção desconhecida")
+	}
+	return nil
 }
 
 // listaPadrao é o menu lateral de quem ainda não escolheu; o que está oculto fica em "Mais".
@@ -76,12 +120,17 @@ type Visual struct {
 var fundoValido = regexp.MustCompile(`^(|[a-z][a-z-]{1,30}|foto:[0-9a-f]{12})$`)
 
 func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
+	return c.g.PreferenciasDe(ctx, c.ID)
+}
+
+// PreferenciasDe serve também quando a pessoa não está com o Hmail aberto.
+func (g *Gerente) PreferenciasDe(ctx context.Context, conta int64) (Preferencias, error) {
 	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true,
-		Pagina: 50, MarcarLida: 3, GuardarContatos: true, Lista: listaPadrao()}
+		Pagina: 50, MarcarLida: 3, GuardarContatos: true, Lista: listaPadrao(), Agenda: agendaPadrao()}
 	var j []byte
 	var agrupar bool
 	var nome string
-	if err := c.g.BD.QueryRowContext(ctx, `SELECT agrupar, nome, preferencias FROM contas WHERE id = ?`, c.ID).Scan(&agrupar, &nome, &j); err != nil {
+	if err := g.BD.QueryRowContext(ctx, `SELECT agrupar, nome, preferencias FROM contas WHERE id = ?`, conta).Scan(&agrupar, &nome, &j); err != nil {
 		return p, err
 	}
 	if len(j) > 0 {
@@ -119,6 +168,9 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 	if err := p.Caixa.conferir(); err != nil {
 		return err
 	}
+	if err := p.Agenda.conferir(); err != nil {
+		return err
+	}
 	for i := range p.Remetentes {
 		p.Remetentes[i].Nome = limpar(p.Remetentes[i].Nome, 200)
 	}
@@ -152,6 +204,19 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 
 // AvisarPerfil faz as outras janelas lerem de novo os dados da pessoa.
 func (c *Conta) AvisarPerfil() { c.avisar(Evento{Tipo: "preferencias"}) }
+
+// AvisarAgenda faz as outras janelas lerem a agenda de novo.
+func (c *Conta) AvisarAgenda() { c.avisar(Evento{Tipo: "agenda"}) }
+
+// AvisarAgendaDe conta às telas abertas da pessoa, se houver alguma, que a agenda mudou.
+func (g *Gerente) AvisarAgendaDe(conta int64) {
+	g.mu.Lock()
+	c := g.contas[conta]
+	g.mu.Unlock()
+	if c != nil {
+		c.AvisarAgenda()
+	}
+}
 
 func (c *Conta) Nome(ctx context.Context) (nome string) {
 	c.g.BD.QueryRowContext(ctx, `SELECT nome FROM contas WHERE id = ?`, c.ID).Scan(&nome)

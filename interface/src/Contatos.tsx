@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ler, type Contato, type Pessoa } from "./api";
 import { esquecerPessoas } from "./Destinatarios";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
-import { tr } from "./idioma";
+import { local, tr } from "./idioma";
 
-const novo: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "" };
+const novo: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "", aniversario: "" };
 
 export function Contatos({ avisar }: { avisar: (t: string) => void }) {
   const { nova } = useEscrever();
@@ -74,10 +74,29 @@ function Editar({ c, fechar, salvo }: { c: Contato; fechar: () => void; salvo: (
       }}>
         {um("nome", tr("Nome"), true)}{varios("emails", "E-mail", "email")}{varios("telefones", tr("Telefone"), "tel")}
         <div className="duas">{um("empresa", tr("Empresa"))}{um("cargo", tr("Cargo"))}</div>
+        <label htmlFor="c-aniversario">{tr("Aniversário")}</label><Aniversario v={x.aniversario} mudar={(aniversario) => setX((y) => ({ ...y, aniversario }))} />
         <label htmlFor="c-notas">{tr("Notas")}</label><div className="campo"><textarea id="c-notas" rows={3} value={x.notas} onChange={(e) => setX({ ...x, notas: e.target.value })} /></div>
         {erro && <p className="erro" role="alert">{erro}</p>}
         <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>{tr("Cancelar")}</button><button className="cheio" disabled={indo}>{tr("Salvar")}</button></div>
       </form>
     </Dialogo>
+  );
+}
+
+const nomeMes = new Intl.DateTimeFormat(local, { month: "long" });
+/** Dia e mês, com o ano se a pessoa souber. Aparece na agenda. */
+function Aniversario({ v, mudar }: { v: string; mudar: (v: string) => void }) {
+  const m = /^(\d{4}|--)-(\d\d)-(\d\d)$/.exec(v);
+  const [d, setD] = useState({ dia: m ? String(Number(m[3])) : "", mes: m ? String(Number(m[2])) : "", ano: m && m[1] !== "--" ? m[1] : "" });
+  const por = (n: Partial<typeof d>) => {
+    const x = { ...d, ...n }; setD(x);
+    mudar(x.dia && x.mes ? `${x.ano || "-"}-${x.mes.padStart(2, "0")}-${x.dia.padStart(2, "0")}` : "");
+  };
+  return (
+    <div className="aniversario">
+      <div className="campo"><select id="c-aniversario" aria-label={tr("Dia do aniversário")} value={d.dia} onChange={(e) => por({ dia: e.target.value })}><option value="">{tr("Dia")}</option>{Array.from({ length: 31 }, (_, i) => <option key={i}>{i + 1}</option>)}</select></div>
+      <div className="campo"><select aria-label={tr("Mês do aniversário")} value={d.mes} onChange={(e) => por({ mes: e.target.value })}><option value="">{tr("Mês")}</option>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{nomeMes.format(new Date(2024, i, 1))}</option>)}</select></div>
+      <div className="campo"><input inputMode="numeric" maxLength={4} aria-label={tr("Ano do aniversário (opcional)")} placeholder={tr("Ano (opcional)")} value={d.ano} onChange={(e) => por({ ano: e.target.value.replace(/\D/g, "") })} /></div>
+    </div>
   );
 }

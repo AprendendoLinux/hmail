@@ -205,6 +205,8 @@ func parteTexto(bs imap.BodyStructure) (caminho []int, parte *imap.BodyStructure
 		case ehTexto:
 		case disp == "inline" && s.ID != "", disp == "" && s.ID != "" && strings.HasPrefix(tipo, "image/"):
 			// imagem do corpo, não é anexo
+		case tipo == "text/calendar" && disp != "attachment" && nomeDoAnexo(s) == "":
+			// o convite que os programas de e-mail entendem; o arquivo dele, se veio, é outra parte
 		case tipo == "application/pgp-signature", tipo == "application/pkcs7-signature":
 		default:
 			anexos = append(anexos, limpar(nomeDoAnexo(s), 200))
@@ -345,4 +347,22 @@ func textoDoHTML(s string) string {
 			b.WriteByte(' ')
 		}
 	}
+}
+
+// temConvite diz se a mensagem traz um convite de agenda, ou a resposta a um.
+func temConvite(bs imap.BodyStructure) (tem bool) {
+	if bs == nil {
+		return false
+	}
+	bs.Walk(func(_ []int, b imap.BodyStructure) bool {
+		if s, ok := b.(*imap.BodyStructureSinglePart); ok {
+			tem = tem || ehCalendario(strings.ToLower(s.MediaType()), nomeDoAnexo(s))
+		}
+		return true
+	})
+	return
+}
+
+func ehCalendario(tipo, nome string) bool {
+	return tipo == "text/calendar" || tipo == "application/ics" || (tipo == "application/octet-stream" && strings.HasSuffix(strings.ToLower(nome), ".ics"))
 }

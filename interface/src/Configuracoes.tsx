@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ler, type Eu, type AcoesFiltro, type Assinatura, type Encaminhando, type Ferias, type Filtro, type Pasta, type Preferencias } from "./api";
 import { Linha, Opcao, Opcoes, useAjustes } from "./Ajustes";
 import { EditorDeTexto } from "./Compositor";
@@ -16,7 +16,8 @@ import type { EstadoPainel } from "./Pesquisa";
 import { ingles, tr } from "./idioma";
 
 interface Props { aba: Aba; conta: Eu; rodape: ReactNode; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void; feriasSalvas: (f: Ferias) => void; mudouEncaminhar: (e: Encaminhando | null) => void }
-const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["seguranca", tr("Segurança")], ["filtros", tr("Filtros")], ["encaminhar", tr("Encaminhamento")], ["temas", tr("Temas")]];
+const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["seguranca", tr("Segurança")], ["filtros", tr("Filtros")], ["encaminhar", tr("Encaminhamento")], ["agenda", tr("Agenda")], ["temas", tr("Temas")]];
+const ConfigAgenda = lazy(() => import("./ConfigAgenda"));
 
 // No celular, as abas rolam de lado.
 const aVista = (a: HTMLElement | null) => a?.scrollIntoView({ block: "nearest", inline: "center" });
@@ -31,7 +32,7 @@ export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref,
       </nav></div>
       <div className="ajustes-rolagem" key={aba}>
         <div className="ajustes-corpo" data-tema="claro">
-          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "encaminhar" ? <Encaminhar {...{ conta, pref, mudarPref, avisar, abrirPainel, mudouEncaminhar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "agenda" ? <Suspense><ConfigAgenda {...{ pref, mudarPref, avisar }} /></Suspense> : aba === "encaminhar" ? <Encaminhar {...{ conta, pref, mudarPref, avisar, abrirPainel, mudouEncaminhar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
         </div>
         {rodape}
       </div>

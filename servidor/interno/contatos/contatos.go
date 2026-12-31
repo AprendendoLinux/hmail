@@ -33,6 +33,8 @@ type Contato struct {
 	Empresa   string   `json:"empresa"`
 	Cargo     string   `json:"cargo"`
 	Notas     string   `json:"notas"`
+	// Aniversario é AAAA-MM-DD, ou --MM-DD para quem não diz o ano.
+	Aniversario string `json:"aniversario"`
 }
 
 var ErrNaoAchado = errors.New("contato não encontrado")
@@ -145,7 +147,7 @@ func (a *Agenda) Listar(ctx context.Context) ([]Contato, error) {
 
 func doCartao(id string, c vcard.Card) Contato {
 	x := Contato{ID: id, Nome: c.PreferredValue(vcard.FieldFormattedName), Emails: []string{}, Telefones: []string{},
-		Cargo: c.Value(vcard.FieldTitle), Notas: c.Value(vcard.FieldNote)}
+		Cargo: c.Value(vcard.FieldTitle), Notas: c.Value(vcard.FieldNote), Aniversario: aniversario(c.Value(vcard.FieldBirthday))}
 	x.Empresa = strings.TrimRight(strings.Split(c.Value(vcard.FieldOrganization), ";")[0], ";")
 	for _, e := range c.Values(vcard.FieldEmail) {
 		if e = strings.TrimSpace(e); e != "" {
@@ -166,6 +168,29 @@ func doCartao(id string, c vcard.Card) Contato {
 		x.Nome = x.Emails[0]
 	}
 	return x
+}
+
+var reDia = regexp.MustCompile(`^(\d{4}|--)-?(\d{2})-?(\d{2})`)
+
+// aniversario entende as formas que os programas usam: 1990-05-31, 19900531, 1990-05-31T00:00:00Z e --0531.
+func aniversario(v string) string {
+	p := reDia.FindStringSubmatch(strings.TrimSpace(v))
+	if p == nil {
+		return ""
+	}
+	if p[1] == "--" || p[1] == "1604" { // o iPhone escreve 1604 quando não há ano
+		return "--" + p[2] + "-" + p[3]
+	}
+	return p[1] + "-" + p[2] + "-" + p[3]
+}
+
+// AniversarioValido confere o que veio da tela.
+func AniversarioValido(v string) bool {
+	if a, ok := strings.CutPrefix(v, "--"); ok {
+		v = "2024-" + a
+	}
+	_, err := time.Parse(time.DateOnly, v)
+	return err == nil
 }
 
 var reID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@=+-]{0,200}$`)
@@ -217,6 +242,10 @@ func (a *Agenda) Gravar(ctx context.Context, x Contato) (string, error) {
 	lista(card, vcard.FieldTelephone, x.Telefones, "CELL")
 	texto(card, vcard.FieldTitle, x.Cargo)
 	texto(card, vcard.FieldNote, x.Notas)
+	if x.Aniversario != aniversario(card.Value(vcard.FieldBirthday)) {
+		delete(card, vcard.FieldBirthday) // com os parâmetros, que descreviam a data antiga
+		texto(card, vcard.FieldBirthday, x.Aniversario)
+	}
 	x.Empresa = strings.TrimSpace(strings.ReplaceAll(x.Empresa, ";", ",")) // ';' separa departamentos no vCard
 	if velho := strings.SplitN(card.Value(vcard.FieldOrganization), ";", 2); velho[0] != x.Empresa {
 		texto(card, vcard.FieldOrganization, x.Empresa)

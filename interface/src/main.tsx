@@ -1,6 +1,7 @@
 import "@fontsource-variable/roboto/wght.css";
 import "@fontsource-variable/outfit/wght.css";
 import "./estilo.css";
+import { Versao } from "./pecas";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ler, quandoSair, type Config, type Eu } from "./api";
@@ -12,6 +13,7 @@ import { tr, usarIdioma } from "./idioma";
 
 // O painel é outra página: quem usa o e-mail não o baixa.
 const PaginaAdmin = lazy(() => import("./Admin").then((m) => ({ default: m.PaginaAdmin })));
+const Agendar = lazy(() => import("./Agendar"));
 const Original = lazy(() => import("./Original").then((m) => ({ default: m.Original })));
 
 function App() {
@@ -34,10 +36,10 @@ function App() {
   if (!cfg || eu === undefined) return <div className="cheia"><img src="/hmail.svg" alt={tr("Abrindo o Hmail")} width="72" className="pulsa" /></div>;
   if (link) return <Redefinir versao={cfg.versao} link={link} sair={async () => { history.replaceState(null, "", "/"); await carregar(); setLink(""); }} />;
   if (!eu) return <Login cfg={cfg} entrou={carregar} />;
-  return <Caixa cfg={cfg} inicial={eu} saiu={() => setEu(null)} />;
+  return <Versao.Provider value={cfg.versao}><Caixa cfg={cfg} inicial={eu} saiu={() => setEu(null)} /></Versao.Provider>;
 }
 
 aplicarTema();
 cuidarDasDicas();
 const original = /^\/original\/(\d+)$/.exec(location.pathname)?.[1];
-createRoot(document.getElementById("raiz")!).render(original ? <Suspense><Original id={original} /></Suspense> : /^\/admin\/?$/.test(location.pathname) ? <Suspense><PaginaAdmin /></Suspense> : <App />);
+createRoot(document.getElementById("raiz")!).render(location.pathname.startsWith("/agendar/") ? <Suspense><Agendar /></Suspense> : original ? <Suspense><Original id={original} /></Suspense> : /^\/admin\/?$/.test(location.pathname) ? <Suspense><PaginaAdmin /></Suspense> : <App />);

@@ -1,9 +1,10 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ler, type Antes, type Config, type Conversa, type Evento, type Eu, type Lista, type Mensagem, type Pasta, type Preferencias } from "./api";
 import { LISTA, ligarAtalhos, useAtalhos } from "./atalhos";
 import { carregarFotos, meusEnderecos, souEu } from "./avatares";
 import { Foto } from "./Perfil";
 import { chegou } from "./notificar";
+import { criarTarefa, esquecerTarefas, refazerTarefas } from "./tarefas";
 import { aplicarTema } from "./tema";
 import { EscolherTema, Fundo, type Escolha } from "./Temas";
 import { aceita, movendo } from "./arrastar";
@@ -12,7 +13,7 @@ import { Lateral } from "./Lateral";
 import { ListaConversas } from "./ListaConversas";
 import { Leitura } from "./Leitura";
 import { Contatos } from "./Contatos";
-import { Escrever, Janelas, useControle, type Avisar } from "./Compositor";
+import { Escrever, Janelas, ParaTarefas, useControle, type Avisar } from "./Compositor";
 import { Configuracoes } from "./Configuracoes";
 import { Busca } from "./Busca";
 import { Visor } from "./Visor";
@@ -23,8 +24,12 @@ import { Divisoria } from "./Divisoria";
 import { LembreteProtecao } from "./Seguranca";
 import { avisaEncaminhando, FaixaEncaminhando } from "./Encaminhar";
 import { FaixaFerias, feriasAgora } from "./Ferias";
+import { esquecerAgenda, refazerAgenda } from "./agenda";
 import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
 import { tr, local, trServidor, usarIdioma } from "./idioma";
+
+const Tarefas = lazy(() => import("./Tarefas")), Lembretes = lazy(() => import("./Lembretes"));
+const Agenda = lazy(() => import("./Agenda")), PainelAgenda = lazy(() => import("./Agenda").then((m) => ({ default: m.PainelAgenda })));
 
 export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
 export interface Pergunta { titulo: string; texto: string; botao: string; sim: () => void }
@@ -64,8 +69,11 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem("hmail.lateral") === "recolhida");
   const [pref, setPref] = useState(inicial.preferencias);
   meusEnderecos(eu, pref.remetentes.map((r) => r.email));
-  const [painel, setPainel] = useState<EstadoPainel>(), [rapidas, setRapidas] = useState(false), celular = useCelular();
+  const [painel, setPainel] = useState<EstadoPainel>(), [rapidas, setRapidas] = useState(false), [lado, setLadoSo] = useState(() => localStorage.getItem("hmail.lado") ?? ""), celular = useCelular();
   const [versaoFiltros, setVersaoFiltros] = useState(0);
+  const setLado = (x: string) => { localStorage.setItem("hmail.lado", x); setLadoSo(x); };
+  const [vezAgenda, setVezAgenda] = useState(0);
+  useEffect(() => () => { esquecerAgenda(); esquecerTarefas(); }, []);
   const individual = !pref.agrupar;
   const pedidoLista = useRef<AbortController>(null);
 
@@ -119,7 +127,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   }, [chave, individual, avisar]); // eslint-disable-line
 
   useEffect(() => { atualizar(); }, [atualizar]);
-  useEffect(() => { setGaveta(false); setPainel(undefined); }, [tela]);
+  useEffect(() => { setGaveta(false); setPainel(undefined); }, [tela, rota]);
 
   // Avisos do servidor: junta os que chegam em sequência.
   const atual = useRef(atualizar), individualAtual = useRef(individual);
@@ -138,8 +146,10 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       else if (e.tipo === "sincronizando") setSinc(e);
       else if (e.tipo === "pronto") setSinc(undefined);
       else if (e.tipo === "preferencias") lerEu();
+      else if (e.tipo === "agenda") { refazerAgenda(); refazerTarefas(); setVezAgenda((v) => v + 1); }
       else if (e.tipo === "enviada") ctl.current.enviada(e.envio ?? "");
       else if (e.tipo === "falha-envio") { setAviso(undefined); ctl.current.conferirFalhas(); }
+      else if (e.tipo === "falha-convite") avisar(tr`O convite não chegou a ${e.erro ?? ""}.`);
       else if (e.tipo === "aplicando") avisar(tr`Aplicando o filtro: ${e.feito?.toLocaleString(local)} de ${e.total?.toLocaleString(local)} mensagens.`);
       else if (e.tipo === "aplicado") avisar(e.erro ? trServidor(e.erro) : tr`Filtro aplicado a ${(e.total ?? 0).toLocaleString(local)} ${e.total === 1 ? tr("mensagem") : tr("mensagens")}.`);
       else if (e.tipo === "sair") saiu();
@@ -149,16 +159,17 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
 
   const entrada = pastas.find((p) => p.papel === "entrada");
   const tituloVisao = useMemo(() => {
-    if (!correio) return rota.tela === "contatos" ? tr("Contatos") : tr("Configurações");
+    if (!correio) return rota.tela === "contatos" ? tr("Contatos") : rota.tela === "agenda" ? tr("Agenda") : rota.tela === "tarefas" ? tr("Tarefas") : tr("Configurações");
     if (correio.busca) return tr`Resultados para “${correio.busca}”`;
     const fixos: Record<string, string> = { entrada: tr("Caixa de entrada"), estrela: tr("Com estrela"), importante: tr("Importante"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), todos: tr("Todos os e-mails"), spam: tr("Spam"), lixeira: tr("Lixeira") };
     const p = pastas.find((x) => "marcador:" + x.id === correio.visao);
     return fixos[correio.visao] ?? (p ? rotulo(p) : tr("Marcador"));
   }, [correio, rota.tela, pastas]);
   useEffect(() => {
+    if (rota.tela === "agenda") return; // ela escreve o próprio título
     const n = correio?.visao === "entrada" && entrada?.naoLidas ? ` (${entrada.naoLidas})` : "";
     document.title = `${tituloVisao}${n} - ${eu} - Hmail`;
-  }, [tituloVisao, entrada?.naoLidas, eu, correio?.visao]);
+  }, [tituloVisao, entrada?.naoLidas, eu, correio?.visao, rota.tela]);
 
   const o1 = individual ? tr("mensagem") : tr("conversa"), oN = individual ? tr("mensagens") : tr("conversas");
   const agir: Agir = async (cs, acao, marcador = 0) => {
@@ -230,7 +241,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const irPara = (h: string) => () => { location.hash = h; };
   useAtalhos({
     c: () => escrever.nova(), "/": () => document.querySelector<HTMLInputElement>(".busca input")?.focus(), "?": () => setAjuda(true), z: aviso?.desfazer ? () => { desfazer(); } : undefined,
-    "g i": irPara("#entrada"), "g s": irPara("#estrela"), "g t": irPara("#enviados"), "g d": irPara("#rascunhos"), "g p": irPara("#programados"), "g a": irPara("#todos"), "g c": irPara("#contatos"),
+    "g i": irPara("#entrada"), "g s": irPara("#estrela"), "g t": irPara("#enviados"), "g d": irPara("#rascunhos"), "g p": irPara("#programados"), "g a": irPara("#todos"), "g c": irPara("#contatos"), "g l": irPara("#agenda"),
   });
 
   const pesquisar = (q: string) => { setPainel(undefined); location.hash = q ? linkRota("todos", q) : "#entrada"; };
@@ -268,33 +279,57 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const divisao = !celular && correio && pref.leitura !== "sem" ? pref.leitura : "", rodape = <Rodape versao={cfg.versao} />;
 
   const encaminhando = conta.encaminha && avisaEncaminhando(conta.encaminha) && <FaixaEncaminhando e={conta.encaminha} />, faixas = feriasAgora(pref.ferias) || encaminhando;
+  const comTarefas = lado === "tarefas" && !rapidas && !celular && rota.tela !== "tarefas", comPainel = comTarefas || lado === "agenda" && !rapidas && !celular && rota.tela !== "agenda";
+  const abreLado = (x: string, n: string, t: string, ligado: boolean) => <button type="button" className={ligado ? "ativo" : ""} aria-pressed={ligado} data-dica={t} aria-label={t} onClick={() => { setRapidas(false); setLado(ligado ? "" : x); }}><Icone n={ligado ? n + "-fill" : n} /></button>;
+  const paraTarefas = async (cs: Conversa[]) => {
+    try {
+      for (const c of cs.slice(0, 25)) await criarTarefa({ titulo: c.assunto || tr("(sem assunto)"), daConversa: c.id, individual });
+      avisar(cs.length === 1 ? tr("Tarefa criada.") : tr`${Math.min(25, cs.length)} tarefas criadas.`, undefined, { acao: { texto: tr("Ver tarefas"), ir: () => { if (celular) location.hash = "#tarefas"; else { setRapidas(false); setLado("tarefas"); } } } });
+    } catch (e) { avisar((e as Error).message); }
+  };
+  const trilho = <>
+    {comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><Tarefas pref={pref} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
+    <nav className="trilho" aria-label={tr("Aplicativos")}>
+      <a href="#entrada" className={correio ? "ativo" : ""} data-dica={tr("E-mail")} aria-label={tr("E-mail")}><Icone n={correio ? "mail-fill" : "mail"} /></a>
+      <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica={tr("Contatos")} aria-label={tr("Contatos")}><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
+      {rota.tela === "agenda" ? <a href="#agenda" className="ativo" data-dica={tr("Agenda")} aria-label={tr("Agenda")}><Icone n="calendar_month-fill" /></a>
+        : abreLado("agenda", "calendar_month", tr("Agenda"), comPainel && !comTarefas)}
+      {rota.tela === "tarefas" ? <a href="#tarefas" className="ativo" data-dica={tr("Tarefas")} aria-label={tr("Tarefas")}><Icone n="task_alt-fill" /></a> : abreLado("tarefas", "task_alt", tr("Tarefas"), comTarefas)}
+    </nav></>;
+  const menuConta = (
+    <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={tr`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
+      {(fechar) => (
+        <div className="conta-caixa">
+          <button type="button" className="foto-grande" aria-label={conta.avatar ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => { fechar(); setFoto(true); }}><Avatar nome={pref.nome} email={eu} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
+          <strong>{pref.nome || eu}</strong>{pref.nome && <span>{eu}</span>}<span>{cfg.nome}</span>
+          <a href="#configuracoes/perfil" className="contorno" onClick={fechar}><Icone n="manage_accounts" /> {tr("Gerenciar seu perfil")}</a>
+          <button type="button" className="contorno" onClick={async () => { await api("POST", "/sair").catch(() => {}); location.hash = ""; saiu(); }}><Icone n="logout" /> {tr("Sair")}</button>
+        </div>
+      )}
+    </Menu>
+  );
   return (
-    <Escrever value={escrever}>
-    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas ? " com-rapidas" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
+    <Escrever value={escrever}><ParaTarefas value={paraTarefas}>
+    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas || comPainel ? " com-rapidas" : "") + (rota.tela === "agenda" ? " na-agenda" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
       <Fundo visual={visual} />
       {faixas && <div className="faixas">{encaminhando}{feriasAgora(pref.ferias) && <FaixaFerias encerrar={async () => { try { await api("PUT", "/ferias", { ...pref.ferias, ativa: false }); setPref((x) => ({ ...x, ferias: { ...x.ferias, ativa: false } })); avisar(tr("Resposta automática desativada.")); } catch (e) { avisar((e as Error).message); } }} />}</div>}
       <Visor />
+      {rota.tela === "agenda" ? (
+        <Suspense fallback={<div className="carregando" />}><Agenda rota={rota} pref={pref} mudarPref={mudarPref} eu={eu} avisar={avisar} alternar={alternar} gaveta={gaveta} rodape={rodape} trilho={trilho} conta={menuConta} veu={<div className="veu" onClick={() => setGaveta(false)} />}
+          marca={<a href="#agenda" aria-label={tr("Hmail, ir para a agenda de hoje")}><Marca /></a>} /></Suspense>
+      ) : <>
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica={tr("Menu principal")} onClick={alternar} t={24} /><a href="#entrada" aria-label={tr("Hmail, ir para a Caixa de entrada")}><Marca /></a></div>
         <Busca chave={chave} atual={correio?.busca || (celular ? "" : filtro)} pasta={!correio?.busca} eu={eu} pastas={pastas} individual={individual} versao={versao} painel={painel} mudarPainel={setPainel} pesquisar={pesquisar} abrirRascunho={abrirRascunho}
           alternarMenu={alternar} avisar={avisar} salvouFiltro={() => setVersaoFiltros((v) => v + 1)} />
         <button type="button" className="redondo so-mesa engrenagem" aria-label={tr("Configurações")} aria-expanded={rapidas} data-dica={tr("Configurações")} onClick={() => setRapidas(!rapidas)}><Icone n="settings" t={24} /></button>
-        <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={tr`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
-          {(fechar) => (
-            <div className="conta-caixa">
-              <button type="button" className="foto-grande" aria-label={conta.avatar ? tr("Mudar ou remover a foto") : tr("Adicionar uma foto")} onClick={() => { fechar(); setFoto(true); }}><Avatar nome={pref.nome} email={eu} t={72} /><span><Icone n="photo_camera" t={16} /></span></button>
-              <strong>{pref.nome || eu}</strong>{pref.nome && <span>{eu}</span>}<span>{cfg.nome}</span>
-              <a href="#configuracoes/perfil" className="contorno" onClick={fechar}><Icone n="manage_accounts" /> {tr("Gerenciar seu perfil")}</a>
-              <button type="button" className="contorno" onClick={async () => { await api("POST", "/sair").catch(() => {}); location.hash = ""; saiu(); }}><Icone n="logout" /> {tr("Sair")}</button>
-            </div>
-          )}
-        </Menu>
+        {menuConta}
       </header>
       <div className="corpo">
         <div className="veu" onClick={() => setGaveta(false)} />
         <Lateral lista={pref.lista} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
         <main className={"painel" + (divisao ? " dividido " + divisao : "")}>
-          {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
+          {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "tarefas" ? <Suspense fallback={<div className="carregando" />}><Tarefas pref={pref} avisar={avisar} /></Suspense> : rota.tela === "configuracoes" ? (
             <Configuracoes rodape={rodape} mudouEncaminhar={(encaminha) => setConta((x) => ({ ...x, encaminha }))} feriasSalvas={(ferias) => setPref((x) => ({ ...x, ferias }))} escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
           ) : correio && (
             <>
@@ -318,11 +353,10 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
           {!divisao && rota.tela !== "configuracoes" && rodape}
         </main>
         {rapidas && !celular && <Rapidas pref={pref} mudarPref={mudarPref} fechar={() => setRapidas(false)} mudarTema={mudarTema} verTemas={() => setTemas(true)} />}
-        <nav className="trilho" aria-label={tr("Aplicativos")}>
-          <a href="#entrada" className={correio ? "ativo" : ""} data-dica={tr("E-mail")} aria-label={tr("E-mail")}><Icone n={correio ? "mail-fill" : "mail"} /></a>
-          <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica={tr("Contatos")} aria-label={tr("Contatos")}><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
-        </nav>
+        {comPainel && !comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><PainelAgenda pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
+        {trilho}
       </div>
+      </>}
       {aviso && (
         <div className="aviso-pe" role="status" key={aviso.n}>
           <span>{aviso.texto}</span>
@@ -333,6 +367,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       )}
       {correio && !correio.conversa && <button type="button" className="botao-escrever" onClick={() => escrever.nova()}><Icone n="edit" t={24} />{tr("Escrever")}</button>}
       <Janelas />
+      <Suspense><Lembretes vez={vezAgenda} /></Suspense>
       {temas && <EscolherTema pref={pref} provar={setProva} salvar={mudarTema} fechar={() => { setTemas(false); setProva(undefined); }} apagada={() => gravarPref({ visual: { fundo: "", vinheta: 0, desfoque: 0 } })} />}
       {foto && <Foto tem={!!conta.avatar} fechar={() => setFoto(false)} avisar={avisar} />}
       {pergunta && (
@@ -349,6 +384,6 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
         </Dialogo>
       )}
     </div>
-    </Escrever>
+    </ParaTarefas></Escrever>
   );
 }

@@ -76,7 +76,7 @@ func TestTextoPuro(t *testing.T) {
 		`<blockquote class="hmail_quote">a<blockquote class="hmail_quote">b</blockquote></blockquote>`: "> a\n>> b",
 	} {
 		no, _ := html.Parse(strings.NewReader(h))
-		if g := textoPuro(no); g != quer {
+		if g := TextoPuro(no); g != quer {
 			t.Errorf("%s\n deu  %q\n quer %q", h, g, quer)
 		}
 	}

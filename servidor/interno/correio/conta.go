@@ -15,7 +15,7 @@ import (
 
 // Evento avisa o navegador de que algo mudou.
 type Evento struct {
-	Tipo  string `json:"tipo"` // nova | mudou | sincronizando | pronto | aplicando | aplicado | preferencias | enviada | falha-envio | sair
+	Tipo  string `json:"tipo"` // nova | mudou | sincronizando | pronto | aplicando | aplicado | preferencias | agenda | enviada | falha-envio | falha-convite | sair
 	Feito int    `json:"feito,omitempty"`
 	Total int    `json:"total,omitempty"`
 	Erro  string `json:"erro,omitempty"`
@@ -44,6 +44,7 @@ type Gerente struct {
 	BD        *sql.DB
 	SenhaCaiu func(contaID int64) // chamado quando o mailcow passa a recusar a senha
 	Cofre     Cofre
+	Convites  func(c *Conta, mensagens []int64) // chamado quando chegam convites de agenda ou respostas a eles
 	rede      atomic.Pointer[rede]
 	agenda    chan struct{} // acorda a agenda dos envios programados
 	mu        sync.Mutex

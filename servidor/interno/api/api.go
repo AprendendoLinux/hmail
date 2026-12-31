@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"hmail/interno/admin"
+	"hmail/interno/agenda"
 	"hmail/interno/busca"
 	"hmail/interno/config"
 	"hmail/interno/contatos"
@@ -33,6 +34,8 @@ import (
 )
 
 type API struct {
+	deFora         agendasLidas
+	agendar        *agendar
 	Sessoes        *sessao.Sessoes
 	Gerente        *correio.Gerente
 	Admin          *admin.Servico
@@ -57,6 +60,7 @@ type API struct {
 type Servicos struct {
 	Cfg      *config.Config
 	Contatos *contatos.Servico
+	Agenda   *agenda.Servico
 	Filtros  *filtros.Servico
 	Mailcow  *mailcow.Cliente // nulo se a API não foi configurada
 	Avisos   correio.Avisos
@@ -67,7 +71,7 @@ func (a *API) sv() *Servicos { return a.servicos.Load() }
 // Aplicar põe uma configuração em uso, sem reiniciar.
 func (a *API) Aplicar(cfg *config.Config) {
 	envio := correio.SMTP{Endereco: cfg.Smtp, Inseguro: cfg.Inseguro}
-	s := &Servicos{Cfg: cfg, Contatos: contatos.Novo(cfg.Dav, cfg.DavInseguro), Filtros: filtros.Novo(cfg.Sieve, cfg.Inseguro),
+	s := &Servicos{Cfg: cfg, Contatos: contatos.Novo(cfg.Dav, cfg.DavInseguro), Agenda: agenda.NovoServico(cfg.Dav, cfg.DavInseguro), Filtros: filtros.Novo(cfg.Sieve, cfg.Inseguro),
 		Avisos: correio.Avisos{SMTP: envio, Email: cfg.AvisosEmail, Senha: cfg.AvisosSenha, De: cfg.Remetente}}
 	if cfg.MailcowURL != "" {
 		s.Mailcow = mailcow.Novo(cfg.MailcowURL, cfg.MailcowChave, cfg.Inseguro)
@@ -158,6 +162,7 @@ func (a *API) Rotas() http.Handler {
 	}))
 	m.HandleFunc("PUT /api/ferias", a.logado(a.gravarFerias))
 	a.rotasEncaminhar(m)
+	a.rotasAgenda(m)
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := a.sv().Filtros.Listar(p.s.Email, p.s.Senha)
 		return ou(w, x, err)
@@ -381,6 +386,9 @@ func (a *API) protecoes(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := w.Header()
 		c.Set("X-Content-Type-Options", "nosniff")
+		if strings.HasPrefix(r.URL.Path, "/agendar/") { // quem recebe o link abre; os buscadores não listam
+			c.Set("X-Robots-Tag", "noindex")
+		}
 		c.Set("Referrer-Policy", "no-referrer")
 		c.Set("X-Frame-Options", "DENY")
 		c.Set("Cross-Origin-Opener-Policy", "same-origin")
@@ -548,7 +556,7 @@ func (a *API) responderErro(w http.ResponseWriter, err error) {
 	var es erroStatus
 	var ef filtros.ErrPedido
 	switch {
-	case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado):
+	case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado), errors.Is(err, agenda.ErrNaoAchado):
 		falhar(w, http.StatusNotFound, err.Error())
 	case errors.As(err, &ef):
 		falhar(w, http.StatusBadRequest, ef.Error())
@@ -721,6 +729,9 @@ func (a *API) gravarContato(w http.ResponseWriter, r *http.Request, p pedido) er
 				return erroStatus{http.StatusBadRequest, "e-mail inválido: " + e}
 			}
 		}
+	}
+	if x.Aniversario != "" && !contatos.AniversarioValido(x.Aniversario) {
+		return erroStatus{http.StatusBadRequest, "confira a data do aniversário"}
 	}
 	ag, err := a.sv().Contatos.Agenda(p.s.Email, p.s.Senha)
 	if err != nil {

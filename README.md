@@ -6,9 +6,9 @@
 
 # Hmail
 
-Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
+Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.21.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.22.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -84,6 +84,20 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - **Remetente (De):** cada pessoa cadastra em *Configurações > Perfil* os outros endereços que pode usar. Quem decide se pode é o Postfix: no apelido do mailcow, marque a permissão de enviar como ele.
 - Anexos: até 25 MB por mensagem.
 - O envio usa a conta da própria pessoa, na porta 465 ou 587.
+
+## Agenda
+
+- **É a agenda do mailcow.** Os eventos, as tarefas e as cores ficam no SOGo (CalDAV): o que muda no Hmail aparece no celular, no Outlook e no SOGo, e vice-versa. Cada caixa precisa do acesso DAV.
+- **Visualizações:** dia, 4 dias, semana, mês, ano e programação, com pesquisa, várias agendas, cores, aniversários dos contatos e feriados nacionais. A agenda do dia também abre ao lado dos e-mails.
+- **Eventos:** arrastar para criar, mudar e esticar; repetições (só este, este e os seguintes, todos), fuso horário, local, link da reunião e lembretes. *Mais opções* abre o evento em tela cheia, com descrição formatada e a aba *Encontrar um horário*.
+- **Convites:** os convidados recebem um e-mail que os programas de agenda reconhecem, e as respostas entram no evento. Num convite recebido, *Sim*, *Talvez* e *Não* ficam na própria mensagem. Entre contas do mesmo mailcow, dá para ver os horários ocupados dos convidados. Sem *Ver lista de convidados*, um convidado não vê os outros no Hmail nem no convite; no SOGo e no celular, os colegas do mesmo mailcow ainda veem.
+- **Agendas de fora:** pelo endereço iCal (`.ics`), só para ver. O endereço fica cifrado no banco.
+- **Lembretes:** na tela, com o Hmail aberto em alguma aba; por e-mail, sempre (quem manda é o mailcow, e só vale o primeiro de cada evento).
+- **Tarefas:** com data, hora e detalhes, também criadas a partir de um e-mail. As que têm data aparecem na agenda. Não se repetem.
+- **Páginas de agendamento:** um link em que qualquer pessoa marca um horário livre, sem conta. Ela confirma com um código mandado ao e-mail dela e recebe um link para remarcar ou cancelar. O que está ocupado na agenda não é oferecido, e ninguém vê com o quê.
+  - Os horários entram na agenda *Agendamentos*, que o Hmail cria e compartilha só com a caixa que manda os códigos dele. A agenda principal não é compartilhada, e nenhuma senha é guardada. Ao desativar a última página, o compartilhamento acaba.
+  - Precisa do remetente definido no painel. Se a caixa dele foi criada pelo Hmail, o acesso DAV é ligado sozinho; se não, ligue no mailcow.
+  - Os dados de quem marcou são apagados do Hmail 90 dias depois do horário. O evento fica na agenda.
 
 ## Segurança da conta
 
@@ -222,7 +236,7 @@ O `docker-compose.producao.yml` é o modelo da stack de produção, com valores 
 - **Proxy reverso e Cloudflare:** no painel, abra *Segurança* pelo endereço público, clique em *Detectar* e salve, para o limite valer por pessoa, e não por proxy. A lista de endereços da Cloudflare é pública: o Hmail a confere todo dia, sem chave de API. A variável `HMAIL_PROXIES_CONFIAVEIS` continua valendo enquanto nada for salvo no painel.
 - Retire as opções `*_CERTIFICADO_INSEGURO` e `HMAIL_COOKIE_SEGURO: "nao"`.
 - O Hmail precisa alcançar as portas 465 (envio) do Postfix e 4190 (filtros) do Dovecot. O painel tem um teste para cada um.
-- **Contatos:** cada caixa precisa do acesso DAV ligado no mailcow (*E-mail > Mailboxes > Editar > Protocolos permitidos*, opção CalDAV/CardDAV). Sem ele, o e-mail funciona e os contatos não.
+- **Contatos e agenda:** cada caixa precisa do acesso DAV ligado no mailcow (*E-mail > Mailboxes > Editar > Protocolos permitidos*, opção CalDAV/CardDAV). Sem ele, o e-mail funciona, mas os contatos e a agenda não.
 - **API do mailcow:** ela só aceita os IPs liberados. Na produção, os contêineres chegam ao mailcow com o IP do gateway da rede deles.
 - DNS e certificado HTTPS para cada `webmail.dominio`.
 - Cota: cada marcador a mais conta o tamanho da mensagem de novo.

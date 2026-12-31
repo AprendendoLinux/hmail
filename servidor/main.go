@@ -26,7 +26,7 @@ import (
 )
 
 // Versao vai para o rodapé.
-const Versao = "0.21.0"
+const Versao = "0.22.0"
 
 //go:embed all:web
 var web embed.FS
@@ -171,6 +171,7 @@ func rodar() error {
 			ss.LimparVencidas(ctx)
 			ad.Limpar(ctx)
 			a.LimparEtapas()
+			a.LimparMarcacoes(ctx)
 			a.RenovarCloudflare(ctx)
 			select {
 			case <-ctx.Done():

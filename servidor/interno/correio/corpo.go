@@ -147,7 +147,7 @@ func separar(bruta []byte) (*Corpo, error) {
 	for i := range k.Partes {
 		p := &k.Partes[i]
 		k.tamanho += len(p.dados)
-		p.Embutida = p.CID != "" && strings.Contains(k.HTML, p.CID)
+		p.Embutida = p.Embutida || p.CID != "" && strings.Contains(k.HTML, p.CID)
 	}
 	return k, nil
 }
@@ -195,6 +195,7 @@ func (k *Corpo) percorrer(e *message.Entity, nivel int) {
 		}
 		return
 	}
+	convite := tipo == "text/calendar" && nome == "" && !strings.EqualFold(disp, "attachment") // vira o cartão do convite
 	nome = limpar(strings.NewReplacer("/", "_", `\`, "_").Replace(nome), 200)
 	if nome == "" {
 		nome = "anexo"
@@ -205,5 +206,5 @@ func (k *Corpo) percorrer(e *message.Entity, nivel int) {
 		}
 	}
 	k.Partes = append(k.Partes, Parte{N: len(k.Partes), Nome: nome, Tipo: tipo, Tamanho: len(dados),
-		CID: strings.Trim(e.Header.Get("Content-Id"), "<> "), dados: dados})
+		CID: strings.Trim(e.Header.Get("Content-Id"), "<> "), Embutida: convite, dados: dados})
 }

@@ -6,9 +6,9 @@
 
 # Hmail
 
-A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve and CardDAV), without changing anything in it.
+A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.21.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.22.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -84,6 +84,20 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 - **Sender (From):** each person registers in *Settings > Profile* the other addresses they can use. Postfix decides whether they may: in the mailcow alias, select the permission to send as it.
 - Attachments: up to 25 MB per message.
 
+## Calendar
+
+- **It is mailcow's calendar.** Events, tasks and colors live in SOGo (CalDAV): what changes in Hmail appears on the phone, in Outlook and in SOGo, and vice versa. Each mailbox needs DAV access.
+- **Views:** day, 4 days, week, month, year and schedule, with search, several calendars, colors, contacts' birthdays and Brazilian holidays. The day's calendar also opens next to the emails.
+- **Events:** drag to create, move and resize; recurrence (this one, this and following, all), time zone, location, meeting link and reminders. *More options* opens the event in full screen, with a formatted description and the *Find a time* tab.
+- **Invitations:** guests get an email that calendar apps recognize, and their replies are recorded in the event. In a received invitation, *Yes*, *Maybe* and *No* are in the message itself. Between accounts of the same mailcow, guests' busy times are shown. Without *See guest list*, guests don't see each other in Hmail or in the invitation; in SOGo and on phones, colleagues of the same mailcow still do.
+- **External calendars:** by iCal (`.ics`) address, read-only. The address is encrypted in the database.
+- **Reminders:** on screen, with Hmail open in a tab; by email, always (mailcow sends them, and only the first one of each event counts).
+- **Tasks:** with date, time and details, also created from an email. Those with a date appear in the calendar. They don't repeat.
+- **Booking pages:** a link where anyone books a free time, without an account. They confirm with a code sent to their email and get a link to reschedule or cancel. Busy times aren't offered, and nobody sees why.
+  - Bookings go to the *Appointments* calendar, which Hmail creates and shares only with the mailbox that sends its codes. The main calendar isn't shared, and no password is stored. Turning off the last page ends the sharing.
+  - It needs the sender set in the panel. If its mailbox was created by Hmail, DAV access is turned on automatically; otherwise, turn it on in mailcow.
+  - The data of whoever booked is deleted from Hmail 90 days after the appointment. The event stays in the calendar.
+
 ## Account security
 
 Each person manages their own in *Settings > Security*. Changing something there asks for the password again if the last proof is more than 15 minutes old.
@@ -152,7 +166,7 @@ The first visit opens in the language of the browser. If it is neither Portugues
 - **Reverse proxy and Cloudflare:** in the panel, open *Security* through the public address, click *Detect* and save, so the limit applies to each person and not to the proxy.
 - Remove the `*_CERTIFICADO_INSEGURO` options and `HMAIL_COOKIE_SEGURO: "nao"`.
 - Hmail needs to reach Postfix on port 465 (sending) and Dovecot on port 4190 (filters). The panel has a test for each one.
-- **Contacts:** each mailbox needs DAV access turned on in mailcow. Without it, email works and contacts don't.
+- **Contacts and calendar:** each mailbox needs DAV access turned on in mailcow. Without it, email works, but contacts and the calendar don't.
 - **mailcow API:** it only accepts allowed IPs.
 - DNS and an HTTPS certificate for each webmail address.
 - Quota: each extra label counts the size of the message again.

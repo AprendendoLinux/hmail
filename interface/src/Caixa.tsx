@@ -20,6 +20,7 @@ import type { EstadoPainel } from "./Pesquisa";
 import { vistas, textoDaVisao, visaoDoTexto } from "./caixa";
 import { Rapidas } from "./Rapidas";
 import { Divisoria } from "./Divisoria";
+import { LembreteProtecao } from "./Seguranca";
 import { FaixaFerias, feriasAgora } from "./Ferias";
 import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
 import { tr, local, trServidor, usarIdioma } from "./idioma";
@@ -296,6 +297,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
           ) : correio && (
             <>
               <div hidden={correio.conversa > 0 && !divisao} className="lista-area">
+                {conta.lembrarProtecao && correio.visao === "entrada" && !correio.busca && correio.pagina <= 1 && <LembreteProtecao depois={async () => { try { await api("POST", "/seguranca/depois"); setConta((x) => ({ ...x, lembrarProtecao: false })); avisar(tr("Tudo bem! Lembramos você daqui a uma semana.")); } catch (e) { avisar((e as Error).message); } }} />}
                 <ListaConversas key={tela + individual} listas={visiveis} pref={pref} mudarPref={mudarPref} dividida={!!divisao} visao={correio.visao} busca={correio.busca} filtro={filtro} titulo={tituloVisao} pastas={pastas} eu={eu} individual={individual} agir={agir} levar={levar} esvaziar={esvaziar} aoArrastar={setArrastando} abrirRascunho={abrirRascunho}
                   mudarBusca={refinada} avancada={() => setPainel({ busca: filtro, passo: "criterios" })} filtrar={filtrarAssim}
                   ativa={!correio.conversa} atalhos={pref.atalhos} lendo={correio.conversa}

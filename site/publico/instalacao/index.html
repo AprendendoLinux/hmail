@@ -21,7 +21,7 @@
 <p>No Portainer, abra o seu servidor, entre em <b>Stacks</b> e clique em <b>Add stack</b>. Dê o nome <code>hmail</code>, deixe em <b>Web editor</b> e cole este texto:</p>
 <div class="bloco"><span>Stack hmail</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.18.1
+    image: ghcr.io/aprendendolinux/hmail:0.19.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # termina os envios em andamento antes de parar
@@ -86,7 +86,7 @@ networks:
 <p>No lugar de <code>TROQUE_A_REDE</code>, ponha a rede do Docker onde está o seu proxy, o programa que atende o HTTPS. Se só há o mailcow no servidor, é <code>mailcowdockerized_mailcow-network</code>. Se você usa o Nginx Proxy Manager, abra o contêiner dele em <b>Containers</b>: o nome está no fim da página, em <b>Connected Networks</b>.</p>
 <h3>Criar</h3>
 <p>Com os três valores trocados, clique em <b>Deploy the stack</b>. Na primeira vez leva um ou dois minutos, até o banco se preparar. O Hmail cria as tabelas sozinho. Em <b>Containers</b>, o <code>hmail</code> e o <code>hmail-banco</code> devem aparecer como <b>healthy</b>.</p>
-<div class="nota"><p>Guarde uma cópia deste texto, já preenchido, fora do servidor. Sem o <code>HMAIL_SEGREDO</code>, o painel precisa ser configurado de novo. E a senha do banco só pode ser escolhida antes da primeira vez: mudar só a stack não muda a senha dentro do MySQL.</p></div>
+<div class="nota"><p>Guarde uma cópia deste texto, já preenchido, fora do servidor. Sem o <code>HMAIL_SEGREDO</code>, o painel precisa ser configurado de novo, e a verificação em duas etapas e as chaves de acesso de todos deixam de funcionar. E a senha do banco só pode ser escolhida antes da primeira vez: mudar só a stack não muda a senha dentro do MySQL.</p></div>
 
 <h2 id="endereco">2. Dar um endereço com HTTPS</h2>
 <p>Escolha o caminho que combina com o seu servidor.</p>
@@ -156,7 +156,7 @@ docker compose restart nginx-mailcow
 <li>A página do próprio mailcow também recupera senhas, com um e-mail à parte. Para ele sair com a cara do Hmail e no idioma em que o painel está aberto, marque <b>Usar também na recuperação de senha do mailcow</b> e escolha o tema. Isso substitui os textos que estiverem lá: se você os personalizou, copie antes.</li>
 </ol>
 <figure><img src="/img/painel-senhas.webp" width="2000" height="2040" loading="lazy" alt="Tela Senhas do painel, com o remetente e a prévia do e-mail de recuperação"></figure>
-<p>A partir daí aparece <b>Esqueceu a senha?</b> na tela de entrada. O link vai para o e-mail de segurança que cada pessoa cadastra no perfil. Se ela já tinha um e-mail de recuperação no mailcow, ele vale também.</p>
+<p>A partir daí aparece <b>Esqueceu a senha?</b> na tela de entrada. O link vai para o e-mail de segurança que cada pessoa cadastra em <b>Configurações</b>, <b>Segurança</b>. Se ela já tinha um e-mail de recuperação no mailcow, ele vale também.</p>
 <div class="nota"><p>Essa chave administra o mailcow inteiro. Libere só o IP do Hmail e guarde-a como guarda a senha de administrador. No banco do Hmail ela fica cifrada.</p></div>
 
 <h2 id="mailcow">6. Ajustes no mailcow</h2>
@@ -169,13 +169,13 @@ docker compose restart nginx-mailcow
 <ul>
 <li>Entre com uma caixa em <code>https://webmail.empresa.com.br</code>.</li>
 <li>Mande uma mensagem para fora e responda de lá. Ela deve aparecer sozinha, sem recarregar.</li>
-<li>Cadastre um e-mail de segurança no perfil, saia e teste <b>Esqueceu a senha?</b></li>
+<li>Cadastre um e-mail de segurança em <b>Configurações</b>, <b>Segurança</b>, saia e teste <b>Esqueceu a senha?</b></li>
 </ul>
 
 <h2 id="atualizar">Atualizar e voltar atrás</h2>
 <ol>
 <li>No Portainer, em <b>Stacks</b>, abra a <code>hmail</code> e vá para <b>Editor</b>.</li>
-<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.18.1</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
+<li>Troque o número no fim da linha <code>image: ghcr.io/aprendendolinux/hmail:0.19.0</code> pelo da <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">versão nova</a>.</li>
 <li>Clique em <b>Update the stack</b> e confirme.</li>
 </ol>
 <p>As pessoas continuam conectadas. Para voltar, ponha o número anterior e repita. Use sempre um número de versão, e não <code>latest</code>, para saber o que está rodando.</p>

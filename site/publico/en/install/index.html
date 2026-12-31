@@ -21,7 +21,7 @@
 <p>In Portainer, open your server, go to <b>Stacks</b> and click <b>Add stack</b>. Name it <code>hmail</code>, leave it on <b>Web editor</b> and paste this text:</p>
 <div class="bloco"><span>hmail stack</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.18.1
+    image: ghcr.io/aprendendolinux/hmail:0.19.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # finishes sending what is in progress before stopping
@@ -86,7 +86,7 @@ networks:
 <p>In place of <code>CHANGE_THE_NETWORK</code>, put the Docker network where your proxy is, the program that handles HTTPS. If the server only has mailcow, it is <code>mailcowdockerized_mailcow-network</code>. If you use Nginx Proxy Manager, open its container in <b>Containers</b>: the name is at the end of the page, under <b>Connected Networks</b>.</p>
 <h3>Create</h3>
 <p>With the three values changed, click <b>Deploy the stack</b>. The first time takes a minute or two, until the database is ready. Hmail creates the tables by itself. In <b>Containers</b>, <code>hmail</code> and <code>hmail-banco</code> should appear as <b>healthy</b>.</p>
-<div class="nota"><p>Keep a copy of this text, already filled in, outside the server. Without <code>HMAIL_SEGREDO</code>, the panel has to be set up again. And the database password can only be chosen before the first run: changing only the stack doesn't change the password inside MySQL.</p></div>
+<div class="nota"><p>Keep a copy of this text, already filled in, outside the server. Without <code>HMAIL_SEGREDO</code>, the panel has to be set up again, and everyone's two-step verification and passkeys stop working. And the database password can only be chosen before the first run: changing only the stack doesn't change the password inside MySQL.</p></div>
 
 <h2 id="endereco">2. Give it an address with HTTPS</h2>
 <p>Choose the path that matches your server.</p>
@@ -156,7 +156,7 @@ docker compose restart nginx-mailcow
 <li>mailcow's own page also recovers passwords, with a separate email. To give it the Hmail look, in the language the panel is open in, check <b>Also use it for mailcow's own password recovery</b> and choose the theme. This replaces the texts that are there: if you customized them, copy them first.</li>
 </ol>
 <figure><img src="/img/en/painel-senhas.webp" width="2000" height="2040" loading="lazy" alt="Passwords screen of the panel, with the sender and the preview of the recovery email"></figure>
-<p>From then on, <b>Forgot password?</b> appears on the sign-in screen. The link goes to the security email each person registers in their profile. If they already had a recovery email in mailcow, it works too.</p>
+<p>From then on, <b>Forgot password?</b> appears on the sign-in screen. The link goes to the security email each person registers in <b>Settings</b>, <b>Security</b>. If they already had a recovery email in mailcow, it works too.</p>
 <div class="nota"><p>This key manages the whole mailcow. Allow only Hmail's IP and keep it as you keep the administrator password. In Hmail's database it is encrypted.</p></div>
 
 <h2 id="mailcow">6. Settings in mailcow</h2>
@@ -169,13 +169,13 @@ docker compose restart nginx-mailcow
 <ul>
 <li>Sign in with a mailbox at <code>https://webmail.example.com</code>.</li>
 <li>Send a message to an outside address and reply from there. It should appear on its own, without reloading.</li>
-<li>Register a security email in the profile, sign out and test <b>Forgot password?</b></li>
+<li>Register a security email in <b>Settings</b>, <b>Security</b>, sign out and test <b>Forgot password?</b></li>
 </ul>
 
 <h2 id="atualizar">Update and roll back</h2>
 <ol>
 <li>In Portainer, in <b>Stacks</b>, open <code>hmail</code> and go to <b>Editor</b>.</li>
-<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.18.1</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
+<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.19.0</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
 <li>Click <b>Update the stack</b> and confirm.</li>
 </ol>
 <p>People stay signed in. To go back, put the previous number and repeat. Always use a version number, and not <code>latest</code>, so you know what is running.</p>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ErroApi, ler, type Config } from "./api";
 import { Rodape } from "./pecas";
+import { copiar } from "./util";
 import { tr, local } from "./idioma";
 
 interface Conferencia { resultado: string; com: string }
@@ -12,18 +13,6 @@ const MOSTRAR = 1 << 19; // um anexo grande travaria a página; copiar e baixar 
 function demora(s: number) {
   const [n, um, varios] = s < 60 ? [s, tr("segundo"), tr("segundos")] : s < 3600 ? [Math.floor(s / 60), tr("minuto"), tr("minutos")] : s < 86400 ? [Math.floor(s / 3600), tr("hora"), tr("horas")] : [Math.floor(s / 86400), tr("dia"), tr("dias")];
   return tr`entregue após ${n} ${n === 1 ? um : varios}`;
-}
-
-async function copiar(t: string) {
-  try { await navigator.clipboard.writeText(t); return true; } catch { /* sem HTTPS o navegador só aceita o jeito antigo */ }
-  const a = document.createElement("textarea");
-  a.value = " "; a.readOnly = true; a.style.cssText = "position:fixed;top:0;opacity:0";
-  // O texto vai direto no evento: desenhar megabytes num campo travaria a página.
-  a.addEventListener("copy", (e) => { e.clipboardData?.setData("text/plain", t); e.preventDefault(); });
-  document.body.append(a); a.select();
-  const foi = document.execCommand("copy");
-  a.remove();
-  return foi;
 }
 
 /** "Mostrar original": abre em outra aba. */

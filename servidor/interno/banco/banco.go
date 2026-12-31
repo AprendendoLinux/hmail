@@ -65,6 +65,7 @@ ALTER TABLE envios ADD quando DATETIME NULL, ADD iniciado BOOL NOT NULL DEFAULT 
 ALTER TABLE contas ADD email_seguranca VARCHAR(320) CHARACTER SET ascii NOT NULL DEFAULT ''`,
 	4: `ALTER TABLE contas ADD outros_prontos BOOL NOT NULL DEFAULT FALSE`,
 	5: `ALTER TABLE pastas ADD na_lista VARCHAR(8) NOT NULL DEFAULT 'mostrar', ADD nas_mensagens BOOL NOT NULL DEFAULT TRUE, ADD inscrita BOOL NOT NULL DEFAULT TRUE`,
+	6: `ALTER TABLE sessoes ADD confirmada_em DATETIME NULL`,
 }
 
 func executar(ctx context.Context, db *sql.DB, comandos string) error {

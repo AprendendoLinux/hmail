@@ -28,23 +28,27 @@ import (
 	"hmail/interno/correio"
 	"hmail/interno/filtros"
 	"hmail/interno/mailcow"
+	"hmail/interno/protecao"
 	"hmail/interno/sessao"
 )
 
 type API struct {
-	Sessoes *sessao.Sessoes
-	Gerente *correio.Gerente
-	Admin   *admin.Servico
-	Inicial *config.Config // o que veio das variáveis de ambiente
-	Web     fs.FS
-	Versao  string
+	Sessoes  *sessao.Sessoes
+	Gerente  *correio.Gerente
+	Admin    *admin.Servico
+	Protecao *protecao.Servico
+	Inicial  *config.Config // o que veio das variáveis de ambiente
+	Web      fs.FS
+	Versao   string
 
 	servicos atomic.Pointer[Servicos]
 
 	porIP, porConta      *limite // erros de senha ao entrar; o administrador ajusta
 	palpites, daSessao   *limite // de códigos, e da senha atual de quem já entrou; sempre ligados
 	porPedido, porCodigo *limite // pedidos de código
+	segundos, desafios   *limite // códigos da segunda etapa e pedidos de chave de acesso
 	recentes             senhasRecentes
+	etapas               etapas
 }
 
 // Servicos é tudo o que depende dos ajustes; é trocado de uma vez quando o administrador salva.
@@ -120,7 +124,15 @@ func (a *API) Rotas() http.Handler {
 		}
 		seg, versao := a.emailSeguranca(r.Context(), p.s.ContaID), ""
 		a.Sessoes.BD.QueryRowContext(r.Context(), `SELECT versao FROM avatares WHERE conta_id = ?`, p.s.ContaID).Scan(&versao)
-		return responder(w, map[string]any{"email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.sv().Cfg.TrocaSenha(), "recuperaSenha": a.sv().Cfg.RecuperaSenha()})
+		protegida, err := a.Protecao.DuasEtapas(r.Context(), p.s.ContaID)
+		if err != nil {
+			return err
+		}
+		lembrar, err := a.Protecao.Lembrar(r.Context(), p.s.ContaID)
+		if err != nil {
+			return err
+		}
+		return responder(w, map[string]any{"duasEtapas": protegida, "lembrarProtecao": lembrar, "email": p.s.Email, "preferencias": pref, "avatar": versao, "seguranca": seg, "trocaSenha": a.sv().Cfg.TrocaSenha(), "recuperaSenha": a.sv().Cfg.RecuperaSenha()})
 	}))
 	m.HandleFunc("PUT /api/preferencias", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		// Só muda o que veio no pedido.
@@ -304,6 +316,7 @@ func (a *API) Rotas() http.Handler {
 	m.HandleFunc("GET /api/mensagens/{id}/anexos.zip", a.logado(a.todosAnexos))
 	a.rotasEscrever(m)
 	a.rotasPerfil(m)
+	a.rotasSeguranca(m)
 	a.rotasAdmin(m)
 	m.HandleFunc("GET /api/imagem", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		b, tipo, err := baixarImagem(r.Context(), r.URL.Query().Get("u"))
@@ -475,25 +488,14 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		erroInterno(w, err)
 		return
 	}
-	val := sessao.ValidadeDia
-	if e.Manter {
-		val = sessao.Validade
+	x := entrada{id, email, e.Senha, e.Manter}
+	falta, err := a.segundaEtapa(w, r, x)
+	if err == nil && !falta {
+		err = a.entrar(w, r, x)
 	}
-	token, err := a.Sessoes.Criar(r.Context(), id, e.Senha, r.UserAgent(), val)
 	if err != nil {
-		erroInterno(w, err)
-		return
+		a.responderErro(w, err)
 	}
-	k := &http.Cookie{Name: cookieNome, Value: token, Path: "/", HttpOnly: true, Secure: a.sv().Cfg.CookieSeguro, SameSite: http.SameSiteLaxMode}
-	if e.Manter {
-		k.MaxAge = int(val.Seconds())
-	}
-	http.SetCookie(w, k)
-	a.Gerente.Conta(id, email, e.Senha) // já começa a sincronizar
-	if err := a.Gerente.RenovarSenhas(r.Context(), id, e.Senha); err != nil {
-		slog.Error("renovando a senha dos envios programados", "erro", err)
-	}
-	responder(w, map[string]string{"email": email})
 }
 
 func (a *API) sair(w http.ResponseWriter, r *http.Request, p pedido) error {
@@ -544,6 +546,9 @@ func (a *API) responderErro(w http.ResponseWriter, err error) {
 		falhar(w, http.StatusBadRequest, ef.Error())
 	case errors.As(err, &ep):
 		falhar(w, http.StatusBadRequest, ep.Error())
+	case errors.As(err, &errConfirmar{}):
+		w.Header().Set("X-Confirmar", "1") // a tela pede a senha e repete
+		falhar(w, http.StatusForbidden, err.Error())
 	case errors.As(err, &es):
 		falhar(w, es.status, es.texto)
 	default:

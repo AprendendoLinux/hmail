@@ -34,6 +34,8 @@ type Sessao struct {
 	ContaID int64
 	Email   string
 	Senha   string
+	// Confirmada é quando a pessoa provou quem é pela última vez, ao entrar ou de novo depois.
+	Confirmada time.Time
 }
 
 func (s *Sessoes) cifra(token []byte) (cipher.AEAD, error) {
@@ -52,32 +54,44 @@ func cifraDe(segredo, sal []byte, uso string) (cipher.AEAD, error) {
 	return cipher.NewGCM(b)
 }
 
-// Guardar cifra a senha só com o segredo do servidor, sem depender do cookie: é o que
-// permite mandar uma mensagem programada com a pessoa fora. Existe só enquanto houver envio
-// programado, e só abre junto com o mesmo id.
-func (s *Sessoes) Guardar(senha, id string) ([]byte, error) {
-	aead, err := cifraDe(s.Segredo, nil, "hmail/programado/v1")
+// Selar cifra um dado só com o segredo do servidor, sem depender do cookie. Cada uso tem a sua
+// chave, e o selo só abre junto com o mesmo id.
+func (s *Sessoes) Selar(uso string, dado []byte, id string) ([]byte, error) {
+	aead, err := cifraDe(s.Segredo, nil, uso)
 	if err != nil {
 		return nil, err
 	}
 	nonce := make([]byte, aead.NonceSize())
 	rand.Read(nonce)
-	return aead.Seal(nonce, nonce, []byte(senha), []byte(id)), nil
+	return aead.Seal(nonce, nonce, dado, []byte(id)), nil
+}
+
+func (s *Sessoes) AbrirSelo(uso string, selado []byte, id string) ([]byte, error) {
+	aead, err := cifraDe(s.Segredo, nil, uso)
+	if err != nil {
+		return nil, err
+	}
+	if len(selado) < aead.NonceSize() {
+		return nil, ErrInvalida
+	}
+	b, err := aead.Open(nil, selado[:aead.NonceSize()], selado[aead.NonceSize():], []byte(id))
+	if err != nil {
+		return nil, ErrInvalida
+	}
+	return b, nil
+}
+
+const usoProgramado = "hmail/programado/v1"
+
+// Guardar é o que permite mandar uma mensagem programada com a pessoa fora. A senha fica guardada
+// só enquanto houver envio programado.
+func (s *Sessoes) Guardar(senha, id string) ([]byte, error) {
+	return s.Selar(usoProgramado, []byte(senha), id)
 }
 
 func (s *Sessoes) Recuperar(cifrada []byte, id string) (string, error) {
-	aead, err := cifraDe(s.Segredo, nil, "hmail/programado/v1")
-	if err != nil {
-		return "", err
-	}
-	if len(cifrada) < aead.NonceSize() {
-		return "", ErrInvalida
-	}
-	senha, err := aead.Open(nil, cifrada[:aead.NonceSize()], cifrada[aead.NonceSize():], []byte(id))
-	if err != nil {
-		return "", ErrInvalida
-	}
-	return string(senha), nil
+	b, err := s.AbrirSelo(usoProgramado, cifrada, id)
+	return string(b), err
 }
 
 // Criar registra o login e devolve o valor do cookie.
@@ -95,7 +109,7 @@ func (s *Sessoes) Criar(ctx context.Context, contaID int64, senha, navegador str
 	if r := []rune(navegador); len(r) > 250 {
 		navegador = string(r[:250])
 	}
-	_, err = s.BD.ExecContext(ctx, `INSERT INTO sessoes (id, conta_id, senha_cifrada, navegador, expira_em) VALUES (?,?,?,?,?)`,
+	_, err = s.BD.ExecContext(ctx, `INSERT INTO sessoes (id, conta_id, senha_cifrada, navegador, expira_em, confirmada_em) VALUES (?,?,?,?,?,UTC_TIMESTAMP())`,
 		id[:], contaID, cifrada, navegador, time.Now().UTC().Add(validade))
 	return base64.RawURLEncoding.EncodeToString(token), err
 }
@@ -109,8 +123,9 @@ func (s *Sessoes) Abrir(ctx context.Context, cookie string) (*Sessao, error) {
 	x := &Sessao{ID: sha256.Sum256(token)}
 	var cifrada []byte
 	var vista time.Time
-	err = s.BD.QueryRowContext(ctx, `SELECT s.conta_id, c.email, s.senha_cifrada, s.vista_em FROM sessoes s JOIN contas c ON c.id = s.conta_id
-		WHERE s.id = ? AND s.expira_em > UTC_TIMESTAMP()`, x.ID[:]).Scan(&x.ContaID, &x.Email, &cifrada, &vista)
+	var confirmada sql.NullTime
+	err = s.BD.QueryRowContext(ctx, `SELECT s.conta_id, c.email, s.senha_cifrada, s.vista_em, s.confirmada_em FROM sessoes s JOIN contas c ON c.id = s.conta_id
+		WHERE s.id = ? AND s.expira_em > UTC_TIMESTAMP()`, x.ID[:]).Scan(&x.ContaID, &x.Email, &cifrada, &vista, &confirmada)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvalida
 	} else if err != nil {
@@ -127,11 +142,17 @@ func (s *Sessoes) Abrir(ctx context.Context, cookie string) (*Sessao, error) {
 	if err != nil {
 		return nil, ErrInvalida // o segredo do servidor mudou
 	}
-	x.Senha = string(senha)
+	x.Senha, x.Confirmada = string(senha), confirmada.Time
 	if time.Since(vista) > 5*time.Minute {
 		s.BD.ExecContext(ctx, `UPDATE sessoes SET vista_em = UTC_TIMESTAMP() WHERE id = ?`, x.ID[:])
 	}
 	return x, nil
+}
+
+// Confirmar registra que a pessoa acabou de provar quem é.
+func (s *Sessoes) Confirmar(ctx context.Context, id [32]byte) error {
+	_, err := s.BD.ExecContext(ctx, `UPDATE sessoes SET confirmada_em = UTC_TIMESTAMP() WHERE id = ?`, id[:])
+	return err
 }
 
 func (s *Sessoes) Encerrar(ctx context.Context, id [32]byte) error {
@@ -206,6 +227,7 @@ func (s *Sessoes) EncerrarOutras(ctx context.Context, x *Sessao, id string) erro
 
 func (s *Sessoes) LimparVencidas(ctx context.Context) error {
 	s.BD.ExecContext(ctx, `DELETE FROM codigos WHERE expira_em < UTC_TIMESTAMP()`)
+	s.BD.ExecContext(ctx, `DELETE FROM confiaveis WHERE expira_em < UTC_TIMESTAMP()`)
 	_, err := s.BD.ExecContext(ctx, `DELETE FROM sessoes WHERE expira_em < UTC_TIMESTAMP()`)
 	return err
 }

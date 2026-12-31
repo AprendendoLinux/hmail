@@ -16,7 +16,7 @@ type Segredos = { mailcowChave?: string };
 interface Servico { que: string; ligado: boolean; ok: boolean; detalhe: string }
 interface Resumo { numeros: { contas: number; hoje: number; sessoes: number; programados: number }; servicos: Servico[]; dominios: number; avisos: boolean; redeCerta: boolean }
 interface Rede { proxy: boolean; redes: string[]; cloudflare: boolean; ip: string; certo: boolean; faixas: number; conferidas: string | null }
-interface Conta { id: number; email: string; nome: string; desde: string; visto: string | null; sessoes: number; mensagens: number }
+interface Conta { id: number; email: string; nome: string; desde: string; visto: string | null; sessoes: number; mensagens: number; duasEtapas: boolean; chaves: number }
 interface Admin { id: number; usuario: string; criado: string; visto: string | null }
 interface Base { tela: Tela; salvar: (d: Partial<Ajustes> & Segredos, texto: string) => Promise<void>; avisar: (t: string) => void }
 
@@ -333,7 +333,7 @@ function Seguranca({ tela, salvar }: Base) {
 }
 
 function Contas({ avisar }: { avisar: (t: string) => void }) {
-  const [cs, setCs] = useState<Conta[]>(), [q, setQ] = useState(""), [sai, setSai] = useState<Conta>(), [erro, setErro] = useState("");
+  const [cs, setCs] = useState<Conta[]>(), [q, setQ] = useState(""), [sai, setSai] = useState<Conta>(), [tira, setTira] = useState<Conta>(), [erro, setErro] = useState("");
   const carregar = useCallback(() => { ler<Conta[]>("/admin/contas").then(setCs, (e) => setErro(e.message)); }, []);
   useEffect(carregar, [carregar]);
   const vis = cs?.filter((c) => (c.email + " " + c.nome).toLowerCase().includes(q.toLowerCase()));
@@ -343,10 +343,13 @@ function Contas({ avisar }: { avisar: (t: string) => void }) {
       {erro && <p className="erro">{erro}</p>}
       {cs && cs.length > 8 && <div className="campo"><input type="search" aria-label={tr("Procurar conta")} placeholder={tr("Procurar conta")} value={q} onChange={(e) => setQ(e.target.value)} /></div>}
       {vis && <ul className="itens">{vis.map((c) => (
-        <li key={c.id}><Icone n="alternate_email" /><div><strong>{c.email}</strong><p>{[c.nome, `${c.mensagens.toLocaleString(local)} ${c.mensagens === 1 ? tr("mensagem") : tr("mensagens")}`, c.sessoes ? tr`${c.sessoes} ${c.sessoes === 1 ? tr("aparelho") : tr("aparelhos")}, visto em ${dataCompleta(c.visto!)}` : "desconectada"].filter(Boolean).join(" · ")}</p></div>
+        <li key={c.id}><Icone n="alternate_email" /><div><strong>{c.email}</strong><p>{[c.nome, `${c.mensagens.toLocaleString(local)} ${c.mensagens === 1 ? tr("mensagem") : tr("mensagens")}`, c.sessoes ? tr`${c.sessoes} ${c.sessoes === 1 ? tr("aparelho") : tr("aparelhos")}, visto em ${dataCompleta(c.visto!)}` : tr("desconectada"), c.duasEtapas && tr("verificação em duas etapas"), c.chaves > 0 && (c.chaves === 1 ? tr("1 chave de acesso") : tr`${c.chaves} chaves de acesso`)].filter(Boolean).join(" · ")}</p></div>
+          {(c.duasEtapas || c.chaves > 0) && <button type="button" className="texto" aria-label={tr`Tirar a proteção extra de ${c.email}`} onClick={() => setTira(c)}>{tr("Perdeu o celular")}</button>}
           {c.sessoes > 0 && <button type="button" className="texto" aria-label={tr`Desconectar ${c.email}`} onClick={() => setSai(c)}>{tr("Desconectar")}</button>}</li>
       ))}</ul>}
       {vis?.length === 0 && <p>{q ? tr("Nenhuma conta encontrada.") : tr("Ninguém entrou ainda.")}</p>}
+      {tira && <Formulario titulo={tr("Tirar a proteção extra?")} botao={tr("Tirar a proteção")} fechar={() => setTira(undefined)} enviar={async () => { await api("DELETE", `/admin/contas/${tira.id}/protecao`); setTira(undefined); avisar(tr("Pronto. A conta volta a entrar só com a senha.")); carregar(); }}>
+        <p>{tr("Use quando a pessoa perdeu o celular e os códigos de recuperação. A verificação em duas etapas e as chaves de acesso desta conta são apagadas:")} <strong>{tira.email}</strong></p><p>{tr("Antes, tenha certeza de que o pedido veio mesmo dela. Ela recebe um aviso por e-mail.")}</p></Formulario>}
       {sai && <Formulario titulo={tr`Desconectar ${sai.email}?`} botao={tr("Desconectar")} fechar={() => setSai(undefined)} enviar={async () => { await api("DELETE", `/admin/contas/${sai.id}/sessoes`); setSai(undefined); avisar(tr("Conta desconectada de todos os aparelhos.")); carregar(); }}>
         <p>{tr("Ela sai do Hmail em todos os aparelhos e pode entrar de novo com a senha. O Outlook e o celular não mudam.")}</p></Formulario>}
     </>

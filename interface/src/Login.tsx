@@ -1,8 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { api, type Config } from "./api";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { api, ErroApi, type Config } from "./api";
+import { aceitaChaves, Desistiu, ofereceSozinha, usarChave } from "./chaves";
 import { Icone, Marca, Rodape } from "./pecas";
 import { conferirNovas, Senha } from "./Perfil";
+import { CampoCodigo } from "./Seguranca";
 import { tr } from "./idioma";
+
+/** O que o servidor responde à senha certa: a pessoa já entrou, ou falta o código do aplicativo. */
+interface Entrada { email: string; etapa?: "codigo"; ficha?: string }
 
 export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void> }) {
   const [usuario, setUsuario] = useState("");
@@ -11,15 +16,40 @@ export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void
   const [ver, setVer] = useState(false);
   const [erro, setErro] = useState("");
   const [indo, setIndo] = useState(false);
-  const [recuperar, setRecuperar] = useState(false);
+  const [recuperar, setRecuperar] = useState(false), [falta, setFalta] = useState<Entrada>();
+  const chaves = aceitaChaves(), espera = useRef<AbortController>(null), manterAgora = useRef(manter); manterAgora.current = manter;
+
+  /** Entra com uma chave de acesso: pelo botão ou pela sugestão do navegador no campo do usuário. */
+  const comChave = useCallback(async (sozinha: boolean) => {
+    espera.current?.abort();
+    const c = new AbortController(); espera.current = c;
+    try {
+      const prova = await usarChave(c.signal, sozinha);
+      setErro(""); setIndo(true);
+      await api("POST", "/login/chave", { ...prova, manter: manterAgora.current });
+      await entrou();
+    } catch (x) {
+      setIndo(false);
+      if (c.signal.aborted) return;
+      if (!sozinha || (x instanceof ErroApi && ![0, 410, 429].includes(x.status))) { if (!(x instanceof Desistiu)) setErro((x as Error).message); }
+      if (!sozinha) ofereceSozinha().then((sim) => { if (sim && !c.signal.aborted) comChave(true); });
+    }
+  }, [entrou]);
+  const naEntrada = cfg.cadastrado && !recuperar && !falta;
+  useEffect(() => {
+    if (!naEntrada) return;
+    let vale = true;
+    ofereceSozinha().then((sim) => { if (sim && vale) comChave(true); });
+    return () => { vale = false; espera.current?.abort(); };
+  }, [naEntrada, comChave]);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setIndo(true);
     setErro("");
     try {
-      await api("POST", "/login", { usuario, senha, manter });
-      await entrou();
+      const r = await api<Entrada>("POST", "/login", { usuario, senha, manter });
+      if (r.etapa) { setFalta(r); setSenha(""); setIndo(false); } else await entrou();
     } catch (x) {
       setErro((x as Error).message);
       setIndo(false);
@@ -30,13 +60,13 @@ export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void
     <div className="login">
       <main>
         <Marca grande />
-        {cfg.cadastrado && recuperar ? <Recuperar voltar={() => { setRecuperar(false); setSenha(""); }} entrou={entrou} /> : cfg.cadastrado ? (
+        {falta ? <SegundaEtapa entrada={falta} entrou={entrou} voltar={(motivo = "") => { setFalta(undefined); setRecuperar(false); setErro(motivo); }} /> : cfg.cadastrado && recuperar ? <Recuperar voltar={() => { setRecuperar(false); setSenha(""); }} entrou={entrou} falta={setFalta} /> : cfg.cadastrado ? (
           <form onSubmit={enviar}>
             <h1>{cfg.nome}</h1>
             <p>{tr("Entre com a sua conta de e-mail")}</p>
             <label htmlFor="usuario">{tr("Usuário")}</label>
             <div className="campo">
-              <input id="usuario" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none"
+              <input id="usuario" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete={chaves ? "username webauthn" : "username"} autoCapitalize="none"
                 autoCorrect="off" spellCheck={false} autoFocus required />
               {!usuario.includes("@") && <span className="sufixo">@{cfg.dominio}</span>}
             </div>
@@ -49,6 +79,7 @@ export function Login({ cfg, entrou }: { cfg: Config; entrou: () => Promise<void
             <label className="manter"><input type="checkbox" checked={manter} onChange={(e) => setManter(e.target.checked)} /> {tr("Manter conectado neste aparelho")}</label>
             {erro && <p className="erro" role="alert">{erro}</p>}
             <button className="cheio" disabled={indo}>{indo ? tr("Entrando…") : tr("Entrar")}</button>
+            {chaves && <><p className="ou"><span>{tr("ou")}</span></p><button type="button" className="contorno com-chave" disabled={indo} onClick={() => comChave(false)}><Icone n="passkey" t={22} />{tr("Entrar com chave de acesso")}</button></>}
             {cfg.recuperaSenha && <button type="button" className="texto esqueceu" onClick={() => { setErro(""); setRecuperar(true); }}>{tr("Esqueceu a senha?")}</button>}
           </form>
         ) : (
@@ -80,11 +111,39 @@ const SenhasNovas = () => <><Senha nome="nova" rotulo={tr("Senha nova (8 caracte
 async function criarSenha(d: FormData, prova: object) {
   const nova = conferirNovas(d);
   const { email } = await api<{ email: string }>("POST", "/recuperar/confirmar", { ...prova, nova });
-  await api("POST", "/login", { usuario: email, senha: nova, manter: true });
+  return api<Entrada>("POST", "/login", { usuario: email, senha: nova, manter: true });
+}
+
+/** Depois da senha certa: o código do aplicativo ou um de recuperação. */
+function SegundaEtapa({ entrada, entrou, voltar }: { entrada: Entrada; entrou: () => Promise<void>; voltar: (motivo?: string) => void }) {
+  const [reserva, setReserva] = useState(false), [confiar, setConfiar] = useState(false), [erro, setErro] = useState({ t: "", n: 0 }), [indo, setIndo] = useState(false);
+  const enviar = async (codigo: string) => {
+    if (indo) return;
+    setIndo(true); setErro((x) => ({ t: "", n: x.n }));
+    try { await api("POST", "/login/codigo", { ficha: entrada.ficha, codigo, confiar }); await entrou(); } catch (x) {
+      if (x instanceof ErroApi && x.status === 410) return voltar(x.message);
+      setErro((y) => ({ t: (x as Error).message, n: y.n + 1 })); setIndo(false);
+    }
+  };
+  return (
+    <form className="segunda" onSubmit={(e) => { e.preventDefault(); enviar(String(new FormData(e.currentTarget).get("codigo"))); }}>
+      <span className="segunda-icone"><Icone n={reserva ? "key" : "mobile_lock_portrait"} t={32} /></span>
+      <h1>{tr("Verificação em duas etapas")}</h1>
+      <p>{reserva ? tr("Digite um dos códigos de recuperação que você guardou. Cada um vale uma vez.") : tr("Digite o código de 6 números que aparece no seu aplicativo autenticador.")}</p>
+      <p className="segunda-conta">{entrada.email}</p>
+      <CampoCodigo key={String(reserva)} rotulo={reserva ? tr("Código de recuperação") : tr("Código do aplicativo")} reserva={reserva} erro={erro.t && erro.t + erro.n} completo={enviar} />
+      {erro.t && <p className="erro" role="alert">{erro.t}</p>}
+      <label className="manter"><input type="checkbox" checked={confiar} onChange={(e) => setConfiar(e.target.checked)} /> {tr("Não pedir o código neste aparelho por 30 dias")}</label>
+      <button className="cheio" disabled={indo}>{indo ? tr("Entrando…") : tr("Confirmar")}</button>
+      <button type="button" className="texto esqueceu" onClick={() => { setErro({ t: "", n: 0 }); setReserva(!reserva); }}>{reserva ? tr("Usar o aplicativo") : tr("Estou sem o celular")}</button>
+      <button type="button" className="texto esqueceu" onClick={() => voltar()}>{tr("Entrar com outra conta")}</button>
+      {reserva && <p className="explica">{tr("Não tem mais os códigos? Peça ao administrador do e-mail da sua empresa para desativar a verificação da sua conta.")}</p>}
+    </form>
+  );
 }
 
 /** Pede o e-mail de segurança, que recebe um link e um código para criar outra senha. */
-function Recuperar({ voltar, entrou }: { voltar: () => void; entrou: () => Promise<void> }) {
+function Recuperar({ voltar, entrou, falta }: { voltar: () => void; entrou: () => Promise<void>; falta: (e: Entrada) => void }) {
   const [email, setEmail] = useState(""), [pediu, setPediu] = useState(false), { erro, setErro, indo, fazer } = useEnviar();
   if (!pediu) {
     return (
@@ -101,7 +160,7 @@ function Recuperar({ voltar, entrou }: { voltar: () => void; entrou: () => Promi
     );
   }
   return (
-    <form key="criar" onSubmit={fazer(async (d) => { await criarSenha(d, { email, codigo: d.get("codigo") }); await entrou(); })}>
+    <form key="criar" onSubmit={fazer(async (d) => { const r = await criarSenha(d, { email, codigo: d.get("codigo") }); if (r.etapa) falta(r); else await entrou(); })}>
       <h1>{tr("Confira o seu e-mail")}</h1>
       <p>{tr("Mandamos uma mensagem para")} <strong>{email}</strong>{tr(". Abra o link que está nela ou digite aqui o código. Os dois valem por 15 minutos.")}</p>
       <label htmlFor="codigo">{tr("Código")}</label>
@@ -119,15 +178,15 @@ export const linkDeSenha = () => location.hash.match(/^#redefinir\/(.+)$/)?.[1] 
 
 /** A página que o link do e-mail abre. */
 export function Redefinir({ cfg, link, sair }: { cfg: Config; link: string; sair: () => Promise<void> }) {
-  const [conta, setConta] = useState(""), [ruim, setRuim] = useState(""), { erro, indo, fazer } = useEnviar();
+  const [conta, setConta] = useState(""), [falta, setFalta] = useState<Entrada>(), [ruim, setRuim] = useState(""), { erro, indo, fazer } = useEnviar();
   useEffect(() => { api<{ email: string }>("POST", "/recuperar/confirmar", { link }).then((x) => setConta(x.email), (e) => setRuim(e.message)); }, [link]);
   return (
     <div className="login">
       <main>
         <Marca grande />
-        {ruim ? <div className="aviso"><h1>{tr("Não foi possível abrir o link")}</h1><p role="alert">{ruim}</p><button type="button" className="cheio" onClick={sair}>{tr("Ir para a entrada")}</button></div>
+        {falta ? <SegundaEtapa entrada={falta} entrou={sair} voltar={sair} /> : ruim ? <div className="aviso"><h1>{tr("Não foi possível abrir o link")}</h1><p role="alert">{ruim}</p><button type="button" className="cheio" onClick={sair}>{tr("Ir para a entrada")}</button></div>
           : !conta ? <div className="aviso"><p>{tr("Conferindo o link...")}</p></div> : (
-            <form onSubmit={fazer(async (d) => { await criarSenha(d, { link }); await sair(); })}>
+            <form onSubmit={fazer(async (d) => { const r = await criarSenha(d, { link }); if (r.etapa) setFalta(r); else await sair(); })}>
               <h1>{tr("Criar uma senha nova")}</h1>
               <p>{tr("Para a conta")} <strong>{conta}</strong></p>
               <input type="text" name="u" autoComplete="username" value={conta} readOnly hidden />

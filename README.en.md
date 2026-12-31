@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve and CardDAV), without changing anything in it.
 
-**Version 0.18.1.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.19.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -18,7 +18,7 @@ A new webmail, designed for mailcow. It runs in a separate container and talks t
 
 ![Dark theme](site/publico/img/en/tema-escuro.webp)
 
-![Profile](site/publico/img/en/perfil.webp)
+![Security](site/publico/img/en/seguranca.webp)
 
 ![Administrator panel](site/publico/img/en/painel-servidor.webp)
 
@@ -31,7 +31,7 @@ The code, its comments, the tests and the server log are in Brazilian Portuguese
 | Server | `servidor/` (Go) | Sign-in by domain, synchronization, actions, sending, contacts and image proxy |
 | Filters | mailcow (Sieve) | Each person's rules, stored and run by mailcow itself |
 | Interface | `interface/` (React + TypeScript) | Everything the person sees; it is embedded in the server |
-| Index | MySQL | Headers, conversations, label colors and profiles (name, photo, signatures, security email), the queue of scheduled messages and the panel settings. If it is deleted, the messages are rebuilt from mailcow; the rest is lost |
+| Index | MySQL | Headers, conversations, label colors and profiles (name, photo, signatures, security email), two-step verification and passkeys, the queue of scheduled messages and the panel settings. If it is deleted, the messages are rebuilt from mailcow; the rest is lost |
 
 - **Label = IMAP folder.** A message with two labels has a copy in two folders; Hmail shows only one and keeps read, star and deletion the same in all of them. It also appears in Outlook and on the phone.
 - **Nothing is lost when archiving:** the last copy is never deleted, it goes to `Archive`. Before deleting a copy, Hmail checks on the server that another one exists.
@@ -82,9 +82,21 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 - **Sender (From):** each person registers in *Settings > Profile* the other addresses they can use. Postfix decides whether they may: in the mailcow alias, select the permission to send as it.
 - Attachments: up to 25 MB per message.
 
+## Account security
+
+Each person manages their own in *Settings > Security*. Changing something there asks for the password again if the last proof is more than 15 minutes old.
+
+- **Two-step verification:** a 6-digit code from any authenticator app (TOTP), with ten single-use recovery codes. Each app code also works only once. After five errors the person starts again from the password, and there is a limit of ten errors per account every 15 minutes.
+- **Trusted devices:** whoever ticks the option doesn't enter the code in that browser for 30 days. Changing the password or disconnecting a device removes trust from all of them.
+- **Passkeys:** they sign in with one click and count as both steps, because the passkey always checks who the person is. They need HTTPS and only work at the address where they were created.
+- **What is stored because of passkeys:** mailcow only opens the mailbox with the password, and people using a passkey don't type it. So, while someone has a passkey, the mailbox password is kept in the database, encrypted with `HMAIL_SEGREDO`. It is deleted when the last passkey is removed. Anyone with both the database **and** the secret can read it: keep them in separate places.
+- **Reminder:** people who haven't turned on verification see a card in the inbox once a week.
+- **It applies to Hmail only.** Outlook, phones and other programs still sign in to mailcow with just the password.
+- **If `HMAIL_SEGREDO` changes,** authenticator apps, recovery codes and passkeys stop working. The administrator unlocks each person in *Accounts > Lost phone*.
+
 ## Profile, themes and shortcuts
 
-- **Profile:** photo, name, sending addresses, password, security email and connected devices. The photo is shown to people who use this Hmail; it isn't sent with the email.
+- **Profile:** photo, name and sending addresses. The password, security email and connected devices are in *Settings > Security*. The photo is shown to people who use this Hmail; it isn't sent with the email.
 - **Security email:** the address of another account, confirmed with a code. It is kept in mailcow's own recovery field (`pw_recovery_email`).
 - **Forgot password?** The person enters their security email and gets there a link and a code to create another password. They are valid for 15 minutes and only once. If no account registered that address, the screen says so. This lets someone find out whether an address is a security email; in exchange, each IP can only make 10 requests per hour.
 - **Changing the password** changes the mailbox password in mailcow. Dovecot keeps the old one for up to 5 minutes, so Outlook and the phone may still sign in with it during that time.

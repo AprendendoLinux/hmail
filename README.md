@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve e CardDAV), sem mudar nada nele.
 
-**Versão 0.18.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.19.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -18,7 +18,7 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 
 ![Tema escuro](imagens/escuro.png)
 
-![Perfil](imagens/perfil.png)
+![Segurança](site/publico/img/seguranca.webp)
 
 ![Painel do administrador](imagens/painel.png)
 
@@ -29,7 +29,7 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 | Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, envio, contatos e proxy de imagens |
 | Filtros | mailcow (Sieve) | Regras de cada pessoa, guardadas e executadas pelo próprio mailcow |
 | Interface | `interface/` (React + TypeScript) | Tudo o que a pessoa vê; vai embutida no servidor |
-| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
+| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a verificação em duas etapas e as chaves de acesso, a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
 
 - **Marcador = pasta IMAP.** Uma mensagem com dois marcadores tem cópia em duas pastas; o Hmail mostra uma só e mantém lida, estrela e exclusão iguais em todas. Aparece também no Outlook e no celular.
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
@@ -53,7 +53,7 @@ Fica em `/admin`, em qualquer endereço do Hmail, com contas próprias (separada
 
 - **Primeiro acesso:** o painel pede um código que só aparece no registro (log) do contêiner. No Portainer: contêiner `hmail` > *Logs*. Ele muda a cada reinício e deixa de valer quando o primeiro administrador é criado.
 - **O que se configura:** domínios e o endereço de webmail de cada um, servidor de e-mail (IMAP, SMTP, filtros e contatos), API do mailcow, o remetente dos e-mails de recuperação e outros administradores. Cada item tem um botão para testar antes de salvar, e o que é salvo vale na hora, sem reiniciar.
-- **Contas:** mostra quem usa o Hmail e desconecta uma conta de todos os aparelhos. Caixas e cotas continuam no mailcow.
+- **Contas:** mostra quem usa o Hmail e quem ativou a verificação em duas etapas, desconecta uma conta de todos os aparelhos e, com *Perdeu o celular*, tira a proteção extra de quem ficou sem o aplicativo e sem os códigos. Caixas e cotas continuam no mailcow.
 - **O painel vale mais que o compose.** As variáveis `HMAIL_*` são o ponto de partida; depois do primeiro *Salvar*, mudar IMAP ou domínios no compose não tem efeito. A *Visão geral* mostra de onde vem a configuração, com os botões para guardar no painel o que veio do compose e para voltar a ele.
 - **Tirar os ajustes do compose:** clique em *Guardar no painel* (ou rode `docker exec hmail /hmail guardar-ajustes`, que lista as variáveis que já podem sair) e só depois apague as linhas.
 - **Segredos:** a chave da API e a senha da caixa de envio ficam cifradas no banco com o `HMAIL_SEGREDO` e nunca voltam para a tela. Se o `HMAIL_SEGREDO` mudar, o Hmail não inicia até o antigo voltar ou a linha da tabela `ajustes` ser apagada.
@@ -83,9 +83,21 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - Anexos: até 25 MB por mensagem.
 - O envio usa a conta da própria pessoa, na porta 465 ou 587.
 
+## Segurança da conta
+
+Cada pessoa cuida da sua em *Configurações > Segurança*. Mexer ali pede a senha de novo se a última prova tiver mais de 15 minutos.
+
+- **Verificação em duas etapas:** um código de 6 números de qualquer aplicativo autenticador (TOTP), com dez códigos de recuperação de uso único. Cada código do aplicativo também vale uma vez só. Cinco erros fazem recomeçar pela senha, e há um limite de dez erros por conta a cada 15 minutos.
+- **Aparelhos de confiança:** quem marcar a opção não digita o código naquele navegador por 30 dias. Trocar a senha ou desconectar um aparelho tira a confiança de todos.
+- **Chaves de acesso (passkeys):** entram com um clique e valem pelas duas etapas, porque a chave sempre confere quem é a pessoa. Precisam de HTTPS e só funcionam no endereço em que foram criadas.
+- **O que fica guardado por causa das chaves:** o mailcow só abre a caixa com a senha, e quem entra com a chave não a digita. Por isso, enquanto a pessoa tiver alguma chave de acesso, a senha da caixa fica cifrada no banco com o `HMAIL_SEGREDO`. Ela é apagada quando a última chave é removida. Quem tiver o banco **e** o segredo consegue lê-la: guarde os dois em lugares separados.
+- **Lembrete:** quem não ativou a verificação vê um cartão na Caixa de entrada, uma vez por semana.
+- **Só vale para o Hmail.** O Outlook, o celular e os outros programas continuam entrando no mailcow só com a senha.
+- **Se o `HMAIL_SEGREDO` mudar,** os aplicativos, os códigos de recuperação e as chaves de acesso deixam de funcionar. O administrador libera cada pessoa em *Contas > Perdeu o celular*.
+
 ## Perfil, tema e atalhos
 
-- **Perfil** (*Configurações > Perfil*, ou pela foto no topo): foto, nome, endereços de envio, senha, e-mail de segurança e aparelhos conectados. A foto aparece para quem usa este Hmail; não vai junto no e-mail.
+- **Perfil** (*Configurações > Perfil*, ou pela foto no topo): foto, nome e endereços de envio. A senha, o e-mail de segurança e os aparelhos conectados ficam em *Configurações > Segurança*. A foto aparece para quem usa este Hmail; não vai junto no e-mail.
 - **E-mail de segurança:** o endereço de outra conta, confirmado com um código. Fica no campo de recuperação do próprio mailcow (`pw_recovery_email`), que é quem manda: o que for cadastrado ou mudado lá vale aqui, e vice-versa.
 - **Esqueceu a senha?** A pessoa digita o e-mail de segurança e recebe nele um link e um código para criar outra senha. Se várias contas usam o mesmo endereço, chega uma mensagem para cada uma. Valem por 15 minutos e uma vez só. Se nenhuma conta cadastrou aquele endereço, a tela avisa. Isso permite descobrir se um endereço é o de segurança de alguém; em troca, cada IP só faz 10 pedidos por hora.
 - **Trocar a senha** muda a senha da caixa no mailcow. O Dovecot guarda a senha antiga por até 5 minutos: o Hmail já a recusa na hora, mas o Outlook e o celular ainda podem entrar com ela nesse intervalo.
@@ -157,6 +169,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |
+| `python3 teste/seguranca.py` | Verificação em duas etapas, códigos de recuperação, aparelhos de confiança e lembrete. Usa nina. Com `preparar`, cria as contas de `seguranca.mjs` |
+| `teste/seguranca.mjs MOTOR [partes]` | O mesmo pela interface, mais as chaves de acesso, com um autenticador virtual no Chromium. Partes: `etapas,chaves,aparencia` |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
 | `teste/admin.mjs MOTOR [partes]` | O painel, a notificação e o som pela interface. Partes: `painel,celular,notificacao`. O início do arquivo explica o código |

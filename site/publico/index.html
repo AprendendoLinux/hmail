@@ -1,9 +1,9 @@
-<!--#set var="titulo" value="Hmail: o webmail desenhado para o mailcow" --><!--#set var="resumo" value="Um jeito novo de usar o e-mail do seu servidor mailcow: busca na primeira letra, anexos que abrem sem baixar, marcadores, temas e recuperação de senha. Gratuito e de código aberto." --><!--#set var="caminho" value="/" --><!--#set var="outra" value="/en/" --><!--#set var="pagina" value="inicio" -->
+<!--#set var="titulo" value="Hmail: o webmail desenhado para o mailcow" --><!--#set var="resumo" value="Um jeito novo de usar o e-mail do seu servidor mailcow: busca na primeira letra, anexos que abrem sem baixar, agenda, tarefas, marcadores e temas. Gratuito e de código aberto." --><!--#set var="caminho" value="/" --><!--#set var="outra" value="/en/" --><!--#set var="pagina" value="inicio" -->
 <!--#include virtual="/partes/topo.html" -->
 <main id="conteudo">
   <section class="capa">
     <h1>O webmail desenhado para o mailcow</h1>
-    <p>Um jeito novo de usar o e-mail do seu próprio servidor. A busca responde na primeira letra, os anexos abrem sem baixar e a tela fica com a sua cara. É gratuito, de código aberto, e as mensagens continuam com você.</p>
+    <p>Um jeito novo de usar o e-mail do seu próprio servidor, agora com agenda e tarefas. A busca responde na primeira letra, os anexos abrem sem baixar e a tela fica com a sua cara. É gratuito, de código aberto, e as mensagens continuam com você.</p>
     <p class="acoes"><a class="cheio" href="/instalacao/">Instalar no meu servidor</a><a class="contorno" href="/uso/">Ver como se usa</a></p>
     <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
     <div class="envelope">
@@ -85,6 +85,24 @@
 
   <section class="faixa lado">
     <div>
+      <h2>A agenda fica ao lado do e-mail</h2>
+      <p>É a mesma agenda do mailcow: o que você marca no Hmail aparece no celular, no Outlook e no SOGo, e vice-versa. Arraste para criar, mudar de dia ou esticar um compromisso.</p>
+      <p>Os convites chegam por e-mail, e a resposta vai com um clique em Sim, Talvez ou Não. Entre colegas do mesmo mailcow, dá para ver os horários livres antes de marcar.</p>
+    </div>
+    <img src="/img/agenda.webp" width="2000" height="1183" loading="lazy" alt="Semana na agenda do Hmail, com compromissos de três agendas coloridas, uma viagem de dois dias e tarefas">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>As tarefas saem da cabeça</h2>
+      <p>Várias listas lado a lado, com subtarefas, prazo, estrela e repetição. Arraste para mudar a ordem ou passar uma tarefa para outra lista.</p>
+      <p>Um e-mail vira tarefa em um clique, e o que tem data aparece também na agenda.</p>
+    </div>
+    <img src="/img/tarefas.webp" width="2000" height="1183" loading="lazy" alt="Tarefas do Hmail em três listas lado a lado, com datas, prazos e subtarefas">
+  </section>
+
+  <section class="faixa lado">
+    <div>
       <h2>Senha esquecida não vira chamado</h2>
       <p>Cada pessoa cadastra um e-mail de segurança. Se esquecer a senha, recebe nele um link para criar outra, sem depender de ninguém.</p>
       <p>O endereço fica no campo do próprio mailcow. O que já estava cadastrado lá passa a valer aqui.</p>
@@ -107,6 +125,7 @@
       <div><dt>Um endereço por empresa</dt><dd>Em <code>webmail.empresa.com.br</code> cada pessoa entra só com o usuário. Um Hmail atende vários domínios.</dd></div>
       <div><dt>Painel do administrador</dt><dd>Domínios, servidor e senhas em uma tela, com um botão para testar cada item antes de salvar.</dd></div>
       <div><dt>Aviso na hora</dt><dd>A mensagem nova aparece sozinha, com notificação na área de trabalho e som para quem quiser.</dd></div>
+      <div><dt>Páginas de agendamento</dt><dd>Mande um link e a pessoa escolhe um horário livre seu, sem precisar de conta. Ela não vê os seus compromissos.</dd></div>
       <div><dt>Contatos do mailcow</dt><dd>Os mesmos do SOGo e do celular, com sugestões ao escrever.</dd></div>
       <div><dt>Arrastar e soltar</dt><dd>Leve conversas para um marcador, para o spam ou para a lixeira. Errou? É só desfazer.</dd></div>
       <div><dt>Privacidade nas mensagens</dt><dd>Imagens de fora só carregam com permissão, e nunca revelam o endereço de quem abriu.</dd></div>
@@ -124,15 +143,15 @@
         <tr><th scope="row">Enviar</th><td>SMTP</td></tr>
         <tr><th scope="row">Filtros</th><td>ManageSieve</td></tr>
         <tr><th scope="row">Contatos</th><td>CardDAV</td></tr>
+        <tr><th scope="row">Agenda e tarefas</th><td>CalDAV</td></tr>
         <tr><th scope="row">Senhas</th><td>API do mailcow</td></tr>
       </table>
     </div>
     <div>
       <h2>O que ele não faz</h2>
       <ul>
-        <li>Não tem agenda. Para calendário, siga com o SOGo ou o seu aplicativo.</li>
         <li>Não é aplicativo de celular: abre bem no navegador do telefone.</li>
-        <li>As notificações dependem do Hmail aberto em uma aba e não aparecem no Android.</li>
+        <li>As notificações, inclusive as da agenda, dependem do Hmail aberto em uma aba e não aparecem no Android.</li>
         <li>Não tem recursos de inteligência artificial.</li>
         <li>A busca lê o nome dos anexos, mas não o conteúdo deles.</li>
       </ul>

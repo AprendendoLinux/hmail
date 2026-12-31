@@ -1,9 +1,9 @@
-<!--#set var="titulo" value="Hmail: the webmail designed for mailcow" --><!--#set var="resumo" value="A new way to use the email on your mailcow server: search from the first letter, attachments that open without downloading, labels, themes and password recovery. Free and open source." --><!--#set var="caminho" value="/en/" --><!--#set var="outra" value="/" --><!--#set var="pagina" value="inicio" -->
+<!--#set var="titulo" value="Hmail: the webmail designed for mailcow" --><!--#set var="resumo" value="A new way to use the email on your mailcow server: search from the first letter, attachments that open without downloading, calendar, tasks, labels and themes. Free and open source." --><!--#set var="caminho" value="/en/" --><!--#set var="outra" value="/" --><!--#set var="pagina" value="inicio" -->
 <!--#include virtual="/partes/topo-en.html" -->
 <main id="conteudo">
   <section class="capa">
     <h1>The webmail designed for mailcow</h1>
-    <p>A new way to use the email on your own server. Search answers from the first letter, attachments open without downloading and the screen looks the way you like. It is free, open source, and the messages stay with you.</p>
+    <p>A new way to use the email on your own server, now with a calendar and tasks. Search answers from the first letter, attachments open without downloading and the screen looks the way you like. It is free, open source, and the messages stay with you.</p>
     <p class="acoes"><a class="cheio" href="/en/install/">Install on my server</a><a class="contorno" href="/en/guide/">See how it works</a></p>
     <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
     <div class="envelope">
@@ -85,6 +85,24 @@
 
   <section class="faixa lado">
     <div>
+      <h2>The calendar sits next to your email</h2>
+      <p>It is the same calendar as mailcow's: what you add in Hmail appears on your phone, in Outlook and in SOGo, and vice versa. Drag to create an event, move it to another day or make it longer.</p>
+      <p>Invitations arrive by email, and you answer with one click on Yes, Maybe or No. Among colleagues on the same mailcow, you can see free times before booking.</p>
+    </div>
+    <img src="/img/en/agenda.webp" width="2000" height="1183" loading="lazy" alt="A week in the Hmail calendar, with events from three colored calendars, a two-day trip and tasks">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Get tasks out of your head</h2>
+      <p>Several lists side by side, with subtasks, deadlines, stars and repetition. Drag to change the order or move a task to another list.</p>
+      <p>An email becomes a task in one click, and anything with a date also appears in the calendar.</p>
+    </div>
+    <img src="/img/en/tarefas.webp" width="2000" height="1183" loading="lazy" alt="Hmail tasks in three lists side by side, with dates, deadlines and subtasks">
+  </section>
+
+  <section class="faixa lado">
+    <div>
       <h2>A forgotten password is not a support ticket</h2>
       <p>Each person registers a security email. If they forget the password, they get a link there to create a new one, without depending on anyone.</p>
       <p>The address is kept in mailcow's own field. Whatever was already registered there also works here.</p>
@@ -107,6 +125,7 @@
       <div><dt>One address per company</dt><dd>At <code>webmail.example.com</code> each person signs in with just their username. One Hmail serves several domains.</dd></div>
       <div><dt>Administrator panel</dt><dd>Domains, server and passwords on one screen, with a button to test each item before saving.</dd></div>
       <div><dt>Instant notice</dt><dd>New messages show up on their own, with a desktop notification and a sound for those who want them.</dd></div>
+      <div><dt>Booking pages</dt><dd>Send a link and the person picks one of your free times, with no account needed. They don't see your events.</dd></div>
       <div><dt>mailcow contacts</dt><dd>The same ones as in SOGo and on your phone, with suggestions as you write.</dd></div>
       <div><dt>Drag and drop</dt><dd>Take conversations to a label, to spam or to the trash. Made a mistake? Just undo it.</dd></div>
       <div><dt>Privacy in messages</dt><dd>External images only load with permission, and never reveal the address of the person who opened them.</dd></div>
@@ -124,15 +143,15 @@
         <tr><th scope="row">Send</th><td>SMTP</td></tr>
         <tr><th scope="row">Filters</th><td>ManageSieve</td></tr>
         <tr><th scope="row">Contacts</th><td>CardDAV</td></tr>
+        <tr><th scope="row">Calendar and tasks</th><td>CalDAV</td></tr>
         <tr><th scope="row">Passwords</th><td>mailcow API</td></tr>
       </table>
     </div>
     <div>
       <h2>What it doesn't do</h2>
       <ul>
-        <li>It has no calendar. For that, keep using SOGo or your own app.</li>
         <li>It is not a phone app: it works well in the phone's browser.</li>
-        <li>Notifications depend on Hmail being open in a tab and don't appear on Android.</li>
+        <li>Notifications, including calendar ones, depend on Hmail being open in a tab and don't appear on Android.</li>
         <li>It has no artificial intelligence features.</li>
         <li>Search reads the names of attachments, but not their content.</li>
       </ul>

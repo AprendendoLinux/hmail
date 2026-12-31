@@ -1,5 +1,5 @@
 // Telas do site, em site/publico/img. Antes: teste/demonstracao.py e a instalação de teste/instalacao.py.
-// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, seguranca, temas, recursos, escrita, celular, carta.
+// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, seguranca, temas, agenda, recursos, escrita, celular, carta.
 import { chromium } from "playwright";
 import fs from "node:fs";
 const [saida, etapa] = process.argv.slice(2), { URL: U, SENHA, CODIGO, CHAVE } = process.env, PAINEL = "demonstracao-2026";
@@ -41,6 +41,7 @@ if (etapa === "portainer") {
 // As partes da caixa: base, temas, recursos e celular. Todas entram como helena@atelie.test.
 const entrar = async (p, pref = {}) => {
   await p.goto(U); await p.getByLabel(g("Usuário")).fill("helena"); await p.getByLabel(g("Senha"), { exact: true }).fill(SENHA); await p.getByRole("button", { name: g("Entrar"), exact: true }).click(); await p.locator(".linha").first().waitFor();
+  await p.evaluate(() => fetch("/api/seguranca/depois", { method: "POST", headers: { "X-Hmail": "1" } })); // sem o lembrete semanal nas fotos
   p.por = async (x) => { const s = await p.evaluate((x) => fetch("/api/preferencias", { method: "PUT", headers: { "X-Hmail": "1", "Content-Type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), x); if (s >= 300) throw new Error("preferências: " + s); await p.goto(U + "/#entrada"); await p.reload(); await p.locator(".linha").first().waitFor(); await p.waitForTimeout(900); };
   await p.por({ ...PADRAO, ...pref });
 };
@@ -56,6 +57,13 @@ if (etapa === "seguranca") {
   const p = await pagina(1330, 785, { deviceScaleFactor: 2000 / 1330 }); await p.addInitScript(() => { Object.defineProperty(window, "isSecureContext", { get: () => true }); window.PublicKeyCredential ??= function () {}; if (!navigator.credentials) Object.defineProperty(navigator, "credentials", { value: {} }); }); // como em HTTPS
   await entrar(p); await p.route("**/api/seguranca", (r) => r.fulfill({ json: { duasEtapas: true, desde: "2026-12-14T12:20:00Z", reservas: 10, confiaveis: 1, site: "webmail.atelie.test", chaves: [{ id: 1, nome: "Bitwarden", site: "webmail.atelie.test", criada: "2026-12-14T12:24:00Z", usada: "2026-12-30T11:05:00Z" }] } }));
   await p.goto(U + "/#configuracoes/seguranca"); await p.reload(); await p.locator(".protecoes").waitFor(); await p.mouse.move(600, 5); await p.foto("seguranca");
+}
+
+// A semana que teste/demonstracao.py monta, numa terça de manhã.
+if (etapa === "agenda") {
+  const p = await pagina(1200, 710, { timezoneId: "America/Sao_Paulo" }); await entrar(p); await p.clock.setFixedTime(new Date("2027-01-05T10:20:00-03:00"));
+  await p.goto(U + "/#agenda/semana/2027-01-05"); await p.reload(); await p.getByText(em("Colar o tampo", "Glue the top")).first().waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(1500); await p.locator(".ev", { hasText: em("Voo para", "Flight to") }).first().evaluate((x) => { let r = x.parentElement; while (r.scrollHeight <= r.clientHeight + 5 || getComputedStyle(r).overflowY === "visible") r = r.parentElement; r.scrollTop -= r.getBoundingClientRect().top - x.getBoundingClientRect().top + 14; }); await p.foto("agenda");
+  await p.setViewportSize({ width: 1440, height: 852 }); await p.goto(U + "/#tarefas"); await p.locator(".tarefa").nth(8).waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(800); await p.foto("tarefas");
 }
 
 if (etapa === "temas") {

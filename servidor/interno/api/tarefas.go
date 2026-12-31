@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"hmail/interno/agenda"
+	"hmail/interno/correio"
 )
 
 // minhasAgendas são as da própria pessoa, sem as que ela escondeu.
@@ -31,6 +32,7 @@ type lembrete struct {
 	Quando time.Time      `json:"quando"`
 	Evento *agenda.Evento `json:"evento,omitempty"`
 	Tarefa *agenda.Tarefa `json:"tarefa,omitempty"`
+	Prazo  bool           `json:"prazo,omitempty"` // é o último dia dela
 }
 
 // proximosLembretes devolve os avisos das próximas 25 horas e os que já passaram de eventos que ainda não acabaram.
@@ -54,11 +56,25 @@ func proximosLembretes(es []agenda.Evento, ts []agenda.Tarefa, agora time.Time, 
 		}
 	}
 	for _, t := range ts {
-		if t.Feita || !strings.Contains(t.Vence, "T") {
+		if t.Feita {
 			continue
 		}
-		if q, err := time.Parse(time.RFC3339, t.Vence); err == nil && q.Before(fim) && q.After(agora.Add(-12*time.Hour)) {
+		// Quem não tem hora é lembrado às 9h, e o prazo também, até o dia acabar.
+		as9 := func(dia, chave string, prazo bool) {
+			if d, err := time.ParseInLocation(time.DateOnly, dia, fuso); err == nil {
+				q := time.Date(d.Year(), d.Month(), d.Day(), 9, 0, 0, 0, fuso)
+				if q.Before(fim) && agora.Before(d.AddDate(0, 0, 1)) {
+					r = append(r, lembrete{Chave: t.ID + "/" + chave + dia, Quando: q.UTC(), Tarefa: &t, Prazo: prazo})
+				}
+			}
+		}
+		if q, err := time.Parse(time.RFC3339, t.Vence); err != nil {
+			as9(t.Vence, "", false)
+		} else if q.Before(fim) && q.After(agora.Add(-12*time.Hour)) {
 			r = append(r, lembrete{Chave: t.ID + "/" + t.Vence, Quando: q, Tarefa: &t})
+		}
+		if t.Prazo != t.Vence {
+			as9(t.Prazo, "prazo/", true)
 		}
 	}
 	slices.SortStableFunc(r, func(a, b lembrete) int { return a.Quando.Compare(b.Quando) })
@@ -100,6 +116,47 @@ func (a *API) rotasTarefas(m *http.ServeMux) {
 		ts, err := c.Tarefas(r.Context(), as, fusoDe(r))
 		return ou(w, ts, err)
 	}))
+	// As listas são agendas: as criadas aqui, a principal e qualquer outra em que o celular ou o SOGo pôs tarefas.
+	m.HandleFunc("GET /api/tarefas/listas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		c, err := a.agendaDe(p)
+		if err != nil {
+			return err
+		}
+		as, err := c.Agendas(r.Context())
+		return ou(w, slices.DeleteFunc(as, func(x agenda.Agenda) bool { return x.Alheia }), err)
+	}))
+	gravarLista := a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		var e struct{ Nome string }
+		if err := ler(w, r, &e); err != nil {
+			return err
+		}
+		c, err := a.agendaDe(p)
+		if err != nil {
+			return err
+		}
+		if e.Nome = strings.Join(strings.Fields(e.Nome), " "); e.Nome == "" || len([]rune(e.Nome)) > 100 {
+			return correio.ErrPedido("dê um nome à lista")
+		}
+		id := r.PathValue("id")
+		if id == "" {
+			id, err = c.CriarLista(r.Context(), e.Nome)
+		} else {
+			err = c.MudarLista(r.Context(), id, e.Nome)
+		}
+		p.c.AvisarAgenda()
+		return ou(w, map[string]string{"id": id}, err)
+	})
+	m.HandleFunc("POST /api/tarefas/listas", gravarLista)
+	m.HandleFunc("PUT /api/tarefas/listas/{id}", gravarLista)
+	m.HandleFunc("DELETE /api/tarefas/listas/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
+		c, err := a.agendaDe(p)
+		if err != nil {
+			return err
+		}
+		err = c.ApagarLista(r.Context(), r.PathValue("id"))
+		p.c.AvisarAgenda()
+		return ou(w, ok, err)
+	}))
 	m.HandleFunc("POST /api/tarefas", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		var e struct {
 			agenda.Tarefa
@@ -131,16 +188,16 @@ func (a *API) rotasTarefas(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		err = c.MudarTarefa(r.Context(), r.PathValue("agenda"), r.PathValue("id"), t)
+		copia, err := c.MudarTarefa(r.Context(), r.PathValue("agenda"), r.PathValue("id"), t, time.Now().In(fusoDe(r)))
 		p.c.AvisarAgenda()
-		return ou(w, ok, err)
+		return ou(w, map[string]any{"copia": copia}, err)
 	}))
 	m.HandleFunc("DELETE /api/tarefas/{agenda}/{id}", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		c, err := a.agendaDe(p)
 		if err != nil {
 			return err
 		}
-		err = c.ApagarTarefa(r.Context(), r.PathValue("agenda"), r.PathValue("id"))
+		err = c.ApagarTarefa(r.Context(), r.PathValue("agenda"), r.PathValue("id"), false)
 		p.c.AvisarAgenda()
 		return ou(w, ok, err)
 	}))
@@ -158,8 +215,8 @@ func (a *API) rotasTarefas(m *http.ServeMux) {
 			return err
 		}
 		for _, t := range ts {
-			if t.Feita {
-				if err = c.ApagarTarefa(r.Context(), t.Agenda, t.ID); err != nil {
+			if so := r.URL.Query().Get("agenda"); t.Feita && (so == "" || so == t.Agenda) {
+				if err = c.ApagarTarefa(r.Context(), t.Agenda, t.ID, true); err != nil {
 					break
 				}
 			}

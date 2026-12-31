@@ -1,16 +1,17 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CORES_EVENTO, entre, excluirEvento, FUSO_LOCAL, gravarEvento, hora, inicioDoDia, interessa, iso, limites, mais, minutosDe, noDia, novoEvento, PRINCIPAL, quando, quandoTexto, responderEvento, type AgendaInfo, type Convidado, type Escopo, type EventoAgenda, type Item, type Lembrete, type PrefAgenda, type Rascunho, type Resposta } from "./agenda";
+import { CORES_EVENTO, dataLonga, deIso, entre, excluirEvento, FUSO_LOCAL, gravarEvento, hora, inicioDoDia, interessa, iso, limites, mais, minutosDe, noDia, novoEvento, PRINCIPAL, quando, quandoTexto, responderEvento, type AgendaInfo, type Convidado, type Escopo, type EventoAgenda, type Item, type Lembrete, type PrefAgenda, type Rascunho, type Resposta } from "./agenda";
 import type { Preferencias } from "./api";
 import { DescricaoFormatada, DescricaoRica, deTexto } from "./AgendaDescricao";
 import { Disponibilidade } from "./AgendaHorarios";
 import { MesPequeno } from "./AgendaMes";
 import type { Gestos } from "./AgendaGrade";
-import { DIAS, escreverRegra, lerRegra, nomeDoDia, noMes, posicao, textoDaRegra, type Regra } from "./repeticao";
+import { DIAS, escreverRegra, lerRegra, nomeDoDia, noMes, posicao, repeticoesProntas, seguirDia, textoDaRegra, type Regra } from "./repeticao";
 import { lerEnderecos, sem, usePessoas } from "./Destinatarios";
 import { emailValido } from "./escrita";
 import type { Avisar } from "./Compositor";
 import { Avatar, Botao, Dialogo, Icone, Menu, Rodape, Versao } from "./pecas";
-import { mudarTarefa } from "./tarefas";
+import { JanelaTarefa } from "./TarefaJanela";
+import { concluir, excluir as excluirTarefa, venceEm, type NovaTarefa, type Tarefa } from "./tarefas";
 import { copiar, useCelular, useFora } from "./util";
 import { ingles, local, tr } from "./idioma";
 
@@ -76,16 +77,16 @@ export function Respostas({ atual, responder, indo }: { atual: string; responder
   return <span className="respostas" role="group" aria-label={tr("Sua resposta")}>{([["sim", tr("Sim")], ["nao", tr("Não")], ["talvez", tr("Talvez")]] as const).map(([k, t]) => <button key={k} type="button" className="contorno" aria-pressed={atual === k} disabled={!!indo} onClick={() => responder(k)}>{atual === k && <Icone n="check" t={16} />}{indo === k ? tr("Enviando...") : t}</button>)}</span>;
 }
 
-function Cartao({ i, onde, agendas, fechar, editar, excluir, duplicar, responder, pode, avisar }: { responder: (r: Resposta) => void; i: Item; onde: DOMRect; agendas: AgendaInfo[]; fechar: () => void; editar: () => void; excluir: () => void; duplicar: () => void; pode: boolean; avisar: Avisar }) {
+function Cartao({ i, onde, agendas, fechar, editar, excluir, duplicar, responder, pode, avisar, editarTarefa }: { editarTarefa: (t: Tarefa) => void; responder: (r: Resposta) => void; i: Item; onde: DOMRect; agendas: AgendaInfo[]; fechar: () => void; editar: () => void; excluir: () => void; duplicar: () => void; pode: boolean; avisar: Avisar }) {
   const e = i.ev, ag = agendas.find((a) => a.id === i.agenda), linha = (icone: string, x: ReactNode) => <div className="cartao-linha"><Icone n={icone} /><div>{x}</div></div>;
   return (
     <Balao onde={onde} fechar={fechar} rotulo={i.titulo}>
       <div className="cartao">
-        <div className="cartao-acoes">{e && pode && <><Botao n="edit" dica={tr("Editar evento")} onClick={editar} /><Botao n="delete" dica={tr("Excluir evento")} onClick={excluir} /></>}{e && !pode && ag?.grava && <><Botao n="edit" dica={tr("Cor e lembretes")} onClick={editar} /><Botao n="delete" dica={tr("Tirar da minha agenda")} onClick={excluir} /></>}
+        <div className="cartao-acoes">{i.tarefa && <><Botao n="edit" dica={tr("Editar tarefa")} onClick={() => editarTarefa(i.tarefa!)} /><Botao n="delete" dica={tr("Excluir tarefa")} onClick={() => { fechar(); excluirTarefa(i.tarefa!, avisar); }} /></>}{e && pode && <><Botao n="edit" dica={tr("Editar evento")} onClick={editar} /><Botao n="delete" dica={tr("Excluir evento")} onClick={excluir} /></>}{e && !pode && ag?.grava && <><Botao n="edit" dica={tr("Cor e lembretes")} onClick={editar} /><Botao n="delete" dica={tr("Tirar da minha agenda")} onClick={excluir} /></>}
           {e && <Menu alinhar="direita" botao={(abrir) => <Botao n="more_vert" dica={tr("Mais opções")} onClick={abrir} />}>{(f) => <><button type="button" role="menuitem" className="menu-item" onClick={() => { f(); duplicar(); }}><Icone n="content_copy" />{tr("Duplicar")}</button>
             <button type="button" role="menuitem" className="menu-item" onClick={async () => { f(); await copiar([i.titulo, quandoTexto(i), e.local, e.link].filter(Boolean).join("\n")); avisar(tr("Dados do evento copiados.")); }}><Icone n="link" />{tr("Copiar os dados do evento")}</button></>}</Menu>}
           <Botao n="close" dica={tr("Fechar")} onClick={fechar} /></div>
-        <div className="cartao-titulo"><i style={{ background: i.cor }} /><div><h2 className={e?.cancelado ? "riscado" : ""}>{i.titulo}</h2><p>{quandoTexto(i)}</p>{e?.repete && <p className="fraco">{textoDaRegra(e.repete, i.ini)}</p>}{e?.cancelado && <p className="erro">{tr("Cancelado pelo organizador")}</p>}{i.nota && <p className="fraco">{i.nota}</p>}</div></div>
+        <div className="cartao-titulo"><i style={{ background: i.cor }} /><div><h2 className={e?.cancelado ? "riscado" : ""}>{i.titulo}</h2><p>{quandoTexto(i)}</p>{(e?.repete || i.tarefa?.repete) && <p className="fraco">{textoDaRegra(e?.repete || i.tarefa!.repete, i.ini)}</p>}{e?.cancelado && <p className="erro">{tr("Cancelado pelo organizador")}</p>}{i.nota && <p className="fraco">{i.nota}</p>}</div></div>
         {e?.link && linha("videocam", <a className="cheio" href={e.link} target="_blank" rel="noopener noreferrer">{tr("Entrar na reunião")}</a>)}
         {e?.local && linha("location_on", <ComLinks t={e.local} />)}
         {e && e.convidados.length > 0 && linha("group", <Convidados cs={e.convidados} />)}
@@ -93,10 +94,12 @@ function Cartao({ i, onde, agendas, fechar, editar, excluir, duplicar, responder
         {e && e.lembretes.length > 0 && linha("notifications", e.lembretes.map((l, n) => <div key={n}>{textoLembrete(l, e.diaInteiro)}</div>))}
         {e && (e.privado || e.livre && !e.diaInteiro) && linha(e.privado ? "lock" : "event_available", [e.privado && tr("Particular"), e.livre && tr("Livre")].filter(Boolean).join(" · "))}
         {i.tarefa?.notas && linha("notes", <div className="cartao-descricao"><ComLinks t={i.tarefa.notas} /></div>)}
-        {i.tarefa && linha("task_alt", <a className="elo" href="#tarefas" onClick={fechar}>{tr("Ver todas as tarefas")}</a>)}
+        {i.tarefa?.prazo && linha("target", tr`Prazo: ${dataLonga(deIso(i.tarefa.prazo))}`)}
+        {i.pendentes && <ul className="pendentes">{i.pendentes.map((t) => <li key={t.agenda + t.id}><button type="button" className="redondo" aria-label={tr`Concluir “${t.titulo}”`} onClick={() => concluir(t, avisar)}><Icone n="radio_button_unchecked" /></button><button type="button" className="pendente" onClick={() => editarTarefa(t)}><strong>{t.titulo}</strong><small>{dataLonga(venceEm(t)!)}</small></button></li>)}</ul>}
+        {(i.tarefa || i.pendentes) && linha("task_alt", <a className="elo" href="#tarefas" onClick={fechar}>{tr("Ver todas as tarefas")}</a>)}
         {ag && linha("event", <>{ag.nome}{ag.alheia && <small className="fraco"> · {ag.deFora ? tr("agenda de fora, só para ver") : tr("agenda de outra pessoa")}</small>}</>)}
       </div>
-      {i.tarefa && <div className="cartao-pe"><span className="empurra" /><button type="button" className="texto" onClick={async () => { fechar(); try { await mudarTarefa(i.tarefa!, { feita: !i.tarefa!.feita }); if (!i.tarefa!.feita) avisar(tr("Tarefa concluída.")); } catch (x) { avisar((x as Error).message); } }}>{i.tarefa.feita ? tr("Marcar como não concluída") : tr("Marcar como concluída")}</button></div>}
+      {i.tarefa && !i.futura && <div className="cartao-pe"><span className="empurra" /><button type="button" className="texto" onClick={() => { fechar(); concluir(i.tarefa!, avisar); }}>{i.tarefa.feita ? tr("Marcar como não concluída") : tr("Marcar como concluída")}</button></div>}
       {e && !e.meu && e.resposta && !e.cancelado && ag?.grava && <div className="cartao-pe"><span>{tr("Você vai?")}</span><Respostas atual={e.resposta} responder={responder} /></div>}
     </Balao>
   );
@@ -165,7 +168,7 @@ export function Lembretes({ ls, dia, mudar }: { ls: Lembrete[]; dia: boolean; mu
   );
 }
 
-function Personalizar({ regra, ini, dia, fechar, usar }: { regra: string; ini: Date; dia: boolean; fechar: () => void; usar: (r: string) => void }) {
+export function Personalizar({ regra, ini, dia, fechar, usar }: { regra: string; ini: Date; dia: boolean; fechar: () => void; usar: (r: string) => void }) {
   const [r, setR] = useState<Regra>(() => { const x = regra ? lerRegra(regra) : { ...lerRegra("FREQ=WEEKLY"), dias: [DIAS[ini.getDay()]] }; return x.freq === "WEEKLY" && !x.dias.length ? { ...x, dias: [DIAS[ini.getDay()]] } : x; });
   const m = (x: Partial<Regra>) => setR({ ...r, ...x }), fim = r.vezes ? "vezes" : r.ate ? "ate" : "nunca";
   return (
@@ -185,7 +188,12 @@ function Personalizar({ regra, ini, dia, fechar, usar }: { regra: string; ini: D
 
 const FUSOS: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf("timeZone"); } catch { return [FUSO_LOCAL]; } })();
 
-function Editar({ inicial, antes, cheia, agendas, eu, pref, fechar, salvar }: { cheia?: boolean; pref: PrefAgenda; inicial: Rascunho; antes?: EventoAgenda; agendas: AgendaInfo[]; eu: string; fechar: () => void; salvar: (r: Rascunho) => Promise<string> }) {
+/** Ao criar, a mesma janela serve para um evento ou uma tarefa. */
+export function EventoOuTarefa({ atual, trocar }: { atual: "evento" | "tarefa"; trocar: () => void }) {
+  return <div className="ed-tipo" role="tablist">{([["evento", tr("Evento")], ["tarefa", tr("Tarefa")]] as const).map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={atual === k} onClick={() => { if (k !== atual) trocar(); }}>{n}</button>)}</div>;
+}
+
+function Editar({ inicial, antes, cheia, agendas, eu, pref, fechar, salvar, tarefa }: { tarefa?: (x: Rascunho) => void; cheia?: boolean; pref: PrefAgenda; inicial: Rascunho; antes?: EventoAgenda; agendas: AgendaInfo[]; eu: string; fechar: () => void; salvar: (r: Rascunho) => Promise<string> }) {
   const [x, setX] = useState(inicial), [tudo, setTudo] = useState(!!antes || !!cheia), [aba, setAba] = useState<"detalhes" | "horario">("detalhes"), [verFuso, setVerFuso] = useState(false), [descartar, setDescartar] = useState(false), versao = useContext(Versao), [erro, setErro] = useState(""), [indo, setIndo] = useState(false), [propria, setPropria] = useState(false);
   const m = (y: Partial<Rascunho>) => { setErro(""); setX((v) => ({ ...v, ...y })); }, [ini, fim] = limites(x), dur = +fim - +ini, ag = agendas.find((a) => a.id === x.agenda);
   const por = (i: Date, f: Date) => m(quando(i, f, x.diaInteiro));
@@ -194,9 +202,8 @@ function Editar({ inicial, antes, cheia, agendas, eu, pref, fechar, salvar }: { 
     if (v) m({ ...quando(inicioDoDia(ini), mais(inicioDoDia(new Date(Math.max(+ini, +fim - 1))), 1), true), livre: true, lembretes: x.lembretes === inicial.lembretes ? pref.lembretesDia : x.lembretes });
     else { const i = noDia(ini, minutosDe(new Date()) - minutosDe(new Date()) % 60 + 60); m({ ...quando(i, new Date(+i + 36e5), false), livre: false, lembretes: x.lembretes === pref.lembretesDia ? pref.lembretes : x.lembretes }); }
   };
-  const prontas = useMemo(() => [...new Set(["", "FREQ=DAILY", `FREQ=WEEKLY;BYDAY=${DIAS[ini.getDay()]}`, `FREQ=MONTHLY;BYMONTHDAY=${ini.getDate()}`, `FREQ=MONTHLY;BYDAY=${posicao(ini)}${DIAS[ini.getDay()]}`, "FREQ=YEARLY", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", x.repete])], [+inicioDoDia(ini), x.repete]); // eslint-disable-line
-  // A repetição simples segue o dia escolhido.
-  useEffect(() => { setX((v) => { if (!v.repete || antes) return v; const r = lerRegra(v.repete); return (r.freq === "WEEKLY" && r.dias.length === 1) || r.freq === "MONTHLY" ? { ...v, repete: escreverRegra({ ...r, dias: r.freq === "WEEKLY" ? [DIAS[ini.getDay()]] : r.dias }, ini, v.diaInteiro) } : v; }); }, [+inicioDoDia(ini)]); // eslint-disable-line
+  const prontas = useMemo(() => repeticoesProntas(ini, x.repete), [+inicioDoDia(ini), x.repete]); // eslint-disable-line
+  useEffect(() => { if (!antes) setX((v) => { const repete = seguirDia(v.repete, ini, v.diaInteiro); return repete === v.repete ? v : { ...v, repete }; }); }, [+inicioDoDia(ini)]); // eslint-disable-line
   const linha = (icone: string, c: ReactNode, classe = "") => <div className={"ed-linha " + classe}><Icone n={icone} /><div>{c}</div></div>;
   const mudou = JSON.stringify(x) !== JSON.stringify(inicial), convida = x.convidados.some((c) => c.email !== eu), gravaveis = agendas.filter((a) => a.grava);
 
@@ -263,6 +270,7 @@ function Editar({ inicial, antes, cheia, agendas, eu, pref, fechar, salvar }: { 
           <Rodape versao={versao} />
         </> : <>
           {titulo}
+          {tarefa && <EventoOuTarefa atual="evento" trocar={() => tarefa(x)} />}
           <div className="ed-rolagem">
             {linha("schedule", <><div className="ed-quando">{datas}</div><div className="ed-quando">{repete}</div></>)}
             {linha("group", <><Convidar cs={x.convidados} mudar={(convidados) => m({ convidados })} eu={eu} />{convida && !x.diaInteiro && <button type="button" className="texto ver-horarios" onClick={() => { setAba("horario"); setTudo(true); }}><Icone n="schedule" t={18} />{tr("Ver os horários dos convidados")}</button>}</>)}
@@ -344,7 +352,7 @@ const limpo = (e: EventoAgenda): Rascunho => { const { id: _i, uid: _u, instanci
 
 /** Abrir, criar, mudar e excluir, iguais no painel e na agenda inteira. */
 export function useAcoesDaAgenda({ pref, eu, agendas, avisar }: { pref: Preferencias; eu: string; agendas?: AgendaInfo[]; avisar: Avisar }) {
-  const [aberto, setAberto] = useState<{ i: Item; onde: DOMRect }>(), [edita, setEdita] = useState<{ r: Rascunho; antes?: EventoAgenda; cheia?: boolean }>(), [pergunta, setPergunta] = useState<Pergunta>(), [aviso, setAviso] = useState<Aviso>(), [sair, setSair] = useState<EventoAgenda>();
+  const [aberto, setAberto] = useState<{ i: Item; onde: DOMRect }>(), [edita, setEdita] = useState<{ r: Rascunho; antes?: EventoAgenda; cheia?: boolean }>(), [pergunta, setPergunta] = useState<Pergunta>(), [aviso, setAviso] = useState<Aviso>(), [sair, setSair] = useState<EventoAgenda>(), [tarefa, setTarefa] = useState<{ inicial?: NovaTarefa; antes?: Tarefa; r?: Rascunho }>();
   const podeMudar = (i: Item) => !!i.ev && i.ev.meu && !!agendas?.find((a) => a.id === i.agenda)?.grava;
   const perguntar = (p: Omit<Pergunta, "ok" | "nao">) => new Promise<Escopo | undefined>((ok) => setPergunta({ ...p, ok: (x) => { setPergunta(undefined); ok(x); }, nao: () => { setPergunta(undefined); ok(undefined); } }));
   const qual = (e: EventoAgenda, excluir: boolean, regra = false, agenda = false, mais?: Partial<Pergunta>) => (!e.repete || !e.instancia ? Promise.resolve<Escopo | undefined>("todas") : perguntar({ excluir, regra, agenda, ...mais }));
@@ -394,8 +402,9 @@ export function useAcoesDaAgenda({ pref, eu, agendas, avisar }: { pref: Preferen
   };
   const janelas = (
     <>
-      {aberto && <Cartao i={aberto.i} onde={aberto.onde} agendas={agendas ?? []} pode={podeMudar(aberto.i)} avisar={avisar} fechar={() => setAberto(undefined)} excluir={() => excluir(aberto.i.ev!)} responder={(r) => responder(aberto.i.ev!, r)} editar={() => { const e = aberto.i.ev!; setAberto(undefined); setEdita({ r: limpo(e), antes: e }); }} duplicar={() => { const e = aberto.i.ev!; setAberto(undefined); setEdita({ cheia: true, r: { ...limpo(e), repete: "", agenda: podeMudar(aberto.i) ? e.agenda : PRINCIPAL, convidados: e.convidados.filter((c) => !c.organizador).map((c) => ({ ...c, resposta: "" })) } }); }} />}
-      {edita && edita.antes && !edita.antes.meu ? <EditarMinha inicial={edita.r} agendas={agendas ?? []} fechar={() => setEdita(undefined)} salvar={salvar} /> : edita && <Editar pref={pref.agenda} inicial={edita.r} antes={edita.antes} cheia={edita.cheia} agendas={agendas ?? []} eu={eu} fechar={() => setEdita(undefined)} salvar={salvar} />}
+      {aberto && <Cartao i={aberto.i} onde={aberto.onde} agendas={agendas ?? []} pode={podeMudar(aberto.i)} avisar={avisar} editarTarefa={(antes) => { setAberto(undefined); setTarefa({ antes }); }} fechar={() => setAberto(undefined)} excluir={() => excluir(aberto.i.ev!)} responder={(r) => responder(aberto.i.ev!, r)} editar={() => { const e = aberto.i.ev!; setAberto(undefined); setEdita({ r: limpo(e), antes: e }); }} duplicar={() => { const e = aberto.i.ev!; setAberto(undefined); setEdita({ cheia: true, r: { ...limpo(e), repete: "", agenda: podeMudar(aberto.i) ? e.agenda : PRINCIPAL, convidados: e.convidados.filter((c) => !c.organizador).map((c) => ({ ...c, resposta: "" })) } }); }} />}
+      {edita && edita.antes && !edita.antes.meu ? <EditarMinha inicial={edita.r} agendas={agendas ?? []} fechar={() => setEdita(undefined)} salvar={salvar} /> : edita && <Editar pref={pref.agenda} inicial={edita.r} antes={edita.antes} cheia={edita.cheia} agendas={agendas ?? []} eu={eu} fechar={() => setEdita(undefined)} salvar={salvar} tarefa={edita.antes || edita.cheia ? undefined : (r) => { const [i] = limites(r); setEdita(undefined); setTarefa({ r, inicial: { titulo: r.titulo, notas: r.descricao, vence: r.diaInteiro ? iso(i) : i.toISOString().replace(".000", "") } }); }} />}
+      {tarefa && <JanelaTarefa inicial={tarefa.inicial} antes={tarefa.antes} avisar={avisar} fechar={() => setTarefa(undefined)} evento={tarefa.r && ((t) => { const r = tarefa.r!; setTarefa(undefined); setEdita({ r: { ...r, titulo: t.titulo, descricao: t.notas ?? "" } }); })} />}
       {pergunta && <QualDeles p={pergunta} />}
       {aviso && <AvisarConvidados a={aviso} />}
       {sair && <Dialogo titulo={tr("Tirar da sua agenda?")} fechar={() => setSair(undefined)}><p>{tr`${sair.convidados.find((c) => c.organizador)?.nome || sair.convidados.find((c) => c.organizador)?.email || tr("Quem organiza")} recebe um e-mail dizendo que você não vai.`}</p>

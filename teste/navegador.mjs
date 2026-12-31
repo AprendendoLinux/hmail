@@ -50,7 +50,7 @@ async function mesa() {
 
   await p.getByLabel("Pesquisar e-mail").fill("extrato"); await p.keyboard.press("Enter");
   await p.getByText("Resultados para").waitFor(); await linha(p, "Seu extrato").waitFor(); ok("busca", (await p.locator(".linha").count()) === 1);
-  await p.goBack(); await linha(p, "Relatório diário").first().waitFor();
+  await p.goBack(); await p.getByText("Resultados para").waitFor({ state: "detached" }); await p.locator(".linha").nth(5).waitFor();
   await p.getByRole("button", { name: "Mais antigas" }).click(); await p.getByText(/^51–/).waitFor(); ok("segunda página", true);
   await p.goBack();
 

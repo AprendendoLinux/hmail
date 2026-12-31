@@ -37,6 +37,7 @@ type Agenda struct {
 	Grava  bool   `json:"grava"`
 	Alheia bool   `json:"alheia"` // de um colega, assinada no SOGo, ou de fora
 	DeFora bool   `json:"deFora"` // lida de um endereço da internet
+	Lista  bool   `json:"lista"`  // criada só para tarefas
 }
 
 // Servico guarda a conexão HTTP com o SOGo, comum a todas as contas.
@@ -203,6 +204,7 @@ func (c *Cliente) Agendas(ctx context.Context) ([]Agenda, error) {
 				continue
 			}
 			a := Agenda{ID: ultimo(x.Href), Nome: p.Prop.Nome, Marca: p.Prop.CTag, Alheia: !strings.EqualFold(ultimo(p.Prop.Dono), c.email)}
+			a.Lista = !a.Alheia && strings.HasPrefix(a.ID, DasListas)
 			if k := reCor.FindString(p.Prop.Cor); k != "" && !strings.EqualFold(k, "#AAAAAA") { // o cinza é o de quem nunca escolheu
 				a.Cor = strings.ToLower(k)
 			}
@@ -241,10 +243,13 @@ func conferirAgenda(nome, cor string) error {
 }
 
 func (c *Cliente) CriarAgenda(ctx context.Context, nome, cor string) (string, error) {
+	return c.criarAgenda(ctx, novoUID(), nome, cor)
+}
+
+func (c *Cliente) criarAgenda(ctx context.Context, id, nome, cor string) (string, error) {
 	if err := conferirAgenda(nome, cor); err != nil {
 		return "", err
 	}
-	id := novoUID()
 	cam, _ := c.caminho(id, "")
 	r, err := c.pedir(ctx, "MKCALENDAR", cam, `<?xml version="1.0" encoding="utf-8"?><c:mkcalendar xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><set><prop><displayname>`+seguro(nome)+`</displayname></prop></set></c:mkcalendar>`)
 	if err == nil {

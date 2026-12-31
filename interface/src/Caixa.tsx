@@ -28,7 +28,7 @@ import { esquecerAgenda, refazerAgenda } from "./agenda";
 import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
 import { tr, local, trServidor, usarIdioma } from "./idioma";
 
-const Tarefas = lazy(() => import("./Tarefas")), Lembretes = lazy(() => import("./Lembretes"));
+const Tarefas = lazy(() => import("./Tarefas")), AreaTarefas = lazy(() => import("./AreaTarefas")), Lembretes = lazy(() => import("./Lembretes"));
 const Agenda = lazy(() => import("./Agenda")), PainelAgenda = lazy(() => import("./Agenda").then((m) => ({ default: m.PainelAgenda })));
 
 export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
@@ -287,6 +287,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       avisar(cs.length === 1 ? tr("Tarefa criada.") : tr`${Math.min(25, cs.length)} tarefas criadas.`, undefined, { acao: { texto: tr("Ver tarefas"), ir: () => { if (celular) location.hash = "#tarefas"; else { setRapidas(false); setLado("tarefas"); } } } });
     } catch (e) { avisar((e as Error).message); }
   };
+  const painelAgenda = comPainel && !comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><PainelAgenda pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>;
   const trilho = <>
     {comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><Tarefas pref={pref} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
     <nav className="trilho" aria-label={tr("Aplicativos")}>
@@ -310,13 +311,16 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   );
   return (
     <Escrever value={escrever}><ParaTarefas value={paraTarefas}>
-    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas || comPainel ? " com-rapidas" : "") + (rota.tela === "agenda" ? " na-agenda" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
+    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas || comPainel ? " com-rapidas" : "") + (rota.tela === "agenda" || rota.tela === "tarefas" ? " na-agenda" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
       <Fundo visual={visual} />
       {faixas && <div className="faixas">{encaminhando}{feriasAgora(pref.ferias) && <FaixaFerias encerrar={async () => { try { await api("PUT", "/ferias", { ...pref.ferias, ativa: false }); setPref((x) => ({ ...x, ferias: { ...x.ferias, ativa: false } })); avisar(tr("Resposta automática desativada.")); } catch (e) { avisar((e as Error).message); } }} />}</div>}
       <Visor />
       {rota.tela === "agenda" ? (
         <Suspense fallback={<div className="carregando" />}><Agenda rota={rota} pref={pref} mudarPref={mudarPref} eu={eu} avisar={avisar} alternar={alternar} gaveta={gaveta} rodape={rodape} trilho={trilho} conta={menuConta} veu={<div className="veu" onClick={() => setGaveta(false)} />}
           marca={<a href="#agenda" aria-label={tr("Hmail, ir para a agenda de hoje")}><Marca /></a>} /></Suspense>
+      ) : rota.tela === "tarefas" ? (
+        <Suspense fallback={<div className="carregando" />}><AreaTarefas estrela={rota.estrela} pref={pref} mudarPref={mudarPref} avisar={avisar} alternar={alternar} gaveta={gaveta} rodape={rodape} trilho={<>{painelAgenda}{trilho}</>} conta={menuConta} veu={<div className="veu" onClick={() => setGaveta(false)} />}
+          marca={<a href="#entrada" aria-label={tr("Hmail, ir para a Caixa de entrada")}><Marca /></a>} /></Suspense>
       ) : <>
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica={tr("Menu principal")} onClick={alternar} t={24} /><a href="#entrada" aria-label={tr("Hmail, ir para a Caixa de entrada")}><Marca /></a></div>
@@ -329,7 +333,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
         <div className="veu" onClick={() => setGaveta(false)} />
         <Lateral lista={pref.lista} pastas={pastas} visao={correio && !correio.busca ? correio.visao : ""} contatos={rota.tela === "contatos"} avisar={avisar} estreita={recolhida && !gaveta && !arrastando} />
         <main className={"painel" + (divisao ? " dividido " + divisao : "")}>
-          {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "tarefas" ? <Suspense fallback={<div className="carregando" />}><Tarefas pref={pref} avisar={avisar} /></Suspense> : rota.tela === "configuracoes" ? (
+          {rota.tela === "contatos" ? <Contatos avisar={avisar} /> : rota.tela === "configuracoes" ? (
             <Configuracoes rodape={rodape} mudouEncaminhar={(encaminha) => setConta((x) => ({ ...x, encaminha }))} feriasSalvas={(ferias) => setPref((x) => ({ ...x, ferias }))} escolherTema={() => setTemas(true)} aba={rota.aba} pref={pref} mudarPref={mudarPref} conta={conta} verAtalhos={() => setAjuda(true)} pastas={pastas} avisar={avisar} abrirPainel={setPainel} versao={versaoFiltros} />
           ) : correio && (
             <>
@@ -353,14 +357,14 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
           {!divisao && rota.tela !== "configuracoes" && rodape}
         </main>
         {rapidas && !celular && <Rapidas pref={pref} mudarPref={mudarPref} fechar={() => setRapidas(false)} mudarTema={mudarTema} verTemas={() => setTemas(true)} />}
-        {comPainel && !comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><PainelAgenda pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
+        {painelAgenda}
         {trilho}
       </div>
       </>}
       {aviso && (
         <div className="aviso-pe" role="status" key={aviso.n}>
           <span>{aviso.texto}</span>
-          {aviso.desfazer && <button type="button" onClick={desfazer}>{tr("Desfazer")}</button>}
+          {aviso.desfazer && <button type="button" className="desfazer" onClick={desfazer}>{tr("Desfazer")}</button>}
           {aviso.acao && <button type="button" onClick={() => { aviso.acao!.ir(); setAviso(undefined); }}>{aviso.acao.texto}</button>}
           <Botao n="close" dica={tr("Fechar")} onClick={() => setAviso(undefined)} />
         </div>

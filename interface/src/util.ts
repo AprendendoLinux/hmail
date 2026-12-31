@@ -56,7 +56,7 @@ export const nomesPapel: Record<string, string> = {
 export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];
 
-export type Rota = { tela: "correio"; visao: string; busca: string; pagina: number; conversa: number } | { tela: "contatos" } | { tela: "tarefas" } | RotaAgenda | { tela: "configuracoes"; aba: Aba };
+export type Rota = { tela: "correio"; visao: string; busca: string; pagina: number; conversa: number } | { tela: "contatos" } | { tela: "tarefas"; estrela: boolean } | RotaAgenda | { tela: "configuracoes"; aba: Aba };
 export type Aba = "geral" | "marcadores" | "caixa" | "perfil" | "seguranca" | "filtros" | "encaminhar" | "agenda" | "temas";
 const ABAS: Aba[] = ["geral", "marcadores", "caixa", "perfil", "seguranca", "filtros", "encaminhar", "agenda", "temas"];
 /** Quando há mudanças por salvar, quem cuida delas recebe o endereço de destino em vez de a tela trocar. */
@@ -66,7 +66,7 @@ export function lerRota(): Rota {
   const [caminho, q] = location.hash.slice(1).split("?");
   const p = caminho.split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   if (p[0] === "agenda") return p[1] === "busca" ? { tela: "agenda", visao: "", data: "", busca: p[2] ?? "" } : { tela: "agenda", visao: (["dia", "4dias", "semana", "mes", "ano", "lista"] as const).find((v) => v === p[1]) ?? "", data: p[2] ?? "", busca: "" };
-  if (p[0] === "tarefas") return { tela: "tarefas" };
+  if (p[0] === "tarefas") return { tela: "tarefas", estrela: p[1] === "estrela" };
   if (p[0] === "contatos") return { tela: "contatos" };
   if (p[0] === "configuracoes") return { tela: "configuracoes", aba: ABAS.find((a) => a === p[1]) ?? "geral" };
   const pagina = Math.max(1, Number(new URLSearchParams(q).get("p")) || 1);

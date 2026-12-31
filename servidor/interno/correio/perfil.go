@@ -59,6 +59,7 @@ type AgendaPref struct {
 	Lembretes    []LembretePadrao  `json:"lembretes"`    // de um evento novo
 	LembretesDia []LembretePadrao  `json:"lembretesDia"` // de um evento novo de dia inteiro
 	Ocultas      []string          `json:"ocultas"`      // as agendas desmarcadas
+	Listas       []string          `json:"listas"`       // a ordem das listas de tarefas; as outras vêm depois
 	Cores        map[string]string `json:"cores"`        // das agendas que não guardam a cor no mailcow
 	Convites     string            `json:"convites"`     // entram na agenda sozinhos: todos | conhecidos | nunca
 }
@@ -71,16 +72,16 @@ type LembretePadrao struct {
 var reCorHex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 func agendaPadrao() AgendaPref {
-	return AgendaPref{Visao: "semana", FimDeSemana: true, Recusados: true, Duracao: 60, Lembretes: []LembretePadrao{{"aviso", 30}}, LembretesDia: []LembretePadrao{}, Ocultas: []string{}, Cores: map[string]string{}, Convites: "conhecidos"}
+	return AgendaPref{Visao: "semana", FimDeSemana: true, Recusados: true, Duracao: 60, Lembretes: []LembretePadrao{{"aviso", 30}}, LembretesDia: []LembretePadrao{}, Ocultas: []string{}, Listas: []string{}, Cores: map[string]string{}, Convites: "conhecidos"}
 }
 
 func (a AgendaPref) conferir() error {
 	ok := slices.Contains([]string{"dia", "4dias", "semana", "mes", "ano", "lista"}, a.Visao) && slices.Contains([]int{0, 1, 6}, a.Semana) && slices.Contains([]int{15, 30, 45, 60, 90, 120}, a.Duracao) &&
-		slices.Contains([]string{"todos", "conhecidos", "nunca"}, a.Convites) && len(a.Lembretes) <= 5 && len(a.LembretesDia) <= 5 && len(a.Ocultas) <= 300 && len(a.Cores) <= 300
+		slices.Contains([]string{"todos", "conhecidos", "nunca"}, a.Convites) && len(a.Lembretes) <= 5 && len(a.LembretesDia) <= 5 && len(a.Ocultas) <= 300 && len(a.Listas) <= 300 && len(a.Cores) <= 300
 	for _, l := range slices.Concat(a.Lembretes, a.LembretesDia) {
 		ok = ok && (l.Tipo == "aviso" || l.Tipo == "email") && l.Minutos >= -1440 && l.Minutos <= 40320
 	}
-	for _, o := range a.Ocultas {
+	for _, o := range slices.Concat(a.Ocultas, a.Listas) {
 		ok = ok && len(o) <= 300
 	}
 	for k, v := range a.Cores {

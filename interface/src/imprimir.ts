@@ -34,6 +34,13 @@ export async function imprimir(...a: Parameters<typeof montarImpressao>) {
   return imprimirDocumento(await montarImpressao(...a));
 }
 
+/** Uma lista de tarefas no papel, com um quadradinho para marcar à caneta. */
+export function imprimirTarefas(nome: string, linhas: { titulo: string; notas: string; quando: string; feita: boolean; parte: boolean }[]) {
+  return imprimirDocumento(`<!doctype html><html lang="${idioma}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>Hmail - ${escapar(nome)}</title>`
+    + "<style>@page{margin:14mm 12mm}body{margin:0;font:13px/1.5 Arial,Helvetica,sans-serif;color:#222;background:#fff}h1{font-size:20px;font-weight:400;margin:0 0 12px;overflow-wrap:anywhere}ul{list-style:none;margin:0;padding:0}li{position:relative;padding:8px 0 8px 28px;border-top:1px solid #ddd;break-inside:avoid;overflow-wrap:anywhere}li::before{content:'';position:absolute;left:2px;top:11px;width:12px;height:12px;border:1px solid #555;border-radius:50%}.parte{margin-left:28px}.feita{text-decoration:line-through;color:#666}.feita::before{background:#777}p{margin:2px 0 0;white-space:pre-wrap;color:#555;font-size:12px}</style></head>"
+    + `<body><h1>${escapar(nome)}</h1><ul>${linhas.map((l) => `<li class="${l.feita ? "feita " : ""}${l.parte ? "parte" : ""}">${escapar(l.titulo)}${l.notas ? `<p>${escapar(l.notas)}</p>` : ""}${l.quando ? `<p>${escapar(l.quando)}</p>` : ""}</li>`).join("")}</ul></body></html>`);
+}
+
 /** Imprime uma página HTML inteira, sem sair do Hmail. */
 export async function imprimirDocumento(doc: string) {
   const f = document.createElement("iframe"), titulo = document.title;

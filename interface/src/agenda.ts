@@ -4,7 +4,7 @@ import { feriados } from "./feriados";
 import { ingles, local, tr } from "./idioma";
 import { temHora, useTarefas, venceEm, type Tarefa } from "./tarefas";
 
-export interface AgendaInfo { id: string; nome: string; cor: string; grava: boolean; alheia: boolean; deFora?: boolean }
+export interface AgendaInfo { id: string; nome: string; cor: string; grava: boolean; alheia: boolean; deFora?: boolean; lista?: boolean }
 export interface Lembrete { tipo: "aviso" | "email"; minutos: number }
 export type Resposta = "" | "sim" | "nao" | "talvez";
 export interface Convidado { nome: string; email: string; resposta: Resposta; opcional: boolean; organizador: boolean }
@@ -13,14 +13,14 @@ export interface EventoAgenda {
   repete: string; cor: string; livre: boolean; privado: boolean; lembretes: Lembrete[]; convidados: Convidado[]; resposta: Resposta | "pendente"; cancelado: boolean; meu: boolean; excecao: boolean;
 }
 export type Visao = "dia" | "4dias" | "semana" | "mes" | "ano" | "lista";
-export interface PrefAgenda { visao: Visao; semana: 0 | 1 | 6; fimDeSemana: boolean; recusados: boolean; duracao: number; lembretes: Lembrete[]; lembretesDia: Lembrete[]; ocultas: string[]; cores: Record<string, string>; convites: "todos" | "conhecidos" | "nunca" }
+export interface PrefAgenda { visao: Visao; semana: 0 | 1 | 6; fimDeSemana: boolean; recusados: boolean; duracao: number; lembretes: Lembrete[]; lembretesDia: Lembrete[]; ocultas: string[]; listas?: string[]; cores: Record<string, string>; convites: "todos" | "conhecidos" | "nunca" }
 export type Escopo = "esta" | "seguintes" | "todas";
 
 /** O que as telas desenham: um evento, um feriado ou um aniversário. No dia inteiro, `fim` é a meia-noite depois do último dia. */
-export interface Item { chave: string; titulo: string; ini: Date; fim: Date; dia: boolean; cor: string; tipo: "evento" | "feriado" | "aniversario" | "tarefa"; agenda: string; ev?: EventoAgenda; tarefa?: Tarefa; nota?: string }
+export interface Item { chave: string; titulo: string; ini: Date; fim: Date; dia: boolean; cor: string; tipo: "evento" | "feriado" | "aniversario" | "tarefa" | "pendentes"; agenda: string; ev?: EventoAgenda; tarefa?: Tarefa; futura?: boolean; pendentes?: Tarefa[]; nota?: string }
 
 export const FUSO_LOCAL = Intl.DateTimeFormat().resolvedOptions().timeZone;
-export const PRINCIPAL = "personal", FERIADOS = "feriados", ANIVERSARIOS = "aniversarios", TAREFAS = "tarefas";
+export const PRINCIPAL = "personal", FERIADOS = "feriados", ANIVERSARIOS = "aniversarios", TAREFAS = "tarefas", CONCLUIDAS = "tarefas-concluidas";
 /** Cores de um evento. */
 export const CORES_EVENTO: [string, string, string][] = [["tomate", tr("Tomate"), "#d50000"], ["flamingo", tr("Flamingo"), "#e67c73"], ["tangerina", tr("Tangerina"), "#f4511e"], ["banana", tr("Banana"), "#f6bf26"], ["salvia", tr("Sálvia"), "#33b679"], ["manjericao", tr("Manjericão"), "#0b8043"],
   ["pavao", tr("Pavão"), "#039be5"], ["mirtilo", tr("Mirtilo"), "#3f51b5"], ["lavanda", tr("Lavanda"), "#7986cb"], ["uva", tr("Uva"), "#8e24aa"], ["grafite", tr("Grafite"), "#616161"]];
@@ -130,7 +130,7 @@ export const corFeriados = (p: PrefAgenda) => p.cores[FERIADOS] ?? "#0b8043", co
 export function useAgendas(pref: Preferencias, eu: string) {
   const s = useEstado();
   useEffect(() => { if (!s.agendas) lerAgendas(); }, []); // eslint-disable-line
-  return useMemo(() => s.agendas?.map((a) => vestir(a, pref, eu)), [s.agendas, pref, eu]);
+  return useMemo(() => s.agendas?.filter((a) => !a.lista).map((a) => vestir(a, pref, eu)), [s.agendas, pref, eu]); // as listas de tarefas ficam nas tarefas
 }
 
 export function useItens(de: Date, ate: Date, pref: Preferencias, eu: string) {
@@ -158,9 +158,14 @@ export function useItens(de: Date, ate: Date, pref: Preferencias, eu: string) {
         if (d >= inicioDoDia(de) && d < ate && (m[1] === "--" || anos >= 0)) r.set(`n${a}${c.id}`, { chave: `n${a}${c.id}`, titulo: tr`Aniversário de ${c.nome}`, ini: d, fim: mais(d, 1), dia: true, cor: corAniversarios(p), tipo: "aniversario", agenda: ANIVERSARIOS, nota: anos > 0 ? (anos === 1 ? tr("Completa 1 ano") : tr`Completa ${anos} anos`) : undefined });
       }
     }
-    if (comTarefas) for (const t of tarefas ?? []) {
-      const d = venceEm(t); if (!d || d < inicioDoDia(de) || d >= ate) continue;
-      r.set("t" + t.id, { chave: "t" + t.id, titulo: t.titulo, ini: d, fim: temHora(t) ? new Date(+d + 18e5) : mais(d, 1), dia: !temHora(t), cor: corTarefas(p), tipo: "tarefa", agenda: TAREFAS, tarefa: t, nota: t.feita ? tr("Concluída") : undefined });
+    const hoje = inicioDoDia(new Date()), daAgenda = comTarefas ? (tarefas ?? []).filter((t) => !t.feita || !p.ocultas.includes(CONCLUIDAS)) : [];
+    const pendentes = daAgenda.filter((t) => { const d = venceEm(t); return !t.feita && d && d < hoje && d >= mais(hoje, -365); });
+    if (pendentes.length && hoje >= inicioDoDia(de) && hoje < ate) r.set("pendentes", { chave: "pendentes", titulo: pendentes.length === 1 ? tr("1 tarefa pendente") : tr`${pendentes.length} tarefas pendentes`, ini: hoje, fim: mais(hoje, 1), dia: true, cor: corTarefas(p), tipo: "pendentes", agenda: TAREFAS, pendentes });
+    for (const t of daAgenda) if (t.prazo && t.prazo !== t.vence) { const d = deIso(t.prazo); if (d >= inicioDoDia(de) && d < ate) r.set("p" + t.id, { chave: "p" + t.id, titulo: tr`Prazo: ${t.titulo}`, ini: d, fim: mais(d, 1), dia: true, cor: corTarefas(p), tipo: "tarefa", agenda: TAREFAS, tarefa: t, nota: t.feita ? tr("Concluída") : undefined }); }
+    // De uma tarefa que se repete, só a primeira data pode ser concluída; as outras ainda virão.
+    for (const t of daAgenda) for (const [n, vence] of [t.vence, ...(t.proximas ?? [])].entries()) {
+      const d = venceEm({ vence }); if (!d || d < inicioDoDia(de) || d >= ate) continue;
+      r.set(`t${t.id}/${n}`, { chave: `t${t.id}/${n}`, titulo: t.titulo, ini: d, fim: temHora(t) ? new Date(+d + 18e5) : mais(d, 1), dia: !temHora(t), cor: corTarefas(p), tipo: "tarefa", agenda: TAREFAS, tarefa: t, futura: n > 0, nota: t.feita ? tr("Concluída") : undefined });
     }
     return [...r.values()].sort((a, b) => Number(b.dia) - Number(a.dia) || +a.ini - +b.ini || +b.fim - +a.fim || a.titulo.localeCompare(b.titulo));
   }, [s, chaves, pref, eu, +de, +ate, comAniversario, comTarefas, tarefas]); // eslint-disable-line

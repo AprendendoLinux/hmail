@@ -105,7 +105,7 @@ func (c *Conta) Agir(ctx context.Context, ids []int64, individual bool, acao, vi
 // recriada por outro programa, a conexão aberta continua presa à antiga: repete numa nova.
 func (c *Conta) operar(ctx context.Context, f func(*operacao) error) error {
 	err := c.umaOperacao(ctx, f)
-	if sumiu(err) {
+	if presa(err) {
 		c.uso.renovar()
 		err = c.umaOperacao(ctx, f)
 	}

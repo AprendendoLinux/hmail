@@ -1205,6 +1205,8 @@ const en: Record<string, string> = {
   "abrindo a pasta {0}: {1}": "opening the folder {0}: {1}",
   "o servidor não tem UIDPLUS; nada foi apagado": "the server doesn't have UIDPLUS; nothing was deleted",
   "o servidor não tem MOVE": "the server doesn't have MOVE",
+  "o servidor não copiou as mensagens vazias": "the server didn't copy the empty messages",
+  "a pasta foi recriada durante a conferência": "the folder was recreated during the check",
   "conexão de avisos caiu": "the notification connection dropped",
   "lendo a mensagem: {0}": "reading the message: {0}",
   "o endereço {0} não está mais entre os seus. Escolha outro no campo “De”": "the address {0} is no longer one of yours. Choose another in the “From” field",

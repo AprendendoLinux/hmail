@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.25.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.25.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](site/publico/img/entrada.webp)
 
@@ -158,6 +158,8 @@ A busca entende operadores em português ou inglês: `de:`, `para:`, `cc:`, `ass
 
 Cada pasta e marcador, menos a Caixa de entrada, tem os filtros acima da lista (pessoa, período, tipo de anexo e não lidas), e a caixa de pesquisa mostra onde a pessoa está, como `em:enviados`.
 
+Se uma pasta for apagada e recriada com o mesmo nome, mesmo por outro programa, o Hmail confere se a busca por texto do mailcow acha todas as mensagens dela e conserta as que ficaram de fora.
+
 Um filtro é uma busca mais o que fazer com as mensagens que chegarem. Ele vira um script Sieve chamado `hmail` na caixa da pessoa:
 
 - Funciona com o Hmail fechado e vale para o Outlook e o celular.
@@ -211,6 +213,7 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/dicas.mjs MOTOR [0,1,2,3]` | Passa o mouse em todos os botões e confere que nenhuma dica sai da tela |
 | `teste/janelas.mjs MOTOR` | Janelas de contato e de evento, em várias larguras: nada cria barra de rolagem ao passar o mouse ou digitar |
 | `python3 teste/notas.py` | Notas: limpeza do texto, acesso, duas pessoas ao mesmo tempo, imagens, versões e lembretes. **Apaga as notas de bruno, dora e fabio.** Com `preparar`, só apaga |
+| `python3 teste/indice.py` | Busca por texto em pastas apagadas, recriadas e renomeadas: o que o Hmail evita, o que conserta e o que não toca. **Usa e apaga a caixa fts@empresa-a.test** |
 | `teste/notas.mjs MOTOR [partes]` | O mesmo pela interface (antes: `notas.py preparar`). Partes: `painel,tela,lista,mais,rede` |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
@@ -277,7 +280,6 @@ Relatos de problema e pull requests são bem-vindos, em português ou inglês.
 
 - A `go-imap` v2 ainda é beta; a versão está travada no `go.mod`.
 - A busca não lê o conteúdo dos anexos, só os nomes.
-- Se uma pasta for apagada e recriada com o mesmo nome, o índice de texto do mailcow pode ignorar parte das mensagens dela. `doveadm fts rescan -u CAIXA` resolve.
 - Não há recursos de IA.
 - As notificações dependem de uma aba aberta e não aparecem no Android.
 - O Desfazer de uma exclusão recoloca a conversa na entrada com os marcadores em todas as mensagens dela.

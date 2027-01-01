@@ -103,6 +103,14 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 		if err != nil {
 			return err
 		}
+		if mudouLista {
+			for nome := range conhecidas {
+				if pastas[nome] == nil { // apagada ou renomeada: o nome pode voltar
+					c.trocarConexoes(s)
+					break
+				}
+			}
+		}
 		mudou := mudouLista
 		// A caixa de entrada vem primeiro: é o que a pessoa está esperando ver.
 		slices.SortStableFunc(lista, func(a, b *imap.ListData) int {
@@ -175,6 +183,13 @@ func (c *Conta) rodadaVigiada(ctx context.Context, vigia *time.Timer) error {
 		}
 		return nil
 	})
+}
+
+// presa diz se a recusa pode ser só desta conexão, que ainda vê uma pasta que foi apagada e recriada.
+// O Dovecot responde de dois jeitos: que a pasta sumiu ou "erro interno".
+func presa(err error) bool {
+	var e *imap.Error
+	return sumiu(err) || errors.As(err, &e) && e.Code == imap.ResponseCodeServerBug
 }
 
 // sumiu diz se o servidor recusou porque a pasta não existe mais.
@@ -352,6 +367,7 @@ func (c *Conta) sincronizarPasta(ctx context.Context, s *sessaoIMAP, p *pasta, p
 		var err error
 		if p.uidvalidity != 0 { // numa pasta nova, as cópias que já existem são das ações feitas aqui
 			c.log.Warn("a pasta foi recriada no servidor; refazendo", "pasta", p.caminho)
+			c.trocarConexoes(s)
 			_, err = c.g.BD.ExecContext(ctx, `DELETE FROM copias WHERE pasta_id = ?`, p.id)
 			clear(conhecidas)
 		}

@@ -37,6 +37,7 @@ const (
 	intervaloRonda = 60 * time.Second // conferência geral, caso um aviso se perca
 	folgaNova      = 5 * time.Minute  // mais velha que isso, não vale uma notificação
 	rondaEmUso     = 20 * time.Second // a mesma, com alguém de olho na tela
+	idadeSinc      = 5 * time.Minute  // quando o Dovecot refaz o índice da lista de pastas, a conexão já aberta vê a lista antiga para sempre
 )
 
 // Gerente mantém uma Conta viva por caixa em uso.
@@ -122,6 +123,9 @@ type Conta struct {
 	limpeza   int                      // hora da última limpeza: anexos temporários e o que venceu na lixeira e no spam
 	enderecos atomic.Pointer[[]string] // os da própria pessoa; ver Enderecos
 	lote      atomic.Bool              // há um filtro sendo aplicado às mensagens antigas
+
+	conferencia atomic.Bool         // há uma conferência da busca em andamento; ver indice.go
+	repouso     map[int64]time.Time // pastas que deram erro na conferência; só ela usa
 }
 
 // Preparar deixa o gerente pronto para uso.
@@ -267,6 +271,9 @@ func (c *Conta) rodar(ctx context.Context) {
 				c.log.Warn("a escuta de avisos silenciou; religando")
 				cli.Close()
 			}
+		}
+		if err == nil && !c.conferencia.Swap(true) {
+			wg.Go(func() { c.conferirIndices(ctx) })
 		}
 		pedida = false
 		prox := intervaloRonda
@@ -428,6 +435,7 @@ func (c *Conta) escutar(ctx context.Context) {
 			return // a rodada de sincronização cuida da senha recusada
 		}
 		c.log.Warn("escuta de avisos caiu; reconectando", "erro", err)
+		go c.sinc.renovar() // o que derrubou uma pode ter deixado a outra com a lista de pastas antiga
 		select {
 		case <-ctx.Done():
 		case <-time.After(5 * time.Second):

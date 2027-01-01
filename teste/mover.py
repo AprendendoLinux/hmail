@@ -114,7 +114,7 @@ acao("entrada", [c], "lixeira"); out.select("INBOX"); u = procurar(out, "MESSAGE
 out.select("Trash"); out.uid("COPY", procurar(out, "MESSAGE-ID", f"<{x}1@teste.hmail>")[0], "Clientes"); esperar(lambda: "Clientes" in (chips("Obra", "todos") or []))
 acao("entrada", [c], "lixeira"); ok("cópia que outro programa deixou num marcador não é apagada ao restaurar", onde(x + "1") == ["Clientes", "INBOX"], onde(x + "1"))
 
-out.select("INBOX"); out.delete("Backup"); out.create("Backup"); esperar(lambda: "Backup" in pastas()); M["Backup"] = pastas()["Backup"]["id"]
+out.select("INBOX"); out.delete("Backup"); out.create("Backup"); out = imap(EU); esperar(lambda: "Backup" in pastas()); M["Backup"] = pastas()["Backup"]["id"]
 d = acao("mover", [c], "entrada", M["Backup"]); ok("marcador apagado e recriado no Outlook aceita mensagens na hora", "Backup" in onde(x + "1"), onde(x + "1")); desfazer(d)
 ok("e o desfazer funciona nele", "INBOX" in onde(x + "1") and "Backup" not in onde(x + "1"), onde(x + "1"))
 

@@ -25,6 +25,7 @@ type Tarefa struct {
 	Feita    bool   `json:"feita"`
 	FeitaEm  string `json:"feitaEm"`
 	Conversa string `json:"conversa"` // a marca da conversa de onde ela veio
+	Nota     string `json:"nota"`     // a nota de que ela é o lembrete
 	Criada   string `json:"criada"`
 
 	UID      string   `json:"uid"`
@@ -42,6 +43,7 @@ const (
 	ordem  = "X-HMAIL-ORDEM"
 	desde  = "X-HMAIL-ESTRELA"
 	prazo  = "X-HMAIL-PRAZO"
+	daNota = "X-HMAIL-NOTA"
 )
 
 // DasListas começa o nome interno das agendas criadas só para guardar tarefas. O celular e o SOGo as
@@ -69,7 +71,10 @@ func (c *Cliente) ApagarLista(ctx context.Context, id string) error {
 
 const corDasListas = "#4285f4"
 
-var reOrigem = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var (
+	reOrigem = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	reNota   = regexp.MustCompile(`^[0-9A-Za-z]{16}$`)
+)
 
 func tarefaDe(cal *Cal) *ical.Component {
 	for _, c := range cal.Children {
@@ -96,7 +101,7 @@ func lerTarefa(g Guardado, fuso *time.Location) (Tarefa, bool) {
 		}
 		return ""
 	}
-	t := Tarefa{ID: g.ID, Agenda: g.Agenda, Titulo: texto(c.Props, ical.PropSummary), Notas: texto(c.Props, ical.PropDescription), Vence: hora(ical.PropDue), Conversa: texto(c.Props, origem), FeitaEm: hora(ical.PropCompleted)}
+	t := Tarefa{ID: g.ID, Agenda: g.Agenda, Titulo: texto(c.Props, ical.PropSummary), Notas: texto(c.Props, ical.PropDescription), Vence: hora(ical.PropDue), Conversa: texto(c.Props, origem), Nota: texto(c.Props, daNota), FeitaEm: hora(ical.PropCompleted)}
 	t.Criada = cmp.Or(hora(ical.PropCreated), hora(ical.PropDateTimeStamp))
 	if p := c.Props.Get(ical.PropDue); p != nil {
 		t.Fuso = p.Params.Get(ical.PropTimezoneID)
@@ -220,6 +225,9 @@ func (t Tarefa) aplicar(c *ical.Component) error {
 	porTexto(c.Props, ical.PropDescription, t.Notas)
 	if reOrigem.MatchString(t.Conversa) {
 		c.Props.Set(&ical.Prop{Name: origem, Params: ical.Params{}, Value: t.Conversa})
+	}
+	if reNota.MatchString(t.Nota) {
+		c.Props.Set(&ical.Prop{Name: daNota, Params: ical.Params{}, Value: t.Nota})
 	}
 	c.Props.Del(ical.PropDue)
 	c.Props.Del(ical.PropDuration)

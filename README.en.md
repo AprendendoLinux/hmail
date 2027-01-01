@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.24.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.25.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -21,6 +21,8 @@ A new webmail, designed for mailcow. It runs in a separate container and talks t
 ![Calendar](site/publico/img/en/agenda.webp)
 
 ![Tasks](site/publico/img/en/tarefas.webp)
+
+![Notes](site/publico/img/en/notas.webp)
 
 ![Security](site/publico/img/en/seguranca.webp)
 
@@ -35,7 +37,7 @@ The code, its comments, the tests and the server log are in Brazilian Portuguese
 | Server | `servidor/` (Go) | Sign-in by domain, synchronization, actions, sending, contacts and image proxy |
 | Filters | mailcow (Sieve) | Each person's rules, stored and run by mailcow itself |
 | Interface | `interface/` (React + TypeScript) | Everything the person sees; it is embedded in the server |
-| Index | MySQL | Headers, conversations, label colors and profiles (name, photo, signatures, security email), two-step verification and passkeys, the queue of scheduled messages and the panel settings. If it is deleted, the messages are rebuilt from mailcow; the rest is lost |
+| Index | MySQL | Headers, conversations, label colors and profiles (name, photo, signatures, security email), two-step verification and passkeys, the notes, the queue of scheduled messages and the panel settings. If it is deleted, the messages are rebuilt from mailcow; the rest is lost |
 
 - **Label = IMAP folder.** A message with two labels has a copy in two folders; Hmail shows only one and keeps read, star and deletion the same in all of them. It also appears in Outlook and on the phone.
 - **Nothing is lost when archiving:** the last copy is never deleted, it goes to `Archive`. Before deleting a copy, Hmail checks on the server that another one exists.
@@ -102,6 +104,15 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
   - Bookings go to the *Appointments* calendar, which Hmail creates and shares only with the mailbox that sends its codes. The main calendar isn't shared, and no password is stored. Turning off the last page ends the sharing.
   - It needs the sender set in the panel. If its mailbox was created by Hmail, DAV access is turned on automatically; otherwise, turn it on in mailcow.
   - The data of whoever booked is deleted from Hmail 90 days after the appointment. The event stays in the calendar.
+
+## Notes
+
+- **In the panel or in full screen:** formatted text, lists with items inside items, colors, backgrounds, images, drawings, their own labels, pinning, archiving, search with filters and keyboard shortcuts. Each note is saved as you type.
+- **Where they live:** in Hmail's MySQL, because mailcow has no place to keep notes. They are part of the database backup and don't show up in other programs.
+- **Reminders:** they are mailcow tasks (CalDAV), so they also show up on your calendar and phone.
+- **Sharing:** only between accounts of the domains Hmail serves. Whoever receives a note can change it; color, labels, reminder and archive belong to each person. Changes made at the same time to different items of a list are merged. Each person can refuse notes from others.
+- **Images:** they are re-encoded on the server on arrival and only open for the people in the note. Up to 20 per note and 300 MB per account.
+- **Going back:** the last 50 versions of each note. The trash deletes for good after 7 days.
 
 ## Account security
 

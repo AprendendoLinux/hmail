@@ -29,6 +29,7 @@ import (
 	"hmail/interno/correio"
 	"hmail/interno/filtros"
 	"hmail/interno/mailcow"
+	"hmail/interno/notas"
 	"hmail/interno/protecao"
 	"hmail/interno/sessao"
 )
@@ -163,6 +164,7 @@ func (a *API) Rotas() http.Handler {
 	m.HandleFunc("PUT /api/ferias", a.logado(a.gravarFerias))
 	a.rotasEncaminhar(m)
 	a.rotasAgenda(m)
+	a.rotasNotas(m)
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {
 		x, err := a.sv().Filtros.Listar(p.s.Email, p.s.Senha)
 		return ou(w, x, err)
@@ -556,7 +558,7 @@ func (a *API) responderErro(w http.ResponseWriter, err error) {
 	var es erroStatus
 	var ef filtros.ErrPedido
 	switch {
-	case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado), errors.Is(err, agenda.ErrNaoAchado):
+	case errors.Is(err, correio.ErrNaoAchada), errors.Is(err, contatos.ErrNaoAchado), errors.Is(err, agenda.ErrNaoAchado), errors.Is(err, notas.ErrNaoAchada):
 		falhar(w, http.StatusNotFound, err.Error())
 	case errors.As(err, &ef):
 		falhar(w, http.StatusBadRequest, ef.Error())

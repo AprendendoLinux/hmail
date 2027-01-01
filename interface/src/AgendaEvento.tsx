@@ -127,7 +127,8 @@ export function EscolherHora({ v, mudar, desde, rotulo }: { v: number; mudar: (m
   );
 }
 
-export function Convidar({ cs, mudar, eu }: { cs: Convidado[]; mudar: (c: Convidado[]) => void; eu: string }) {
+/** `rotulo`: com outro nome no campo, serve para escolher pessoas fora da agenda, e ninguém é opcional. */
+export function Convidar({ cs, mudar, eu, rotulo }: { cs: Convidado[]; mudar: (c: Convidado[]) => void; eu: string; rotulo?: string }) {
   const pessoas = usePessoas(true, true), [t, setT] = useState(""), [n, setN] = useState(0), q = sem(t.trim());
   const por = (es: { nome: string; email: string }[]) => {
     const novos = es.filter((x) => emailValido(x.email) && x.email.toLowerCase() !== eu && !cs.some((c) => c.email === x.email.toLowerCase()));
@@ -138,13 +139,13 @@ export function Convidar({ cs, mudar, eu }: { cs: Convidado[]; mudar: (c: Convid
   const sug = q ? pessoas.filter((p) => !cs.some((c) => c.email === p.email) && p.email !== eu && (sem(p.nome).split(/\s+/).some((w) => w.startsWith(q)) || p.email.startsWith(q))).slice(0, 6) : [];
   return (
     <div className="convidar">
-      <div className="campo"><input value={t} placeholder={tr("Adicionar convidados")} aria-label={tr("Adicionar convidados")} role="combobox" aria-expanded={sug.length > 0} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => { setT(e.target.value); setN(0); }} onBlur={() => { if (emailValido(t.trim())) por(lerEnderecos(t)); }}
+      <div className="campo"><input value={t} placeholder={rotulo ?? tr("Adicionar convidados")} aria-label={rotulo ?? tr("Adicionar convidados")} role="combobox" aria-expanded={sug.length > 0} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => { setT(e.target.value); setN(0); }} onBlur={() => { if (emailValido(t.trim())) por(lerEnderecos(t)); }}
         onPaste={(e) => { const c = e.clipboardData.getData("text"); if (/[,;\n]/.test(c.trim())) { e.preventDefault(); por(lerEnderecos(c)); } }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === "," || e.key === ";") { if (e.key !== "Enter" || t.trim()) e.preventDefault(); if (t.trim()) por(sug[n] && !emailValido(t.trim()) ? [sug[n]] : lerEnderecos(t)); } else if (sug.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setN((n + (e.key === "ArrowDown" ? 1 : sug.length - 1)) % sug.length); } }} /></div>
       {sug.length > 0 && <ul className="sugestoes" role="listbox">{sug.map((p, k) => <li key={p.email} role="option" aria-selected={k === n} onPointerDown={(e) => { e.preventDefault(); por([p]); }}><Avatar nome={p.nome} email={p.email} t={32} /><span><strong>{p.nome || p.email}</strong>{p.nome && <small>{p.email}</small>}</span></li>)}</ul>}
       {cs.length > 0 && <ul className="convidar-lista">{cs.map((c) => (
         <li key={c.email} title={c.email}><Avatar nome={c.nome} email={c.email} t={28} /><span>{c.nome || c.email}{(c.organizador || c.opcional) && <small>{c.organizador ? tr("Organizador") : tr("Opcional")}</small>}</span>
-          {!c.organizador && <><Botao n="person" dica={c.opcional ? tr("Marcar como obrigatório") : tr("Marcar como opcional")} t={18} className={c.opcional ? "fraco" : ""} onClick={() => mudar(cs.map((x) => (x === c ? { ...x, opcional: !x.opcional } : x)))} /><Botao n="close" dica={tr("Remover")} t={18} onClick={() => mudar(cs.filter((x) => x !== c))} /></>}</li>))}</ul>}
+          {!c.organizador && <>{!rotulo && <Botao n="person" dica={c.opcional ? tr("Marcar como obrigatório") : tr("Marcar como opcional")} t={18} className={c.opcional ? "fraco" : ""} onClick={() => mudar(cs.map((x) => (x === c ? { ...x, opcional: !x.opcional } : x)))} />}<Botao n="close" dica={tr("Remover")} t={18} onClick={() => mudar(cs.filter((x) => x !== c))} /></>}</li>))}</ul>}
     </div>
   );
 }

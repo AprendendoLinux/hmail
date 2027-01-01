@@ -8,23 +8,25 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.24.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.25.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
-![Caixa de entrada](imagens/entrada.png)
+![Caixa de entrada](site/publico/img/entrada.webp)
 
-![Escrever](imagens/escrever.png)
+![Escrever](site/publico/img/escrever.webp)
 
-![Conversa com anexo](imagens/responder.png)
+![Conversa com anexo](site/publico/img/conversa.webp)
 
-![Tema escuro](imagens/escuro.png)
+![Tema escuro](site/publico/img/tema-escuro.webp)
 
 ![Agenda](site/publico/img/agenda.webp)
 
 ![Tarefas](site/publico/img/tarefas.webp)
 
+![Notas](site/publico/img/notas.webp)
+
 ![Segurança](site/publico/img/seguranca.webp)
 
-![Painel do administrador](imagens/painel.png)
+![Painel do administrador](site/publico/img/painel-servidor.webp)
 
 ## Como funciona
 
@@ -33,7 +35,7 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 | Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, envio, contatos e proxy de imagens |
 | Filtros | mailcow (Sieve) | Regras de cada pessoa, guardadas e executadas pelo próprio mailcow |
 | Interface | `interface/` (React + TypeScript) | Tudo o que a pessoa vê; vai embutida no servidor |
-| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a verificação em duas etapas e as chaves de acesso, a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
+| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a verificação em duas etapas e as chaves de acesso, as notas, a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
 
 - **Marcador = pasta IMAP.** Uma mensagem com dois marcadores tem cópia em duas pastas; o Hmail mostra uma só e mantém lida, estrela e exclusão iguais em todas. Aparece também no Outlook e no celular.
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
@@ -103,6 +105,15 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
   - Os horários entram na agenda *Agendamentos*, que o Hmail cria e compartilha só com a caixa que manda os códigos dele. A agenda principal não é compartilhada, e nenhuma senha é guardada. Ao desativar a última página, o compartilhamento acaba.
   - Precisa do remetente definido no painel. Se a caixa dele foi criada pelo Hmail, o acesso DAV é ligado sozinho; se não, ligue no mailcow.
   - Os dados de quem marcou são apagados do Hmail 90 dias depois do horário. O evento fica na agenda.
+
+## Notas
+
+- **No painel ou em tela cheia:** texto formatado, listas com itens dentro de itens, cores, fundos, imagens, desenhos, marcadores próprios, fixar, arquivar, pesquisa com filtros e atalhos do teclado. Cada nota é gravada enquanto se escreve.
+- **Onde ficam:** no MySQL do Hmail, porque o mailcow não tem onde guardar notas. Entram na cópia do banco e não aparecem em outros programas.
+- **Lembretes:** são tarefas do mailcow (CalDAV), então aparecem também na agenda e no celular.
+- **Compartilhar:** só entre contas dos domínios que o Hmail atende. Quem recebe pode mudar a nota; cor, marcadores, lembrete e arquivo são de cada um. Mudanças feitas ao mesmo tempo em itens diferentes de uma lista são somadas. Cada pessoa pode recusar notas dos outros.
+- **Imagens:** são refeitas no servidor ao chegar e só abrem para quem participa da nota. Até 20 por nota e 300 MB por conta.
+- **Voltar atrás:** as últimas 50 versões de cada nota. A lixeira apaga de vez depois de 7 dias.
 
 ## Segurança da conta
 
@@ -197,7 +208,10 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/seguranca.mjs MOTOR [partes]` | O mesmo pela interface, mais as chaves de acesso, com um autenticador virtual no Chromium. Partes: `etapas,chaves,aparencia` |
 | `python3 teste/painel.py` | Segurança, perfil e recuperação de senha dos administradores. Cria e apaga os próprios administradores. Usa nilo2 e nair2. `preparar` e `apagar` servem a `painel.mjs` |
 | `teste/painel.mjs MOTOR [partes]` | O mesmo pela interface. Partes: `perfil,etapas,chaves,recuperar` |
-| `teste/dicas.mjs MOTOR com` | Passa o mouse em todos os botões e confere que nenhuma dica cria barra de rolagem |
+| `teste/dicas.mjs MOTOR [0,1,2,3]` | Passa o mouse em todos os botões e confere que nenhuma dica sai da tela |
+| `teste/janelas.mjs MOTOR` | Janelas de contato e de evento, em várias larguras: nada cria barra de rolagem ao passar o mouse ou digitar |
+| `python3 teste/notas.py` | Notas: limpeza do texto, acesso, duas pessoas ao mesmo tempo, imagens, versões e lembretes. **Apaga as notas de bruno, dora e fabio.** Com `preparar`, só apaga |
+| `teste/notas.mjs MOTOR [partes]` | O mesmo pela interface (antes: `notas.py preparar`). Partes: `painel,tela,lista,mais,rede` |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
 | `teste/admin.mjs MOTOR [partes]` | O painel, a notificação e o som pela interface. Partes: `painel,celular,notificacao`. O início do arquivo explica o código |

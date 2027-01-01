@@ -1,0 +1,31 @@
+// Nenhuma janela pode ganhar barra de rolagem ao passar o mouse, dar o foco ou digitar: node teste/janelas.mjs MOTOR
+// Mede a cada passo todos os elementos que rolam. Usa bruno e não grava nada.
+import * as pw from "playwright";
+const nav = process.argv[2] ?? "chromium", b = await pw[nav].launch(); let falhas = 0, vistas = 0;
+const ok = (n, c, x = "") => { if (!c) falhas++; console.log(`${c ? "  ok   " : "  FALHOU "}${n} ${c ? "" : x}`); };
+const LONGO = "Maria Aparecida dos Santos Albuquerque de Vasconcelos e Silva Figueiredo", RAIZ = "http://127.0.0.1:20000/";
+const sobras = (p) => p.evaluate(() => { const r = []; for (const x of document.querySelectorAll("html, dialog[open], dialog[open] *")) { const s = getComputedStyle(x), raiz = x === document.documentElement; if (/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName) || !raiz && !/auto|scroll/.test(s.overflowX + s.overflowY)) continue; const a = x.scrollWidth - x.clientWidth, v = x.scrollHeight - x.clientHeight; if (x.closest("[role=listbox]")) continue; if (a > 0) r.push(`${raiz ? "html" : x.className || x.tagName} ↔ ${a}`); if (v > 0) r.push(`${raiz ? "html" : x.className || x.tagName} ↕`); } return r; });
+for (const [w, h] of [[1366, 768], [1000, 660], [390, 800]]) {
+  const p = await (await b.newContext({ viewport: { width: w, height: h }, locale: "pt-BR" })).newPage(); p.setDefaultTimeout(9000); const erros = []; p.on("pageerror", (e) => erros.push(e.message));
+  await p.goto(RAIZ); await p.fill("#usuario", "bruno"); await p.fill("#senha", process.env.SENHA); await p.keyboard.press("Enter"); await p.locator(".linha, .vazio").first().waitFor(); await p.evaluate(() => fetch("/api/seguranca/depois", { method: "POST", headers: { "X-Hmail": "1" } }));
+  /** Passa por tudo o que há na janela: o mouse, o foco e o texto comprido. */
+  const percorrer = async (nome) => {
+    const d = p.locator("dialog[open]").last(); await d.waitFor(); await p.waitForTimeout(250); const antes = new Set((await sobras(p)).filter((x) => !x.includes("↔"))), ruins = new Set((await sobras(p)).filter((x) => x.includes("↔")));
+    const conferir = async (o) => { vistas++; for (const s of await sobras(p)) if (s.includes("↔") || !antes.has(s)) ruins.add(`${o}: ${s}`); };
+    for (const c of await d.locator('input:visible:not([type=checkbox]):not([type=date]):not([type=time]), textarea:visible').all()) { const pessoas = /convidad/i.test((await c.getAttribute("aria-label") ?? "") + (await c.getAttribute("placeholder") ?? "")); if (pessoas) continue; await c.click(); await c.fill(/tel/.test(await c.getAttribute("type") ?? "") ? "+55 11 95555-0142 ramal 1234 5678 9012 3456 7890 1234" : /email/.test(await c.getAttribute("type") ?? "") ? "um.endereco.muito.comprido.mesmo.para.caber.no.campo@departamento.empresa-bem-longa.test" : LONGO + " " + LONGO).catch(() => {}); await conferir("digitando em " + (await c.getAttribute("aria-label") ?? await c.getAttribute("id") ?? "campo")); }
+    antes.clear(); for (const s of await sobras(p)) if (!s.includes("↔")) antes.add(s); // o texto comprido pode fazer a janela rolar para baixo
+    for (const e of await d.locator("[data-dica]:visible").all()) { const n = await e.getAttribute("data-dica"); await e.hover({ force: true, timeout: 1500 }).catch(() => {}); await p.waitForTimeout(520); await conferir(`dica “${n}”`); const q = await p.evaluate(() => { const r = document.querySelector(".dica:popover-open")?.getBoundingClientRect(); return r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }); if (!q) ruins.add(`dica “${n}” não apareceu inteira`); }
+    for (let i = 0; i < 14; i++) { await p.keyboard.press("Tab"); } await conferir("com o teclado");
+    ok(`${w}x${h} ${nome}`, !ruins.size, [...ruins].join("\n      "));
+  };
+  await p.goto(RAIZ + "#contatos"); await p.getByRole("button", { name: /Criar contato/ }).first().click(); await percorrer("criar contato");
+  await p.locator("dialog[open]").getByRole("button", { name: /^Mais um: e-mail/i }).click(); await percorrer("criar contato, com dois e-mails"); await p.locator("dialog[open]").getByRole("button", { name: "Cancelar" }).click();
+  await p.goto(RAIZ + "#agenda/semana"); await p.locator(".tela-agenda").waitFor(); if (w < 600) await p.locator(".botao-escrever").click(); else { await p.locator(".lateral-agenda .escrever").click(); } await p.getByRole("menuitem", { name: "Evento" }).click({ timeout: 1500 }).catch(() => {});
+  const c = p.locator("dialog[open]").getByPlaceholder("Adicionar convidados"); await c.waitFor(); for (const x of ["dora@empresa-a.test", "um.endereco.muito.comprido.mesmo.para.caber@departamento.empresa-bem-longa.test"]) { await c.fill(x); await c.press("Enter"); } await percorrer("criar evento, com convidados");
+  await p.locator("dialog[open]").getByRole("button", { name: "Cancelar" }).click().catch(() => {}); await p.getByRole("button", { name: /Descartar|Sair sem/ }).click({ timeout: 800 }).catch(() => {});
+  // O botão que surge sob o mouse parado, com uma dica mais comprida.
+  await p.goto(RAIZ + "#contatos"); await p.getByRole("button", { name: /Criar contato/ }).first().click(); const d = p.locator("dialog[open]"); await d.getByRole("button", { name: /^Mais um: e-mail/i }).click(); await d.getByRole("button", { name: "Remover" }).click(); await p.waitForTimeout(700); ok(`${w}x${h} tirar um e-mail com o mouse parado`, !(await sobras(p)).some((x) => x.includes("↔")), (await sobras(p)).join()); await d.getByRole("button", { name: "Cancelar" }).click();
+  for (const x of w > 820 ? [w, 1060, 960, 880, 830] : [w, 340]) for (const t of ["entrada", "contatos", "tarefas", "agenda/semana", "agenda/mes", "notas", "configuracoes"]) { await p.setViewportSize({ width: x, height: h }); await p.goto(RAIZ + "#" + t); await p.waitForTimeout(260); const s = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (s > 0) ok(`${x} px em ${t}`, false, `sobram ${s} px`); } await p.setViewportSize({ width: w, height: h });
+  ok(`${w}x${h} sem erros na página`, !erros.length, erros.join(" | ")); await p.context().close();
+}
+await b.close(); console.log(`${vistas} medidas; falhas: ${falhas}`); process.exit(falhas || !vistas ? 1 : 0);

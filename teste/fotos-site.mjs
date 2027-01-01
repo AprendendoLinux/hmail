@@ -1,5 +1,5 @@
 // Telas do site, em site/publico/img. Antes: teste/demonstracao.py e a instalação de teste/instalacao.py.
-// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, seguranca, temas, agenda, lado, recursos, escrita, celular, carta.
+// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, seguranca, temas, agenda, lado, notas, recursos, escrita, celular, carta.
 import { chromium } from "playwright";
 import fs from "node:fs";
 const [saida, etapa] = process.argv.slice(2), { URL: U, SENHA, CODIGO, CHAVE } = process.env, PAINEL = "demonstracao-2026";
@@ -64,6 +64,12 @@ if (etapa === "agenda") {
   const p = await pagina(1200, 710, { timezoneId: "America/Sao_Paulo" }); await entrar(p); await p.clock.setFixedTime(new Date("2027-01-05T10:20:00-03:00"));
   await p.goto(U + "/#agenda/semana/2027-01-05"); await p.reload(); await p.getByText(em("Colar o tampo", "Glue the top")).first().waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(1500); await p.locator(".ev", { hasText: em("Voo para", "Flight to") }).first().evaluate((x) => { let r = x.parentElement; while (r.scrollHeight <= r.clientHeight + 5 || getComputedStyle(r).overflowY === "visible") r = r.parentElement; r.scrollTop -= r.getBoundingClientRect().top - x.getBoundingClientRect().top + 14; }); await p.foto("agenda");
   await p.setViewportSize({ width: 1440, height: 852 }); await p.goto(U + "/#tarefas"); await p.locator(".tarefa").nth(8).waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(800); await p.foto("tarefas");
+}
+
+if (etapa === "notas") {
+  const p = await pagina(1440, 852); await entrar(p); await p.goto(U + "/#notas"); await p.locator(".nt-nota").nth(7).waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(800); await p.foto("notas");
+  await p.goto(U + "/#entrada"); await p.locator(".linha", { hasText: em("Mesa de jantar", "Dining table") }).locator(".linha-link").click(); await p.locator(".mensagem").nth(2).waitFor(); await p.locator(".trilho").getByRole("button", { name: g("Notas") }).click();
+  await p.locator(".nt-painel .nt-nota h3", { hasText: em("Mesa do Rafael", "Rafael's table") }).click(); await p.locator(".nt-painel .nt-editor").waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(1200); await p.foto("nota-painel"); await p.locator(".nt-painel .nt-fechar").click();
 }
 
 // Os painéis ao lado dos e-mails: a pessoa da conversa e a linha de criar tarefa.

@@ -143,7 +143,7 @@ export function Aparelhos({ avisar }: { avisar: (t: string) => void }) {
   return (
     <Linha t={tr("Onde você entrou no Hmail")}>
       <ul className="itens">{as.map((a) => { const d = descreverAparelho(a.navegador); return (
-        <li key={a.id}><Icone n={d.movel ? "phone" : "computer"} /><div><strong>{d.nome}</strong><p>{a.este ? tr("Este aparelho") : tr("Usado em ") + dataCompleta(a.visto)}</p></div>{!a.este && <span className="elos"><button type="button" className="elo" onClick={() => sair(a.id)}>{tr("Desconectar")}</button></span>}</li>); })}</ul>
+        <li key={a.id}><Icone n={d.movel ? "mobile" : "computer"} /><div><strong>{d.nome}</strong><p>{a.este ? tr("Este aparelho") : tr("Usado em ") + dataCompleta(a.visto)}</p></div>{!a.este && <span className="elos"><button type="button" className="elo" onClick={() => sair(a.id)}>{tr("Desconectar")}</button></span>}</li>); })}</ul>
       {as.length > 1 && <button type="button" className="elo" onClick={() => sair()}>{tr("Desconectar todos os outros")}</button>}
     </Linha>
   );

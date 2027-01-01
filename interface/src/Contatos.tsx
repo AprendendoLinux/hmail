@@ -5,7 +5,7 @@ import { esquecerPessoas } from "./Destinatarios";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
 import { local, tr } from "./idioma";
 
-const novo: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "", aniversario: "" };
+export const NOVO: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "", aniversario: "" };
 
 export function Contatos({ avisar }: { avisar: (t: string) => void }) {
   const { nova } = useEscrever();
@@ -23,12 +23,12 @@ export function Contatos({ avisar }: { avisar: (t: string) => void }) {
       outros.filter((p) => !tem.has(p.email) && n(p.nome + " " + p.email).includes(n(filtro))).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email))];
   }, [cs, outros, filtro]);
   const esquecer = (p: Pessoa) => api("DELETE", "/contatos/outros", { email: p.email }).then(carregar);
-  const juntar = async (p: Pessoa) => { try { await api("POST", "/contatos", { ...novo, nome: p.nome || p.email.split("@")[0], emails: [p.email], telefones: [] }); await esquecer(p); avisar(tr("Adicionado aos contatos.")); } catch (e) { avisar((e as Error).message); } };
+  const juntar = async (p: Pessoa) => { try { await api("POST", "/contatos", { ...NOVO, nome: p.nome || p.email.split("@")[0], emails: [p.email], telefones: [] }); await esquecer(p); avisar(tr("Adicionado aos contatos.")); } catch (e) { avisar((e as Error).message); } };
   return (
     <div className="contatos">
       <div className="barra"><h1>{tr("Contatos")}{cs ? ` (${cs.length})` : ""}</h1><span className="espaco" />
         <input type="text" className="filtro" aria-label={tr("Filtrar contatos")} placeholder={tr("Filtrar")} value={filtro} onChange={(e) => setFiltro(e.target.value)} />
-        <button type="button" className="cheio" onClick={() => setEdita(novo)}><Icone n="person_add" /><span className="so-mesa">{tr("Criar contato")}</span></button></div>
+        <button type="button" className="cheio" onClick={() => setEdita(NOVO)}><Icone n="person_add" /><span className="so-mesa">{tr("Criar contato")}</span></button></div>
       {erro ? <div className="vazio"><p>{erro}</p><button type="button" className="texto" onClick={carregar}>{tr("Tentar de novo")}</button></div>
         : !vistos ? <div className="carregando" aria-label={tr("Carregando")} />
         : !vistos.length ? <p className="vazio">{filtro ? tr("Nenhum contato encontrado.") : tr("Nenhum contato ainda. Os contatos daqui são os mesmos do celular.")}</p>
@@ -46,7 +46,7 @@ export function Contatos({ avisar }: { avisar: (t: string) => void }) {
             <Botao n="person_add" dica={tr("Adicionar aos contatos")} onClick={() => juntar(p)} />
             <Botao n="delete" dica={tr("Excluir de Outros contatos")} onClick={() => esquecer(p).then(() => avisar(tr("Excluído de Outros contatos.")), (e) => avisar(e.message))} />
           </li>))}</ul></section>}
-      {edita && <Editar c={edita} fechar={() => setEdita(undefined)} salvo={(t) => { setEdita(undefined); avisar(t); carregar(); }} />}
+      {edita && <EditarContato c={edita} fechar={() => setEdita(undefined)} salvo={(t) => { setEdita(undefined); avisar(t); carregar(); }} />}
       {apaga && <Dialogo titulo={tr`Excluir ${apaga.nome}?`} fechar={() => setApaga(undefined)}><p>{tr("O contato também sai do celular e dos outros programas.")}</p>
         <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setApaga(undefined)}>{tr("Cancelar")}</button>
           <button type="button" className="cheio" onClick={async () => { const c = apaga; setApaga(undefined); try { await api("DELETE", "/contatos/" + encodeURIComponent(c.id)); avisar(tr("Contato excluído.")); } catch (e) { avisar((e as Error).message); } carregar(); }}>{tr("Excluir")}</button></div></Dialogo>}
@@ -54,7 +54,8 @@ export function Contatos({ avisar }: { avisar: (t: string) => void }) {
   );
 }
 
-function Editar({ c, fechar, salvo }: { c: Contato; fechar: () => void; salvo: (t: string) => void }) {
+/** Criar ou mudar um contato. */
+export function EditarContato({ c, fechar, salvo }: { c: Contato; fechar: () => void; salvo: (t: string) => void }) {
   const [x, setX] = useState<Contato>({ ...c, emails: c.emails.length ? c.emails : [""], telefones: c.telefones.length ? c.telefones : [""] });
   const [erro, setErro] = useState("");
   const [indo, setIndo] = useState(false);
@@ -84,6 +85,8 @@ function Editar({ c, fechar, salvo }: { c: Contato; fechar: () => void; salvo: (
 }
 
 const nomeMes = new Intl.DateTimeFormat(local, { month: "long" });
+const diaMes = new Intl.DateTimeFormat(local, { day: "numeric", month: "long" }), diaMesAno = new Intl.DateTimeFormat(local, { day: "numeric", month: "long", year: "numeric" });
+export function dataAniversario(v: string) { const m = /^(\d{4}|--)-?(\d\d)-(\d\d)$/.exec(v); return !m ? v : m[1] === "--" ? diaMes.format(new Date(2024, Number(m[2]) - 1, Number(m[3]))) : diaMesAno.format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))); }
 /** Dia e mês, com o ano se a pessoa souber. Aparece na agenda. */
 function Aniversario({ v, mudar }: { v: string; mudar: (v: string) => void }) {
   const m = /^(\d{4}|--)-(\d\d)-(\d\d)$/.exec(v);

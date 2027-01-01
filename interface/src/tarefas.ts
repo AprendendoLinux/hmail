@@ -7,6 +7,7 @@ import { tr } from "./idioma";
 export interface Tarefa { id: string; agenda: string; titulo: string; notas: string; vence: string; fuso: string; feita: boolean; feitaEm: string; conversa: string; criada: string;
   /** `mae` é o uid da tarefa de que esta é parte; na lista, a maior `ordem` vem primeiro; `proximas` são as datas que ainda virão; `desde`, quando ganhou a estrela; `prazo`, o último dia para concluir. */
   uid: string; mae: string; estrela: boolean; desde: string; prazo: string; ordem: number; repete: string; proximas?: string[] }
+export type Campos = Pick<Tarefa, "titulo" | "notas" | "vence" | "repete" | "prazo">;
 /** Uma lista é uma agenda. `lista`: criada só para tarefas, e por isso pode mudar de nome e ser excluída aqui. */
 export interface ListaInfo { id: string; nome: string; lista: boolean }
 /** O aviso de um evento ou de uma tarefa. */
@@ -22,6 +23,8 @@ export function lerTarefas(): Promise<void> {
   return lendo;
 }
 let fila: Promise<unknown> = Promise.resolve(), esperando = 0;
+// Fechar a página agora perderia o que ainda não chegou ao servidor: o navegador pergunta antes.
+addEventListener("beforeunload", (x) => { if (esperando) x.preventDefault(); });
 /** Uma mudança de cada vez: a seguinte pode depender da anterior. A lista só é lida de novo depois da última, para o que já mudou na tela não voltar por um instante. */
 function naFila<T>(f: () => Promise<T>): Promise<T> {
   esperando++;
@@ -56,11 +59,14 @@ let quantas = 0;
 const chaves = new Map<string, string>();
 /** A mesma antes e depois de o servidor dar o nome, para a edição aberta e o foco não se perderem. */
 export const chaveDe = (t: Tarefa) => chaves.get(t.id) ?? t.id;
-/** Aparece na tela na hora. */
-export async function criarTarefa(t: NovaTarefa) {
-  const chave = "nova" + ++quantas, agora = Date.now(), nova = { notas: "", vence: "", mae: "", estrela: false, desde: "", prazo: "", repete: "", feita: false, feitaEm: "", conversa: "", ...t, agenda: t.agenda ?? PRINCIPAL, ordem: t.ordem ?? agora, criada: new Date(agora).toISOString(), fuso: FUSO_LOCAL };
+export const novaChave = () => "nova" + ++quantas;
+/** Como ela está agora, com o que acabou de mudar. */
+export const vigente = (t: Tarefa) => e.tarefas?.find(mesma(t)) ?? t;
+/** Aparece na tela na hora. `chave` é a que `chaveDe` vai dar. */
+export async function criarTarefa(t: NovaTarefa, chave = novaChave()) {
+  const agora = Date.now(), nova = { notas: "", vence: "", mae: "", estrela: false, desde: "", prazo: "", repete: "", feita: false, feitaEm: "", conversa: "", ...t, agenda: t.agenda ?? PRINCIPAL, ordem: t.ordem ?? agora, criada: new Date(agora).toISOString(), fuso: FUSO_LOCAL };
   mudar({ tarefas: e.tarefas && [{ ...nova, id: chave, uid: chave }, ...e.tarefas] });
-  return naFila(async () => { const r = await api<Tarefa>("POST", "/tarefas", real({ ...nova, id: "", uid: "" })); provisorias.set(chave, r); chaves.set(r.id, chave); return r; });
+  return naFila(async () => { const r = await api<Tarefa>("POST", "/tarefas", real({ ...nova, id: "", uid: "" })); provisorias.set(chave, r); chaves.set(r.id, chave); return r; }).catch((x) => { mudar({ tarefas: e.tarefas?.filter((y) => y.id !== chave) }); throw x; });
 }
 /** Muda na tela na hora; se o servidor recusar, volta. Devolve a cópia da vez concluída de uma tarefa que se repete. */
 export async function mudarTarefa(t: Tarefa, x: Partial<Tarefa>) {
@@ -97,14 +103,26 @@ export async function excluir(t: Tarefa, avisar: Avisar) {
   } catch (x) { avisar((x as Error).message); }
 }
 
-/** Põe a tarefa logo acima de `antesDe`, ou no fim. Só as vizinhas sem espaço entre elas são gravadas de novo. */
-export async function moverTarefa(t: Tarefa, agenda: string, mae: string, antesDe?: Tarefa) {
-  const irmas = daLista(e.tarefas ?? [], agenda).filter((x) => !mesma(t)(x.t)).flatMap((x) => (mae ? (x.t.uid === mae ? x.partes : []) : [x.t])).filter((x) => !mesma(t)(x));
-  const i = antesDe ? Math.max(0, irmas.findIndex(mesma(antesDe))) : irmas.length, acima = irmas[i - 1]?.ordem, abaixo = irmas[i]?.ordem;
+/** O lugar na posição `i` entre as irmãs. Só as vizinhas sem espaço entre elas são empurradas. */
+function encaixar(irmas: Tarefa[], i: number) {
+  const acima = irmas[i - 1]?.ordem, abaixo = irmas[i]?.ordem;
   let ordem = acima === undefined ? Math.max(Date.now(), (abaixo ?? 0) + 1) : abaixo === undefined ? acima - 1000 : Math.floor((acima + abaixo) / 2);
   if (acima !== undefined && ordem >= acima) ordem = acima - 1;
   const empurra: [Tarefa, number][] = [];
   for (let k = i, limite = ordem; k < irmas.length && irmas[k].ordem >= limite; k++) empurra.push([irmas[k], --limite]);
+  return { ordem, empurra };
+}
+/** Cria logo abaixo da tarefa que está na posição `i - 1` entre as irmãs. */
+export async function criarEntre(t: NovaTarefa, irmas: Tarefa[], i: number, chave?: string) {
+  const { ordem, empurra } = encaixar(irmas, i), r = criarTarefa({ ...t, ordem }, chave);
+  for (const [x, n] of empurra) mudarTarefa(x, { ordem: n }).catch(() => {}); // a criação, na mesma fila, é que avisa se algo falhar
+  return r;
+}
+
+/** Põe a tarefa logo acima de `antesDe`, ou no fim. */
+export async function moverTarefa(t: Tarefa, agenda: string, mae: string, antesDe?: Tarefa) {
+  const irmas = daLista(e.tarefas ?? [], agenda).filter((x) => !mesma(t)(x.t)).flatMap((x) => (mae ? (x.t.uid === mae ? x.partes : []) : [x.t])).filter((x) => !mesma(t)(x));
+  const { ordem, empurra } = encaixar(irmas, antesDe ? Math.max(0, irmas.findIndex(mesma(antesDe))) : irmas.length);
   await mudarTarefa(t, { agenda, mae, ordem });
   for (const [x, n] of empurra) await mudarTarefa(x, { ordem: n });
 }

@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.23.1.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.24.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -85,6 +85,7 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 - **If the server refuses it**, the message goes back to the drafts and the person sees the reason.
 - **Schedule send:** in the arrow next to Send. The message stays in *Scheduled* and leaves at the set time, even with Hmail closed in the browser. For that, the password is encrypted in the database with `HMAIL_SEGREDO` until it is sent, and deleted afterwards.
 - **Vacation responder:** in *Settings > General*, with a first and a last day. mailcow answers, at most once every 4 days to each person, and mailing lists and spam get nothing.
+- **Contacts next to your mail:** who takes part in the open conversation, each person's details and recent messages. From there you write, create an event, edit or save the contact.
 - **Sender (From):** each person registers in *Settings > Profile* the other addresses they can use. Postfix decides whether they may: in the mailcow alias, select the permission to send as it.
 - Attachments: up to 25 MB per message.
 
@@ -96,7 +97,7 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 - **Invitations:** guests get an email that calendar apps recognize, and their replies are recorded in the event. In a received invitation, *Yes*, *Maybe* and *No* are in the message itself. Between accounts of the same mailcow, guests' busy times are shown. Without *See guest list*, guests don't see each other in Hmail or in the invitation; in SOGo and on phones, colleagues of the same mailcow still do.
 - **External calendars:** by iCal (`.ics`) address, read-only. The address is encrypted in the database.
 - **Reminders:** on screen, with Hmail open in a tab; by email, always (mailcow sends them, and only the first one of each event counts).
-- **Full-screen tasks:** several lists side by side, with subtasks, stars, deadlines, repetition, printing and keyboard shortcuts. Drag to change the order or the list. They also open next to your mail and can be created from an email. Those with a date appear in the calendar. On the phone and in SOGo, each list shows up as a calendar; the deadline is only shown in Hmail.
+- **Full-screen tasks:** several lists side by side, with subtasks, stars, deadlines, repetition, printing and keyboard shortcuts. Drag to change the order or the list. Next to your mail, tasks are written right in the list, and <kbd>Enter</kbd> opens the next one. They can also be created from an email. Those with a date appear in the calendar. On the phone and in SOGo, each list shows up as a calendar; the deadline is only shown in Hmail.
 - **Booking pages:** a link where anyone books a free time, without an account. They confirm with a code sent to their email and get a link to reschedule or cancel. Busy times aren't offered, and nobody sees why.
   - Bookings go to the *Appointments* calendar, which Hmail creates and shares only with the mailbox that sends its codes. The main calendar isn't shared, and no password is stored. Turning off the last page ends the sharing.
   - It needs the sender set in the panel. If its mailbox was created by Hmail, DAV access is turned on automatically; otherwise, turn it on in mailcow.

@@ -6,10 +6,9 @@ import { ComLinks, EscolherHora, EventoOuTarefa, Personalizar } from "./AgendaEv
 import type { Avisar } from "./Compositor";
 import { Botao, Dialogo, Icone } from "./pecas";
 import { repeticoesProntas, seguirDia, textoDaRegra } from "./repeticao";
-import { criarTarefa, mudarTarefa, partesDe, temHora, useListas, venceEm, type NovaTarefa, type Tarefa } from "./tarefas";
+import { criarTarefa, mudarTarefa, partesDe, temHora, useListas, venceEm, type Campos, type NovaTarefa, type Tarefa } from "./tarefas";
 import { tr } from "./idioma";
 
-export type Campos = Pick<Tarefa, "titulo" | "notas" | "vence" | "repete" | "prazo">;
 /** Os mesmos campos na linha da lista e na janela. `parte`: quem é parte de outra tarefa, ou tem partes, não se repete. */
 export function CamposTarefa({ x, mudar, parte }: { x: Campos; mudar: (x: Campos) => void; parte?: boolean }) {
   const [propria, setPropria] = useState(false), d = venceEm(x), comHora = temHora(x), hoje = new Date();

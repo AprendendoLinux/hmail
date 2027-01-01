@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { api, ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta } from "./api";
+import { api, ErroApi, ler, type Conversa, type Corpo, type Mensagem, type Parte, type Pasta, type Pessoa } from "./api";
 import { apertar, useAtalhos } from "./atalhos";
 import { souEu } from "./avatares";
 import { corpoLimpo, exibidas, mostraImagens, permitidos } from "./conteudo";
@@ -15,10 +15,10 @@ import { dataCompleta, dataLista, dataMensagem, dataProgramada, nomeDe, tamanho 
 import { tr } from "./idioma";
 
 interface Props {
-  aoLado: boolean; id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; levar: (cs: Conversa[], destino: string) => void; perguntar: (p: Pergunta) => void; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string;
+  aoLado: boolean; id: number; individual: boolean; filtrar: (cs: Conversa[]) => void; visao: string; voltar: string; eu: string; versao: number; pastas: Pasta[]; agir: Agir; levar: (cs: Conversa[], destino: string) => void; perguntar: (p: Pergunta) => void; resumo?: Conversa; vizinhas: Conversa[]; link: (id: number) => string; aoLer: (ps: Pessoa[]) => void;
 }
 
-export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, levar, perguntar, resumo, vizinhas, link }: Props) {
+export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, versao, pastas, agir, levar, perguntar, resumo, vizinhas, link, aoLer }: Props) {
   const [ms, setMs] = useState<Mensagem[]>();
   const [abertas, setAbertas] = useState<Set<number>>();
   const [erro, setErro] = useState("");
@@ -46,6 +46,10 @@ export function Leitura({ aoLado, id, individual, filtrar, visao, voltar, eu, ve
     return { id, assunto: ms[0].assunto, previa: u.previa, data: u.data, naoLida: ms.some((m) => !m.lida), estrela: ms.some((m) => m.estrela), importante: ms.some((m) => m.importante), anexos: ms.some((m) => m.anexos > 0), arquivos: [], rascunhos: ms.filter((m) => m.rascunho).length,
       quantas: ms.length, participantes: ms.map((m) => ({ ...m.de, naoLida: !m.lida })), para: u.para, etiquetas };
   }, [ms, resumo, id]);
+
+  // Quem participa, para o painel de contatos: primeiro quem escreveu.
+  useEffect(() => { const r = ms?.filter((m) => !m.rascunho) ?? [], ps = new Map<string, Pessoa>(); for (const p of [...r.map((m) => m.de), ...r.flatMap((m) => [...m.para, ...m.cc])]) { const e = p.email.toLowerCase(); if (e && !ps.get(e)?.nome) ps.set(e, p); } aoLer([...ps.values()]); }, [ms, aoLer]);
+  useEffect(() => () => aoLer([]), [aoLer]);
 
   // Abrir a conversa a marca como lida. No painel de leitura, só depois do tempo que a pessoa escolheu.
   const lendo = useRef<ReturnType<typeof setTimeout>>(undefined), espera = aoLado ? c.pref.marcarLida : 0;

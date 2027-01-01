@@ -36,7 +36,8 @@ INGLES = {
     "Condomínio das Palmeiras <sindico@palmeiras.test>": "Palm Court Residents <manager@palmcourt.test>", "Assembleia no dia 8": "Meeting on the 8th", "A assembleia será às 19h, no salão. A pauta principal é a reforma da entrada.": "The meeting is at 7 PM in the hall. The main topic is the new entrance.",
     "Teresa Duarte <teresa@exemplo.test>": "Teresa Duarte <teresa@example.test>", "Almoço de domingo": "Sunday lunch", "Filha, domingo tem moqueca. Avisa seu irmão!": "Sweetheart, fish stew this Sunday. Tell your brother!",
     "Gráfica Ponto <arte@graficaponto.test>": "Dot Printing <art@dotprinting.test>", "Prova do cartão de visita": "Business card proof", "Segue a prova para aprovação. A impressão leva dois dias úteis.": "Here is the proof for your approval. Printing takes two business days.",
-    "Museu da Cidade <agenda@museudacidade.test>": "City Museum <events@citymuseum.test>", "Reunião com o Caio": "Meeting with Caio", "Escolher as pranchas": "Pick the boards", "Madeireira Serra Azul": "Blue Ridge Wood", "Medidas na casa da Bia": "Measuring at Bia's", "Rafael: revisão da mesa": "Rafael: table review", "Voo para Salvador": "Flight to Salvador",
+    "Museu da Cidade <agenda@museudacidade.test>": "City Museum <events@citymuseum.test>", "Arquiteto": "Architect", "Nunes Arquitetura": "Nunes Architecture", "Entregas só de manhã.": "Deliveries in the morning only.", "Cliente": "Client", "Marceneiro": "Woodworker", "Ateliê Jacarandá": "Jacaranda Studio", "Curadora": "Curator", "Galeria Prado": "Prado Gallery",
+    "Reunião com o Caio": "Meeting with Caio", "Escolher as pranchas": "Pick the boards", "Madeireira Serra Azul": "Blue Ridge Wood", "Medidas na casa da Bia": "Measuring at Bia's", "Rafael: revisão da mesa": "Rafael: table review", "Voo para Salvador": "Flight to Salvador",
     "Salvador": "Salvador", "Lívia: molduras": "Lívia: frames", "Assembleia do prédio": "Building meeting", "Almoço na mãe": "Lunch at Mom's", "Oficina": "Workshop", "Entregas": "Deliveries", "Cortar as pranchas": "Cut the boards", "Colar o tampo": "Glue the top", "Acabamento com óleo": "Oil finish",
     "Carga da Rota Sul": "Southway load", "Entregar o aparador": "Deliver the sideboard", "Mesa do Rafael": "Rafael's table", "Compras": "Shopping", "Pagar a guia do Simples": "Pay the tax slip", "Responder ao Pedro": "Reply to Pedro", "Puxadores de latão": "Brass handles", "Fazer a mala": "Pack for the trip",
     "Confirmar as dez molduras": "Confirm the ten frames", "Separar as pranchas": "Set the boards aside", "Conferir a umidade": "Check the moisture", "Marcar os cortes": "Mark the cuts", "Fazer os pés": "Make the legs", "Combinar a entrega": "Arrange the delivery", "Lixa grão 220": "220 grit sandpaper", "Óleo de tungue": "Tung oil", "Café para a oficina": "Coffee for the workshop", "Cera de carnaúba": "Carnauba wax",
@@ -154,5 +155,14 @@ def agenda(porta):
     c = tarefa("Cera de carnaúba", compras); s, r = a("PUT", f"/tarefas/{compras}/{c['id']}?fuso=America/Sao_Paulo", {**c, "feita": True}); assert s == 200, r
 
 
+def contatos(porta):
+    a = Api(porta); assert a.entrar("helena")[0] == 200
+    for c in a("GET", "/contatos")[1]: a("DELETE", "/contatos/" + c["id"])
+    for nome, email, tel, cargo, empresa, nota, niver in (("Rafael Nunes", "rafael@nunesarquitetura.test", "(11) 5555-0142", "Arquiteto", "Nunes Arquitetura", "Entregas só de manhã.", "--05-18"), ("Beatriz Lopes", "bia.lopes@exemplo.test", "(11) 5555-0177", "", "", "", ""),
+                                                          ("Caio Mendes", "caio@atelie.test", "(11) 5555-0103", "Marceneiro", "Ateliê Jacarandá", "", ""), ("Lívia Prado", "livia@galeriaprado.test", "(11) 5555-0190", "Curadora", "Galeria Prado", "", ""), ("Pedro Sales", "pedro@exemplo.test", "", "", "", "", ""), ("Teresa Duarte", "teresa@exemplo.test", "(11) 5555-0111", "", "", "", "")):
+        email = email.replace("@exemplo.test", "@example.test") if EN else email
+        s, r = a("POST", "/contatos", {"nome": nome, "emails": [email], "telefones": [tel] if tel else [], "cargo": T(cargo) if cargo else "", "empresa": T(empresa) if empresa else "", "notas": T(nota) if nota else "", "aniversario": niver}); assert s == 200, (nome, s, r)
+
+
 if __name__ == "__main__":
-    contas(); caixa(); hmail(int(sys.argv[1])); agenda(int(sys.argv[1])); print("pronta")
+    contas(); caixa(); hmail(int(sys.argv[1])); agenda(int(sys.argv[1])); contatos(int(sys.argv[1])); print("pronta")

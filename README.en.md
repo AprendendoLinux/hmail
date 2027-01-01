@@ -8,7 +8,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.25.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.25.1.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -141,6 +141,8 @@ The [installation guide](https://hmail.henrique.tec.br/en/install/#senhas) shows
 
 Search understands operators in English or Portuguese: `from:`, `to:`, `cc:`, `subject:`, `has:attachment` (or `pdf`, `spreadsheet`, `document`, `image`, `video`, `zip`), `filename:`, `larger:5M`, `smaller:`, `after:2026/12/01`, `before:`, `newer_than:7d`, `older_than:`, `in:`, `label:`, `is:unread`, `list:`, `"phrase"`, `-exclude`, `OR`, `( )` and `{ }`. Headers, attachment names and the beginning of the text come from the index; the rest of the text comes from mailcow's own search.
 
+If a folder is deleted and created again with the same name, even by another program, Hmail checks that mailcow's text search finds all of its messages and repairs the ones left out.
+
 A filter is a search plus what to do with the messages that arrive. It becomes a Sieve script called `hmail` in the person's mailbox:
 
 - It works with Hmail closed and applies to Outlook and the phone.
@@ -204,7 +206,6 @@ Problem reports and pull requests are welcome, in Portuguese or English.
 
 - `go-imap` v2 is still in beta; the version is pinned in `go.mod`.
 - Search doesn't read the content of attachments, only their names.
-- If a folder is deleted and created again with the same name, mailcow's text index may ignore part of its messages. `doveadm fts rescan -u MAILBOX` fixes it.
 - There are no artificial intelligence features.
 - Notifications depend on an open tab and don't appear on Android.
 - Undoing a deletion puts the conversation back in the Inbox with the labels on all its messages.

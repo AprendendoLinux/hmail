@@ -57,6 +57,7 @@ func (c *Conta) RenomearMarcador(ctx context.Context, id int64, nome string) (an
 				return ErrPedido("já existe um marcador com esse nome")
 			}
 		}
+		c.terminarIndice(ctx, todos)
 		if s.c.pasta != "" {
 			if err := s.Unselect().Wait(); err != nil {
 				return err
@@ -70,6 +71,7 @@ func (c *Conta) RenomearMarcador(ctx context.Context, id int64, nome string) (an
 			}
 			return err
 		}
+		c.trocarConexoes(s)
 		c.bdmu.Lock()
 		defer c.bdmu.Unlock()
 		for _, x := range todos {
@@ -158,6 +160,7 @@ func (c *Conta) ApagarMarcador(ctx context.Context, id int64) (nomes []string, e
 		for _, x := range ps {
 			o.pastas[x.id] = x
 		}
+		c.terminarIndice(ctx, todos)
 		for _, x := range todos {
 			if err := o.esvaziar(x); err != nil {
 				return err
@@ -171,6 +174,7 @@ func (c *Conta) ApagarMarcador(ctx context.Context, id int64) (nomes []string, e
 			if err := s.Delete(x.caminho).Wait(); err != nil {
 				return err
 			}
+			c.trocarConexoes(s)
 			s.Unsubscribe(x.caminho).Wait()
 			c.bdmu.Lock()
 			_, err := c.g.BD.ExecContext(ctx, `DELETE FROM pastas WHERE id = ?`, x.id)

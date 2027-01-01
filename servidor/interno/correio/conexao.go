@@ -113,7 +113,10 @@ type conexao struct {
 	cli    *imapclient.Client
 	pasta  string
 	usada  time.Time
+	aberta time.Time
+	idade  time.Duration // passou disso, a próxima operação abre outra; zero não tem limite
 	fechou bool
+	velha  bool // a próxima operação precisa de uma conexão nova; ver envelhecer
 }
 
 // sessaoIMAP é a conexão durante uma operação.
@@ -133,6 +136,9 @@ func (c *conexao) usar(ctx context.Context, f func(*sessaoIMAP) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if c.idade > 0 && time.Since(c.aberta) > c.idade {
+		c.soltar()
+	}
 	if c.cli != nil && time.Since(c.usada) > 30*time.Second {
 		vivo := make(chan error, 1)
 		cli := c.cli
@@ -151,7 +157,7 @@ func (c *conexao) usar(ctx context.Context, f func(*sessaoIMAP) error) error {
 		if err != nil {
 			return err
 		}
-		c.cli, c.pasta = cli, ""
+		c.cli, c.pasta, c.aberta = cli, "", time.Now()
 	}
 	cli := c.cli
 	para := context.AfterFunc(ctx, func() { cli.Close() })
@@ -164,6 +170,8 @@ func (c *conexao) usar(ctx context.Context, f func(*sessaoIMAP) error) error {
 	var e *imap.Error
 	if err != nil && !errors.As(err, &e) {
 		c.soltar() // erro de rede ou de protocolo: a conexão não é mais confiável
+	} else if c.velha || presa(err) {
+		c.soltar()
 	}
 	return err
 }
@@ -173,7 +181,12 @@ func (c *conexao) soltar() {
 		c.cli.Close()
 		c.cli, c.pasta = nil, ""
 	}
+	c.velha = false
 }
+
+// envelhecer faz a próxima operação abrir uma conexão nova. Depois que uma pasta é apagada e recriada, o
+// Dovecot continua procurando a antiga em toda conexão que já a usou: nem abrir a nova ela consegue.
+func (s *sessaoIMAP) envelhecer() { s.c.velha = true }
 
 // renovar faz a próxima operação abrir uma conexão nova.
 func (c *conexao) renovar() {
@@ -194,6 +207,7 @@ func (s *sessaoIMAP) selecionar(caminho string) (*imap.SelectData, error) {
 	d, err := s.Select(caminho, &imap.SelectOptions{CondStore: s.Caps().Has(imap.CapCondStore)}).Wait()
 	if err != nil {
 		s.c.pasta = ""
+		s.envelhecer()
 		return nil, fmt.Errorf("abrindo a pasta %q: %w", caminho, err)
 	}
 	s.c.pasta = caminho
@@ -224,6 +238,9 @@ func (s *sessaoIMAP) existentes(uids []imap.UID) (map[imap.UID]bool, error) {
 }
 
 func (s *sessaoIMAP) marcar(uids []imap.UID, f imap.Flag, liga bool) error {
+	if len(uids) == 0 {
+		return nil
+	}
 	op := imap.StoreFlagsDel
 	if liga {
 		op = imap.StoreFlagsAdd
@@ -281,4 +298,15 @@ func pares(origem, destino imap.NumSet) map[imap.UID]imap.UID {
 		m[a[i]] = b[i]
 	}
 	return m
+}
+
+// trocarConexoes abre conexões novas na próxima vez, porque uma pasta foi apagada, renomeada ou
+// recriada. Fora desta: quem está com ela termina antes.
+func (c *Conta) trocarConexoes(s *sessaoIMAP) {
+	s.envelhecer()
+	go func() {
+		for _, x := range []*conexao{&c.uso, &c.procura, &c.escrita} {
+			x.renovar()
+		}
+	}()
 }

@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ler, type Antes, type Config, type Conversa, type Evento, type Eu, type Lista, type Mensagem, type Pasta, type Preferencias } from "./api";
+import { api, ler, type Antes, type Config, type Conversa, type Evento, type Eu, type Lista, type Mensagem, type Pasta, type Pessoa, type Preferencias } from "./api";
 import { LISTA, ligarAtalhos, useAtalhos } from "./atalhos";
 import { carregarFotos, meusEnderecos, souEu } from "./avatares";
 import { Foto } from "./Perfil";
@@ -29,7 +29,7 @@ import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
 import { tr, local, trServidor, usarIdioma } from "./idioma";
 
 const Tarefas = lazy(() => import("./Tarefas")), AreaTarefas = lazy(() => import("./AreaTarefas")), Lembretes = lazy(() => import("./Lembretes"));
-const Agenda = lazy(() => import("./Agenda")), PainelAgenda = lazy(() => import("./Agenda").then((m) => ({ default: m.PainelAgenda })));
+const PainelContatos = lazy(() => import("./PainelContatos")), Agenda = lazy(() => import("./Agenda")), PainelAgenda = lazy(() => import("./Agenda").then((m) => ({ default: m.PainelAgenda })));
 
 export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
 export interface Pergunta { titulo: string; texto: string; botao: string; sim: () => void }
@@ -72,7 +72,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const [painel, setPainel] = useState<EstadoPainel>(), [rapidas, setRapidas] = useState(false), [lado, setLadoSo] = useState(() => localStorage.getItem("hmail.lado") ?? ""), celular = useCelular();
   const [versaoFiltros, setVersaoFiltros] = useState(0);
   const setLado = (x: string) => { localStorage.setItem("hmail.lado", x); setLadoSo(x); };
-  const [vezAgenda, setVezAgenda] = useState(0);
+  const [vezAgenda, setVezAgenda] = useState(0), [presentes, setPresentes] = useState<Pessoa[]>([]);
   useEffect(() => () => { esquecerAgenda(); esquecerTarefas(); }, []);
   const individual = !pref.agrupar;
   const pedidoLista = useRef<AbortController>(null);
@@ -279,7 +279,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const divisao = !celular && correio && pref.leitura !== "sem" ? pref.leitura : "", rodape = <Rodape versao={cfg.versao} />;
 
   const encaminhando = conta.encaminha && avisaEncaminhando(conta.encaminha) && <FaixaEncaminhando e={conta.encaminha} />, faixas = feriasAgora(pref.ferias) || encaminhando;
-  const comTarefas = lado === "tarefas" && !rapidas && !celular && rota.tela !== "tarefas", comPainel = comTarefas || lado === "agenda" && !rapidas && !celular && rota.tela !== "agenda";
+  const comTarefas = lado === "tarefas" && !rapidas && !celular && rota.tela !== "tarefas", comContatos = lado === "contatos" && !rapidas && !celular && rota.tela !== "contatos", comAgenda = lado === "agenda" && !rapidas && !celular && rota.tela !== "agenda";
+  const comPainel = comTarefas || comContatos || comAgenda;
   const abreLado = (x: string, n: string, t: string, ligado: boolean) => <button type="button" className={ligado ? "ativo" : ""} aria-pressed={ligado} data-dica={t} aria-label={t} onClick={() => { setRapidas(false); setLado(ligado ? "" : x); }}><Icone n={ligado ? n + "-fill" : n} /></button>;
   const paraTarefas = async (cs: Conversa[]) => {
     try {
@@ -287,15 +288,16 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       avisar(cs.length === 1 ? tr("Tarefa criada.") : tr`${Math.min(25, cs.length)} tarefas criadas.`, undefined, { acao: { texto: tr("Ver tarefas"), ir: () => { if (celular) location.hash = "#tarefas"; else { setRapidas(false); setLado("tarefas"); } } } });
     } catch (e) { avisar((e as Error).message); }
   };
-  const painelAgenda = comPainel && !comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><PainelAgenda pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>;
+  const painelAgenda = comAgenda && <Suspense fallback={<div className="rapidas-painel" />}><PainelAgenda pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>;
   const trilho = <>
     {comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><Tarefas pref={pref} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
+    {comContatos && <Suspense fallback={<div className="rapidas-painel" />}><PainelContatos conversa={correio?.conversa ?? 0} presentes={presentes} individual={individual} pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
     <nav className="trilho" aria-label={tr("Aplicativos")}>
       <a href="#entrada" className={correio ? "ativo" : ""} data-dica={tr("E-mail")} aria-label={tr("E-mail")}><Icone n={correio ? "mail-fill" : "mail"} /></a>
-      <a href="#contatos" className={rota.tela === "contatos" ? "ativo" : ""} data-dica={tr("Contatos")} aria-label={tr("Contatos")}><Icone n={rota.tela === "contatos" ? "contacts-fill" : "contacts"} /></a>
       {rota.tela === "agenda" ? <a href="#agenda" className="ativo" data-dica={tr("Agenda")} aria-label={tr("Agenda")}><Icone n="calendar_month-fill" /></a>
-        : abreLado("agenda", "calendar_month", tr("Agenda"), comPainel && !comTarefas)}
+        : abreLado("agenda", "calendar_month", tr("Agenda"), comAgenda)}
       {rota.tela === "tarefas" ? <a href="#tarefas" className="ativo" data-dica={tr("Tarefas")} aria-label={tr("Tarefas")}><Icone n="task_alt-fill" /></a> : abreLado("tarefas", "task_alt", tr("Tarefas"), comTarefas)}
+      {rota.tela === "contatos" ? <a href="#contatos" className="ativo" data-dica={tr("Contatos")} aria-label={tr("Contatos")}><Icone n="person-fill" /></a> : abreLado("contatos", "person", tr("Contatos"), comContatos)}
     </nav></>;
   const menuConta = (
     <Menu alinhar="direita" botao={(abrir) => <button type="button" className="conta" onClick={abrir} aria-label={tr`Conta: ${eu}`} data-dica={eu}><Avatar nome={pref.nome} email={eu} t={32} /></button>}>
@@ -348,7 +350,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
               </div>
               {divisao && <Divisoria key={divisao} lado={divisao} />}
               {correio.conversa > 0 ? (
-                <Leitura key={correio.conversa} aoLado={!!divisao} id={correio.conversa} individual={individual} filtrar={filtrarAssim} visao={correio.visao} voltar={linkRota(correio.visao, correio.busca, correio.pagina)} eu={eu}
+                <Leitura key={correio.conversa} aoLer={setPresentes} aoLado={!!divisao} id={correio.conversa} individual={individual} filtrar={filtrarAssim} visao={correio.visao} voltar={linkRota(correio.visao, correio.busca, correio.pagina)} eu={eu}
                   versao={versao} pastas={pastas} agir={agir} levar={levar} perguntar={setPergunta} resumo={todas.find((c) => c.id === correio.conversa)}
                   vizinhas={todas} link={(id) => linkRota(correio.visao, correio.busca, correio.pagina, id)} />
               ) : divisao && <p className="vazio sem-conversa">{tr("Nenhuma")} {o1} {tr("selecionada")}</p>}

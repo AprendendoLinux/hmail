@@ -8,7 +8,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.23.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.24.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 ![Caixa de entrada](imagens/entrada.png)
 
@@ -81,6 +81,7 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - **Rascunhos** são gravados sozinhos na pasta de rascunhos do mailcow e podem ser continuados no Outlook ou no celular, e vice-versa.
 - **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe, ou desativa e ela sai na hora) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
 - **Enviar e arquivar:** botão opcional nas respostas, que também tira a conversa da Caixa de entrada.
+- **Contatos ao lado dos e-mails:** quem participa da conversa aberta, os dados e as mensagens recentes de cada pessoa. Dali dá para escrever, criar um evento, editar ou guardar o contato.
 - **Outros contatos:** quem recebe uma mensagem pela primeira vez é guardado (tabela `outros_contatos`) e passa a ser sugerido. Cada pessoa pode desligar isso, e excluir ou promover quem quiser na tela de contatos.
 - **Resposta automática de férias:** em *Configurações > Geral*, com primeiro e último dia. Quem responde é o mailcow, no máximo uma vez a cada 4 dias para cada pessoa; listas e spam não recebem.
 - **Se o servidor recusar**, a mensagem volta para os rascunhos e a pessoa vê o motivo em português.
@@ -97,7 +98,7 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - **Convites:** os convidados recebem um e-mail que os programas de agenda reconhecem, e as respostas entram no evento. Num convite recebido, *Sim*, *Talvez* e *Não* ficam na própria mensagem. Entre contas do mesmo mailcow, dá para ver os horários ocupados dos convidados. Sem *Ver lista de convidados*, um convidado não vê os outros no Hmail nem no convite; no SOGo e no celular, os colegas do mesmo mailcow ainda veem.
 - **Agendas de fora:** pelo endereço iCal (`.ics`), só para ver. O endereço fica cifrado no banco.
 - **Lembretes:** na tela, com o Hmail aberto em alguma aba; por e-mail, sempre (quem manda é o mailcow, e só vale o primeiro de cada evento).
-- **Tarefas em tela cheia:** várias listas lado a lado, com subtarefas, estrela, prazo, repetição, impressão e atalhos do teclado. Arraste para mudar a ordem ou a lista. Também abrem ao lado dos e-mails e podem nascer de um deles. As que têm data aparecem na agenda. No celular e no SOGo, cada lista aparece como uma agenda; o prazo só aparece no Hmail.
+- **Tarefas em tela cheia:** várias listas lado a lado, com subtarefas, estrela, prazo, repetição, impressão e atalhos do teclado. Arraste para mudar a ordem ou a lista. Ao lado dos e-mails, a tarefa é escrita na própria lista, e <kbd>Enter</kbd> já abre a próxima. Ela também pode nascer de um e-mail. As que têm data aparecem na agenda. No celular e no SOGo, cada lista aparece como uma agenda; o prazo só aparece no Hmail.
 - **Páginas de agendamento:** um link em que qualquer pessoa marca um horário livre, sem conta. Ela confirma com um código mandado ao e-mail dela e recebe um link para remarcar ou cancelar. O que está ocupado na agenda não é oferecido, e ninguém vê com o quê.
   - Os horários entram na agenda *Agendamentos*, que o Hmail cria e compartilha só com a caixa que manda os códigos dele. A agenda principal não é compartilhada, e nenhuma senha é guardada. Ao desativar a última página, o compartilhamento acaba.
   - Precisa do remetente definido no painel. Se a caixa dele foi criada pelo Hmail, o acesso DAV é ligado sozinho; se não, ligue no mailcow.

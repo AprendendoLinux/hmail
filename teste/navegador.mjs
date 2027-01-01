@@ -65,7 +65,7 @@ async function mesa() {
   await p.getByRole("button", { name: "Exibir agora" }).click(); await p.waitForTimeout(1000);
   ok("mesmo exibindo, imagens passam pelo Hmail", p.fora.length === antes, p.fora.join(" "));
 
-  await p.locator(".trilho").getByLabel("Contatos").click();
+  await p.locator(".trilho").getByLabel("Contatos").click(); await p.getByRole("link", { name: "Abrir os contatos em tela cheia" }).click();
   await p.getByRole("button", { name: "Criar contato" }).click();
   await p.getByLabel("Nome", { exact: true }).fill("Zélia " + nome); await p.getByLabel("E-mail 1").fill("zelia@x.test"); await p.foto("contato");
   await p.getByRole("button", { name: "Salvar" }).click(); const k = p.locator(".contatos li", { hasText: "Zélia " + nome }); await k.waitFor(); await p.foto("contatos"); ok("cria contato", true);

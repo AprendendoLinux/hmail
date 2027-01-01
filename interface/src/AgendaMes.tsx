@@ -41,14 +41,14 @@ export function Mes({ dia, itens, g, pref, irDia }: { dia: Date; itens: Item[]; 
 }
 
 /** O calendário pequeno da lateral, do ano e do painel. */
-export function MesPequeno({ mes, sel, pref, escolher, navegar, marcados, nome, so }: { nome?: () => void; so?: Set<string>; mes: Date; sel?: Date; pref: Pick<PrefAgenda, "semana">; escolher: (d: Date) => void; navegar?: (d: Date) => void; marcados?: Set<string> }) {
+export function MesPequeno({ mes, sel, pref, escolher, navegar, marcados, nome, so, escolhendo }: { escolhendo?: boolean; nome?: () => void; so?: Set<string>; mes: Date; sel?: Date; pref: Pick<PrefAgenda, "semana">; escolher: (d: Date) => void; navegar?: (d: Date) => void; marcados?: Set<string> }) {
   const hoje = new Date(), semanas = semanasDoMes(mes, pref, true);
   return (
     <div className="mesinho">
       <header>{nome ? <button type="button" className="mesinho-nome" onClick={nome}>{maiuscula(soMes.format(mes))}</button> : <strong>{maiuscula(nomeMes.format(mes))}</strong>}{navegar && <span><Botao n="chevron_left" dica={tr("Mês anterior")} t={18} onClick={() => navegar(maisMeses(mes, -1))} /><Botao n="chevron_right" dica={tr("Próximo mês")} t={18} onClick={() => navegar(maisMeses(mes, 1))} /></span>}</header>
       <div className="mesinho-grade">
         {semanas[0].map((d) => <span key={+d} aria-hidden="true">{letra.format(d)}</span>)}
-        {semanas.flat().map((d) => <button key={+d} type="button" disabled={so && !so.has(iso(d))} aria-label={dataLonga(d)} aria-current={mesmoDia(d, hoje) ? "date" : undefined} className={(mesmoDia(d, hoje) && !(so && sel && mesmoDia(d, sel)) ? "hoje" : sel && mesmoDia(d, sel) ? "sel" : "") + (d.getMonth() !== mes.getMonth() ? " fora" : "") + (marcados?.has(iso(d)) ? " tem" : "")} onClick={() => escolher(d)}>{d.getDate()}</button>)}
+        {semanas.flat().map((d) => <button key={+d} type="button" disabled={so && !so.has(iso(d))} aria-label={dataLonga(d)} aria-current={mesmoDia(d, hoje) ? "date" : undefined} className={(mesmoDia(d, hoje) && !((so || escolhendo) && sel && mesmoDia(d, sel)) ? "hoje" : sel && mesmoDia(d, sel) ? "sel" : "") + (d.getMonth() !== mes.getMonth() ? " fora" : "") + (marcados?.has(iso(d)) ? " tem" : "")} onClick={() => escolher(d)}>{d.getDate()}</button>)}
       </div>
     </div>
   );

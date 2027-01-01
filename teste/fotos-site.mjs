@@ -1,5 +1,5 @@
 // Telas do site, em site/publico/img. Antes: teste/demonstracao.py e a instalação de teste/instalacao.py.
-// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, seguranca, temas, agenda, recursos, escrita, celular, carta.
+// node fotos-site.mjs PASTA_DE_SAIDA etapa (URL, SENHA, CODIGO e CHAVE no ambiente; FUSO, para as mensagens não ficarem com hora de madrugada). Etapas: painel, portainer, base, seguranca, temas, agenda, lado, recursos, escrita, celular, carta.
 import { chromium } from "playwright";
 import fs from "node:fs";
 const [saida, etapa] = process.argv.slice(2), { URL: U, SENHA, CODIGO, CHAVE } = process.env, PAINEL = "demonstracao-2026";
@@ -64,6 +64,16 @@ if (etapa === "agenda") {
   const p = await pagina(1200, 710, { timezoneId: "America/Sao_Paulo" }); await entrar(p); await p.clock.setFixedTime(new Date("2027-01-05T10:20:00-03:00"));
   await p.goto(U + "/#agenda/semana/2027-01-05"); await p.reload(); await p.getByText(em("Colar o tampo", "Glue the top")).first().waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(1500); await p.locator(".ev", { hasText: em("Voo para", "Flight to") }).first().evaluate((x) => { let r = x.parentElement; while (r.scrollHeight <= r.clientHeight + 5 || getComputedStyle(r).overflowY === "visible") r = r.parentElement; r.scrollTop -= r.getBoundingClientRect().top - x.getBoundingClientRect().top + 14; }); await p.foto("agenda");
   await p.setViewportSize({ width: 1440, height: 852 }); await p.goto(U + "/#tarefas"); await p.locator(".tarefa").nth(8).waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(800); await p.foto("tarefas");
+}
+
+// Os painéis ao lado dos e-mails: a pessoa da conversa e a linha de criar tarefa.
+if (etapa === "lado") {
+  const p = await pagina(1440, 852); await entrar(p); const trilho = p.locator(".trilho"), com = (n) => trilho.getByRole("button", { name: g(n) });
+  await p.locator(".linha", { hasText: em("Mesa de jantar", "Dining table") }).locator(".linha-link").click(); await p.locator(".mensagem").nth(2).waitFor(); await com("Contatos").click(); await p.locator(".pc-pessoa", { hasText: "Rafael" }).click(); await p.locator(".pc-recentes a").first().waitFor(); await p.mouse.move(600, 5); await p.waitForTimeout(1500); await p.foto("contatos");
+  // Só na foto: a tarefa das 20h de São Paulo, às 20h do fuso das mensagens.
+  await p.addInitScript(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o); return /\/api\/tarefas\?/.test(String(u?.url ?? u)) && !o?.body ? new Response((await r.text()).replaceAll("2027-01-05T23:00:00Z", new Date("2027-01-05T20:00:00").toISOString()), r) : r; }; }); await p.reload();
+  await p.goto(U + "/#entrada"); await p.locator(".linha").first().waitFor(); await com("Tarefas").click(); await p.locator(".tarefa").nth(3).waitFor(); await p.clock.setFixedTime(new Date("2027-01-05T10:20:00-03:00")); await p.getByRole("button", { name: g("Adicionar uma tarefa") }).click(); await p.keyboard.type(em("Encomendar os puxadores", "Order the handles")); await p.mouse.move(600, 5); await p.foto("tarefa-nova");
+  await p.keyboard.press("Control+A"); await p.keyboard.press("Delete"); await p.keyboard.press("Escape"); await p.locator(".painel-tarefas").getByRole("button", { name: g("Fechar") }).click();
 }
 
 if (etapa === "temas") {

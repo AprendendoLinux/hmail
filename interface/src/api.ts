@@ -8,6 +8,8 @@ export interface Pessoa { nome: string; email: string }
 export interface Conversa {
   id: number; assunto: string; previa: string; data: string; naoLida: boolean; estrela: boolean; importante: boolean; anexos: boolean; arquivos: { mensagem: number; nome: string }[]; rascunhos: number;
   quantas: number; participantes: (Pessoa & { naoLida: boolean })[]; para: Pessoa[]; etiquetas: Etiqueta[]; quando?: string;
+  /** Só vêm quando cada linha é uma mensagem. */
+  respondida?: boolean; encaminhada?: boolean;
 }
 /** Onde uma mensagem estava antes de uma ação; volta para o servidor no Desfazer. */
 export interface Antes { id: number; pastas: number[]; lembrar?: number[] }

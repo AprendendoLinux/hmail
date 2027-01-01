@@ -8,7 +8,9 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.25.1.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.26.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+
+**[Try the demo](https://hmail.henrique.tec.br/demo?l=en)**, no sign-up needed: a mailbox of your own, with fictional data. It runs in your browser, and nothing you write is sent.
 
 ![Inbox](site/publico/img/en/entrada.webp)
 
@@ -37,7 +39,7 @@ The code, its comments, the tests and the server log are in Brazilian Portuguese
 | Server | `servidor/` (Go) | Sign-in by domain, synchronization, actions, sending, contacts and image proxy |
 | Filters | mailcow (Sieve) | Each person's rules, stored and run by mailcow itself |
 | Interface | `interface/` (React + TypeScript) | Everything the person sees; it is embedded in the server |
-| Index | MySQL | Headers, conversations, label colors and profiles (name, photo, signatures, security email), two-step verification and passkeys, the notes, the queue of scheduled messages and the panel settings. If it is deleted, the messages are rebuilt from mailcow; the rest is lost |
+| Index | MySQL 8 or MariaDB 10.11 | Headers, conversations, label colors and profiles (name, photo, signatures, security email), two-step verification and passkeys, the notes, the queue of scheduled messages and the panel settings. If it is deleted, the messages are rebuilt from mailcow; the rest is lost |
 
 - **Label = IMAP folder.** A message with two labels has a copy in two folders; Hmail shows only one and keeps read, star and deletion the same in all of them. It also appears in Outlook and on the phone.
 - **Nothing is lost when archiving:** the last copy is never deleted, it goes to `Archive`. Before deleting a copy, Hmail checks on the server that another one exists.
@@ -83,6 +85,7 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 - A window in the corner (up to three side by side, minimize, full screen), replies inside the conversation, forwarding with attachments, formatting, links, emojis, images in the text, signatures and recipient suggestions.
 - **Drafts** save themselves in mailcow's drafts folder and can be continued in Outlook or on the phone, and vice versa.
 - **Undo Send:** the message waits 5 to 30 seconds before it leaves (each person chooses, or turns it off). If the container stops in that interval, it sends what is pending before shutting down; that is why the compose file has `stop_grace_period: 50s`.
+- **Already replied?** In the list without conversation view, an arrow before the name shows what the person has replied to, and another one what they forwarded. It also works for replies sent from Outlook or a phone.
 - **Send & archive:** an optional button in replies that also takes the conversation out of the Inbox.
 - **If the server refuses it**, the message goes back to the drafts and the person sees the reason.
 - **Schedule send:** in the arrow next to Send. The message stays in *Scheduled* and leaves at the set time, even with Hmail closed in the browser. For that, the password is encrypted in the database with `HMAIL_SEGREDO` until it is sent, and deleted afterwards.
@@ -196,7 +199,7 @@ Problem reports and pull requests are welcome, in Portuguese or English.
 - **Problems:** open an [issue](https://github.com/AprendendoLinux/hmail/issues) with the Hmail and mailcow versions, the steps to reproduce it and what appeared in the log (`docker logs hmail`). Remove real addresses and names before pasting.
 - **Security flaw:** don't open an issue. Report it privately at <https://henrique.tec.br>.
 - **Changes:** start from the `main` branch, follow the style of the surrounding code (names and comments in Portuguese) and run the tests of the part you changed. For something big, open an issue first to agree on the way.
-- **Donations:** PayPal or Pix, at <https://hmail.henrique.tec.br/en/#doar>.
+- **Donations:** PayPal, Pix or Mercado Pago, at <https://hmail.henrique.tec.br/en/#doar>.
 
 ## License
 

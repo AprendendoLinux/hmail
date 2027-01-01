@@ -106,6 +106,9 @@ type Conversa struct {
 	Para          []Pessoa       `json:"para"`
 	Etiquetas     []Etiqueta     `json:"etiquetas"`
 	Quando        *time.Time     `json:"quando,omitempty"` // próximo envio programado
+	// Só quando cada linha é uma mensagem: na conversa, a resposta já aparece junto.
+	Respondida  bool `json:"respondida,omitempty"`
+	Encaminhada bool `json:"encaminhada,omitempty"`
 }
 
 type Anexado struct {
@@ -153,6 +156,7 @@ type Mensagem struct {
 	Programada bool       `json:"programada,omitempty"`
 	Quando     *time.Time `json:"quando,omitempty"`
 	ref        string
+	respostas
 }
 
 // filtroVisao traduz "entrada", "estrela", "marcador:12"... para a condição SQL
@@ -259,7 +263,11 @@ func (c *Conta) Conversas(ctx context.Context, p Pedido) (*Lista, error) {
 	}
 	for _, id := range ids {
 		if len(grupos[id]) > 0 {
-			l.Conversas = append(l.Conversas, resumir(id, grupos[id]))
+			x := resumir(id, grupos[id])
+			if p.Individual {
+				x.Respondida, x.Encaminhada = grupos[id][0].respondida, grupos[id][0].encaminhada
+			}
+			l.Conversas = append(l.Conversas, x)
 		}
 	}
 	if p.Visao == Programados { // o próximo a sair vem primeiro
@@ -318,7 +326,7 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 	if individual {
 		col = "m.id"
 	}
-	rs, err := c.g.BD.QueryContext(ctx, `SELECT m.id, `+col+`, m.assunto, m.de_nome, m.de_email, m.para, m.cc, m.recebida, m.lida, m.estrela, COALESCE(i.sim, FALSE), m.anexos, m.previa, m.nomes_anexos,
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT m.id, `+col+`, m.assunto, m.de_nome, m.de_email, m.para, m.cc, m.recebida, m.lida, m.estrela, COALESCE(i.sim, FALSE), m.anexos, m.previa, m.nomes_anexos, m.respondida, m.encaminhada,
 		p.id, p.caminho, p.papel, p.cor, p.uidvalidity, c.uid
 		FROM mensagens m JOIN copias c ON c.mensagem_id = m.id JOIN pastas p ON p.id = c.pasta_id LEFT JOIN importancia i ON i.mensagem_id = m.id
 		WHERE m.conta_id = ? AND `+col+` IN (`+banco.Marcas(len(ids), 0)+`)
@@ -335,7 +343,7 @@ func (c *Conta) mensagensDe(ctx context.Context, ids []int64, individual bool, v
 		var para, cc []byte
 		var nomes string
 		var val, uid uint32
-		if err := rs.Scan(&m.ID, &m.Conversa, &m.Assunto, &m.De.Nome, &m.De.Email, &para, &cc, &m.Data, &m.Lida, &m.Estrela, &m.Importante, &m.Anexos, &m.Previa, &nomes,
+		if err := rs.Scan(&m.ID, &m.Conversa, &m.Assunto, &m.De.Nome, &m.De.Email, &para, &cc, &m.Data, &m.Lida, &m.Estrela, &m.Importante, &m.Anexos, &m.Previa, &nomes, &m.respondida, &m.encaminhada,
 			&e.ID, &e.Nome, &e.Papel, &e.Cor, &val, &uid); err != nil {
 			return nil, err
 		}

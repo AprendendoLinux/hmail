@@ -1,5 +1,5 @@
 """Funções comuns aos scripts de teste. Só falam com o mailcow DE TESTE (127.0.0.1)."""
-import base64, http.client, imaplib, json, pathlib, smtplib, socket, ssl, subprocess, time
+import base64, http.client, imaplib, json, os, pathlib, smtplib, socket, ssl, subprocess, time
 from email.header import decode_header, make_header
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -15,6 +15,7 @@ def imap(email):
 
 class Api:
     def __init__(self, porta=20000, host=None):
+        if porta in (20000, 20001): porta += int(os.environ.get("HMAIL_PORTA", 20000)) - 20000  # para testar outra instalação, como a do MariaDB
         self.porta, self.host, self.cookie = porta, host or f"127.0.0.1:{porta}", None
 
     def __call__(self, metodo, caminho, corpo=None, **extra):

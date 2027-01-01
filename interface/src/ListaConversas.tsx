@@ -164,6 +164,8 @@ function Quem({ c, visao, eu }: { c: Conversa; visao: string; eu: string }) {
 
 const enderecoPeloNome = (a: { mensagem: number; nome: string }) => `/api/mensagens/${a.mensagem}/partes/0?nome=${encodeURIComponent(a.nome)}`;
 
+const Seta = ({ n, t }: { n: string; t: string }) => <span className="ja-feito" role="img" aria-label={t} title={t}><Icone n={n} t={18} /></span>;
+
 function Linha({ ocultos, aberta, marcador, c, visao, busca, eu, cursor, sel, marcar, href, agir, abrir, pegar, arrastada }: { ocultos: Set<number>; aberta: boolean; marcador: boolean; pegar: (e: React.PointerEvent<HTMLElement>) => void; arrastada: boolean; abrir?: () => void; c: Conversa; visao: string; busca: boolean; eu: string; cursor: boolean; sel: boolean; marcar: (faixa: boolean) => void; href: string; agir: Agir }) {
   const chips = c.etiquetas.filter((e) => "marcador:" + e.id !== visao && ((e.papel === "marcador" && !ocultos.has(e.id)) || (e.papel === "entrada" && (busca || visao !== "entrada"))));
   const descarte = visao === "lixeira" || visao === "spam";
@@ -174,7 +176,7 @@ function Linha({ ocultos, aberta, marcador, c, visao, busca, eu, cursor, sel, ma
       {visao === "lixeira" ? <Botao n="delete" dica={tr("Excluir definitivamente")} className="de-vez" onClick={() => agir([c], "definitivo")} /> : <button type="button" className={"redondo estrela" + (c.estrela ? " ligada" : "")} aria-pressed={c.estrela} aria-label={c.estrela ? tr("Com estrela") : tr("Sem estrela")} onClick={() => agir([c], c.estrela ? "sem-estrela" : "estrela")}><Icone n={c.estrela ? "star-fill" : "star"} /></button>}
       {marcador && visao !== "lixeira" && visao !== "spam" && <Botao n={c.importante ? "label_important-fill" : "label_important"} dica={c.importante ? tr("Importante. Clique para desmarcar") : tr("Não importante. Clique para marcar")} className={"so-mesa importancia" + (c.importante ? " ligada" : "")} onClick={() => agir([c], c.importante ? "nao-importante" : "importante")} />}
       <a href={href} className="linha-link" onClick={(e) => { if (abrir && !e.ctrlKey && !e.metaKey) { e.preventDefault(); abrir(); } }}>
-        <span className="quem"><Quem c={c} visao={visao} eu={eu} /></span>
+        <span className="quem">{c.respondida && <Seta n="reply" t={tr("Respondida")} />}{c.encaminhada && <Seta n="forward" t={tr("Encaminhada")} />}<Quem c={c} visao={visao} eu={eu} /></span>
         <span className="conteudo">
           {chips.length > 0 && <span className="chips">{chips.slice(0, 3).map((e) => <Chip key={e.id} e={e} />)}</span>}
           <span className="assunto">{c.assunto || tr("(sem assunto)")}</span><span className="previa">{c.previa && <><span className="so-mesa"> - </span>{c.previa}</>}</span>

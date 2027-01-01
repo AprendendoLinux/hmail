@@ -35,12 +35,21 @@ func Abrir(dsn string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	db := sql.OpenDB(con)
+	db := sql.OpenDB(conector{con})
 	db.SetMaxOpenConns(40)
 	db.SetMaxIdleConns(10)
 	db.SetConnMaxLifetime(5 * time.Minute)
 	ctx, cancela := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancela()
+	var versaoServidor string
+	if err := db.QueryRowContext(ctx, `SELECT VERSION()`).Scan(&versaoServidor); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := prepararMariaDB(ctx, db, versaoServidor); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := migrar(ctx, db); err != nil {
 		db.Close()
 		return nil, err
@@ -113,8 +122,24 @@ func migrar(ctx context.Context, db *sql.DB) error {
 	if err := executar(ctx, db, esquema); err != nil {
 		return fmt.Errorf("criando o esquema: %w", err)
 	}
+	if err := acrescentar(ctx, db); err != nil {
+		return fmt.Errorf("completando o esquema: %w", err)
+	}
 	_, err := db.ExecContext(ctx, `REPLACE INTO esquema (versao) VALUES (?)`, atual)
 	return err
+}
+
+// acrescentar põe o que as versões anteriores ignoram sem reclamar. Não muda o número do
+// esquema: assim dá para voltar à versão anterior trocando só o número da imagem.
+func acrescentar(ctx context.Context, db *sql.DB) error {
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mensagens' AND column_name = 'respondida'`).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	// Com modseq zerado, os sinais de todas as mensagens são lidos mais uma vez: as que já
+	// tinham sido respondidas também ganham a seta.
+	return executar(ctx, db, `UPDATE pastas SET modseq = 0;
+ALTER TABLE mensagens ADD respondida BOOL NOT NULL DEFAULT FALSE, ADD encaminhada BOOL NOT NULL DEFAULT FALSE`)
 }
 
 // Marcas devolve "(?,?),(?,?)" para n linhas de c colunas, ou "?,?" quando c = 0.

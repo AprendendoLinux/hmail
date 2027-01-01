@@ -250,6 +250,8 @@ const en: Record<string, string> = {
   "Caixa de entrada": "Inbox",
   "Com estrela": "Starred",
   "Importante": "Important",
+  "Respondida": "Replied",
+  "Encaminhada": "Forwarded",
   "Enviados": "Sent",
   "Rascunhos": "Drafts",
   "Programados": "Scheduled",

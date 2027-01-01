@@ -563,12 +563,12 @@ func (c *Conta) despacharPronta(ctx context.Context, m *Composicao, gente []Pess
 	return nil
 }
 
-// marcarOrigem põe na mensagem original o sinal de respondida ou encaminhada, que o
-// Outlook e o celular mostram.
+// marcarOrigem põe na mensagem original o sinal de respondida ou encaminhada: é a seta da
+// lista, que o Outlook e o celular também mostram.
 func (c *Conta) marcarOrigem(ctx context.Context, m *Composicao) {
-	sinal, mid := imap.FlagAnswered, m.RespostaA
+	sinal, mid, r := imap.FlagAnswered, m.RespostaA, respostas{respondida: true}
 	if m.Encaminha != "" {
-		sinal, mid = imap.FlagForwarded, m.Encaminha
+		sinal, mid, r = imap.FlagForwarded, m.Encaminha, respostas{encaminhada: true}
 	}
 	if m.Origem == 0 || mid == "" {
 		return
@@ -597,7 +597,10 @@ func (c *Conta) marcarOrigem(ctx context.Context, m *Composicao) {
 				return err
 			}
 		}
-		return nil
+		c.bdmu.Lock()
+		defer c.bdmu.Unlock()
+		_, err = c.gravarRespostas(ctx, c.g.BD, map[int64]respostas{m.Origem: r})
+		return err
 	})
 	if err != nil {
 		c.log.Warn("marcando a original como respondida", "erro", err)

@@ -264,8 +264,8 @@ func (t *tradutor) folha(n *busca.No) string {
 			return "NOT " + t.temPasta("p2.papel = 'marcador'")
 		}
 		if e := busca.Extensoes[min]; e != "" {
-			t.args = append(t.args, `\.(`+e+`)$`)
-			return "REGEXP_LIKE(m.nomes_anexos, ?, 'im')"
+			t.args = append(t.args, `(?im)\.(`+e+`)$`)
+			return "m.nomes_anexos REGEXP ?"
 		}
 		return "FALSE"
 	case "esta":

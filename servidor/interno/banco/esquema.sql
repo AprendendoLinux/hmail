@@ -172,6 +172,8 @@ CREATE TABLE IF NOT EXISTS mensagens (
   trecho VARCHAR(1200) NOT NULL DEFAULT '',
   nomes_anexos TEXT NOT NULL,
   lista VARCHAR(300) NOT NULL DEFAULT '',
+  respondida BOOL NOT NULL DEFAULT FALSE,
+  encaminhada BOOL NOT NULL DEFAULT FALSE,
   UNIQUE KEY (conta_id, chave),
   KEY (conta_id, conversa_id),
   KEY (conta_id, recebida),

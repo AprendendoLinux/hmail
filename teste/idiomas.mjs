@@ -17,7 +17,7 @@ for (const f of fs.readdirSync(I).filter((x) => /\.tsx?$/.test(x) && !["en.ts", 
 // O que o servidor responde à pessoa, e o que ele diz fora dos erros.
 for (const k of ["algo deu errado; tente de novo", "banco fora do ar", "entre na sua conta", "método não aceito", "não encontrado", "o servidor de e-mail não respondeu; tente de novo em instantes", "o servidor de envio não respondeu",
   "Servidor de contatos respondendo", "este domínio não existe", "este endereço não existe", "não foi possível salvar", "pedido recusado", "o servidor recusou a mensagem por enquanto: {0}", "o servidor recusou o destinatário {0}: {1}", "Conexão segura e servidor respondendo", "mailcow {0}, chave de leitura e escrita", "Mensagem de teste enviada para {0}", "não foi possível enviar a foto", "O filtro foi aplicado só em parte das mensagens antigas. Tente de novo."]) por(k, "servidor");
-for (const d of ["api", "agenda", "correio", "filtros", "busca", "mailcow", "contatos", "admin", "config", "sessao"].map((x) => `servidor/interno/${x}/`).filter((d) => fs.existsSync(d))) for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".go") && !x.endsWith("_test.go"))) {
+for (const d of ["api", "agenda", "correio", "filtros", "busca", "mailcow", "contatos", "notas", "admin", "config", "sessao"].map((x) => `servidor/interno/${x}/`).filter((d) => fs.existsSync(d))) for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".go") && !x.endsWith("_test.go"))) {
   const s = fs.readFileSync(d + f, "utf8");
   if (f === "imagem.go") continue;
   for (const m of s.matchAll(/(?:ErrPedido\(|erroStatus\{[^"\n{}]*?,\s*|errors\.New\(|fmt\.Errorf\((?=".*(?:\)|%[qsd]))|conferido\{[^"\n]*?)(?:fmt\.Sprintf\()?(?=")/g)) {

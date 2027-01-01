@@ -126,6 +126,7 @@ function LateralAgenda({ pref, mudarPref, eu, avisar, agendas, dia, criar, escol
     <nav className="lateral lateral-agenda" aria-label={tr("Agendas")}>
       <button type="button" className="escrever" aria-label={tr("Criar evento")} onClick={criar}><Icone n="add" t={24} /><span>{tr("Criar")}</span></button>
       <a href="#entrada" className="item so-movel"><Icone n="mail" /><span className="nome">{tr("E-mail")}</span></a>
+      <a href="#notas" className="item so-movel"><Icone n="lightbulb" /><span className="nome">{tr("Notas")}</span></a>
       <a href="#tarefas" className="item so-movel"><Icone n="task_alt" /><span className="nome">{tr("Tarefas")}</span></a>
       <a href="#configuracoes/agenda" className="item so-movel"><Icone n="settings" /><span className="nome">{tr("Configurações da agenda")}</span></a>
       <MesPequeno mes={mes} sel={dia} pref={p} navegar={setMes} escolher={escolher} />

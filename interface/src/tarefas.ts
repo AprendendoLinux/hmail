@@ -5,6 +5,8 @@ import type { Avisar } from "./Compositor";
 import { tr } from "./idioma";
 
 export interface Tarefa { id: string; agenda: string; titulo: string; notas: string; vence: string; fuso: string; feita: boolean; feitaEm: string; conversa: string; criada: string;
+  /** A nota de que ela é o lembrete. */
+  nota: string;
   /** `mae` é o uid da tarefa de que esta é parte; na lista, a maior `ordem` vem primeiro; `proximas` são as datas que ainda virão; `desde`, quando ganhou a estrela; `prazo`, o último dia para concluir. */
   uid: string; mae: string; estrela: boolean; desde: string; prazo: string; ordem: number; repete: string; proximas?: string[] }
 export type Campos = Pick<Tarefa, "titulo" | "notas" | "vence" | "repete" | "prazo">;
@@ -64,7 +66,7 @@ export const novaChave = () => "nova" + ++quantas;
 export const vigente = (t: Tarefa) => e.tarefas?.find(mesma(t)) ?? t;
 /** Aparece na tela na hora. `chave` é a que `chaveDe` vai dar. */
 export async function criarTarefa(t: NovaTarefa, chave = novaChave()) {
-  const agora = Date.now(), nova = { notas: "", vence: "", mae: "", estrela: false, desde: "", prazo: "", repete: "", feita: false, feitaEm: "", conversa: "", ...t, agenda: t.agenda ?? PRINCIPAL, ordem: t.ordem ?? agora, criada: new Date(agora).toISOString(), fuso: FUSO_LOCAL };
+  const agora = Date.now(), nova = { notas: "", vence: "", mae: "", estrela: false, desde: "", prazo: "", repete: "", feita: false, feitaEm: "", conversa: "", nota: "", ...t, agenda: t.agenda ?? PRINCIPAL, ordem: t.ordem ?? agora, criada: new Date(agora).toISOString(), fuso: FUSO_LOCAL };
   mudar({ tarefas: e.tarefas && [{ ...nova, id: chave, uid: chave }, ...e.tarefas] });
   return naFila(async () => { const r = await api<Tarefa>("POST", "/tarefas", real({ ...nova, id: "", uid: "" })); provisorias.set(chave, r); chaves.set(r.id, chave); return r; }).catch((x) => { mudar({ tarefas: e.tarefas?.filter((y) => y.id !== chave) }); throw x; });
 }

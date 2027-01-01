@@ -19,13 +19,15 @@ export interface CaixaEntrada {
   paineis: { nome: string; busca: string }[]; max: number; lugar: "direita" | "acima" | "abaixo";
 }
 export interface Visual { fundo: string; vinheta: number; desfoque: number }
+/** `novosNoFim`: um item novo entra no fim da lista; `feitosNoFim`: os marcados descem. */
+export interface PrefNotas { novosNoFim: boolean; feitosNoFim: boolean; compartilhar: boolean; emLista: boolean }
 export interface Preferencias {
   visual: Visual;
   densidade: "padrao" | "normal" | "compacta"; leitura: "sem" | "direita" | "abaixo"; caixa: CaixaEntrada;
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;
   tema: "claro" | "escuro" | "auto"; atalhos: boolean; imagens: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
-  idioma: "" | "pt-BR" | "en"; pagina: number; enviarArquivar: boolean; marcarLida: number; botoesTexto: boolean; guardarContatos: boolean; ferias: Ferias; lista: Record<string, Exibir>; agenda: PrefAgenda;
+  idioma: "" | "pt-BR" | "en"; pagina: number; enviarArquivar: boolean; marcarLida: number; botoesTexto: boolean; guardarContatos: boolean; ferias: Ferias; lista: Record<string, Exibir>; agenda: PrefAgenda; notas: PrefNotas;
 }
 /** Resposta automática de férias. As datas são AAAA-MM-DD, no fuso da pessoa. */
 export interface Ferias { ativa: boolean; inicio: string; fim: string; assunto: string; html: string; texto: string; simples: boolean; soContatos: boolean; fuso: string }
@@ -54,7 +56,7 @@ export interface Corpo { html: string; texto: string; partes: Parte[]; messageId
 export interface Contato { id: string; nome: string; emails: string[]; telefones: string[]; empresa: string; cargo: string; notas: string; aniversario: string }
 export interface Config { cadastrado: boolean; dominio: string; nome: string; versao: string; pronto: boolean; recuperaSenha: boolean }
 export interface Nova { id: number; conversa: number; de: Pessoa; assunto: string; previa: string }
-export interface Evento { tipo: "nova" | "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "enviada" | "falha-envio" | "falha-convite" | "agenda" | "sair"; novas?: Nova[]; envio?: string; feito?: number; total?: number; erro?: string }
+export interface Evento { tipo: "nova" | "mudou" | "sincronizando" | "pronto" | "aplicando" | "aplicado" | "preferencias" | "enviada" | "falha-envio" | "falha-convite" | "agenda" | "notas" | "sair"; novas?: Nova[]; envio?: string; feito?: number; total?: number; erro?: string }
 
 export class ErroApi extends Error {
   name = "ErroApi";

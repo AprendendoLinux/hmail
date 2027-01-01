@@ -69,6 +69,8 @@ var modelo = template.Must(template.New("carta").Funcs(template.FuncMap{"paragra
 // Os trechos das cartas em inglês. O que fica entre eles (contas e códigos) não muda.
 var cartaEmIngles = strings.NewReplacer(
 	"Olá!", "Hello!",
+	" compartilhou uma nota com você", " shared a note with you", "Abrir a nota", "Open the note",
+	"Vocês dois veem e editam a mesma nota. Para não receber notas de outras pessoas, desative o compartilhamento nas configurações das notas.", "You both see and edit the same note. To stop receiving notes from other people, turn sharing off in the notes settings.",
 	"Esta é uma mensagem de teste.", "This is a test message.",
 	"Se você está vendo esta mensagem, é porque o seu mailcow está enviando os e-mails corretamente.", "If you are seeing this message, your mailcow is sending emails correctly.",
 	"Teste do Hmail", "Hmail test",

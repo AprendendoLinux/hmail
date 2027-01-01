@@ -338,3 +338,71 @@ CREATE TABLE IF NOT EXISTS marcacoes (
   CONSTRAINT marcacoes_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE,
   CONSTRAINT marcacoes_pagina FOREIGN KEY (pagina_id) REFERENCES paginas_agendamento(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS notas (
+  id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  conta_id BIGINT UNSIGNED NOT NULL,
+  titulo VARCHAR(1000) NOT NULL,
+  texto MEDIUMTEXT NOT NULL,
+  lista BOOL NOT NULL,
+  itens MEDIUMTEXT NOT NULL,
+  conversa CHAR(32) CHARACTER SET ascii NOT NULL DEFAULT '',
+  assunto VARCHAR(300) NOT NULL DEFAULT '',
+  versao INT NOT NULL DEFAULT 1,
+  criada DATETIME NOT NULL,
+  editada DATETIME NOT NULL,
+  editada_por BIGINT UNSIGNED NOT NULL,
+  excluida DATETIME NULL,
+  KEY (conta_id),
+  KEY (excluida),
+  CONSTRAINT notas_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notas_pessoas (
+  nota_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  conta_id BIGINT UNSIGNED NOT NULL,
+  cor VARCHAR(20) CHARACTER SET ascii NOT NULL DEFAULT '',
+  fundo VARCHAR(20) CHARACTER SET ascii NOT NULL DEFAULT '',
+  fixada BOOL NOT NULL DEFAULT FALSE,
+  arquivada BOOL NOT NULL DEFAULT FALSE,
+  ordem DOUBLE NOT NULL,
+  PRIMARY KEY (nota_id, conta_id),
+  KEY (conta_id),
+  CONSTRAINT notas_pessoas_nota FOREIGN KEY (nota_id) REFERENCES notas(id) ON DELETE CASCADE,
+  CONSTRAINT notas_pessoas_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notas_marcadores (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  conta_id BIGINT UNSIGNED NOT NULL,
+  nome VARCHAR(50) NOT NULL,
+  UNIQUE KEY (conta_id, nome),
+  CONSTRAINT notas_marcadores_conta FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notas_marcadas (
+  nota_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  marcador_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (nota_id, marcador_id),
+  KEY (marcador_id),
+  CONSTRAINT notas_marcadas_nota FOREIGN KEY (nota_id) REFERENCES notas(id) ON DELETE CASCADE,
+  CONSTRAINT notas_marcadas_marcador FOREIGN KEY (marcador_id) REFERENCES notas_marcadores(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notas_imagens (
+  id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  nota_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  n BIGINT UNSIGNED NOT NULL,
+  tipo VARCHAR(20) CHARACTER SET ascii NOT NULL,
+  largura INT NOT NULL,
+  altura INT NOT NULL,
+  tamanho INT NOT NULL,
+  dados MEDIUMBLOB NOT NULL,
+  tracos MEDIUMTEXT NULL,
+  KEY (nota_id),
+  CONSTRAINT notas_imagens_nota FOREIGN KEY (nota_id) REFERENCES notas(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notas_versoes (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nota_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  quando DATETIME NOT NULL,
+  conta_id BIGINT UNSIGNED NOT NULL,
+  texto MEDIUMTEXT NOT NULL,
+  KEY (nota_id, id),
+  CONSTRAINT notas_versoes_nota FOREIGN KEY (nota_id) REFERENCES notas(id) ON DELETE CASCADE
+);

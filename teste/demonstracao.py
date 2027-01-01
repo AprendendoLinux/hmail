@@ -41,6 +41,11 @@ INGLES = {
     "Salvador": "Salvador", "Lívia: molduras": "Lívia: frames", "Assembleia do prédio": "Building meeting", "Almoço na mãe": "Lunch at Mom's", "Oficina": "Workshop", "Entregas": "Deliveries", "Cortar as pranchas": "Cut the boards", "Colar o tampo": "Glue the top", "Acabamento com óleo": "Oil finish",
     "Carga da Rota Sul": "Southway load", "Entregar o aparador": "Deliver the sideboard", "Mesa do Rafael": "Rafael's table", "Compras": "Shopping", "Pagar a guia do Simples": "Pay the tax slip", "Responder ao Pedro": "Reply to Pedro", "Puxadores de latão": "Brass handles", "Fazer a mala": "Pack for the trip",
     "Confirmar as dez molduras": "Confirm the ten frames", "Separar as pranchas": "Set the boards aside", "Conferir a umidade": "Check the moisture", "Marcar os cortes": "Mark the cuts", "Fazer os pés": "Make the legs", "Combinar a entrega": "Arrange the delivery", "Lixa grão 220": "220 grit sandpaper", "Óleo de tungue": "Tung oil", "Café para a oficina": "Coffee for the workshop", "Cera de carnaúba": "Carnauba wax",
+    "Mesa do Rafael: conferir": "Rafael's table: check", "Medir a porta do prédio": "Measure the building door", "Tampo em duas partes": "Top in two parts", "Parafusos de latão": "Brass screws", "Fotos antes de embalar": "Photos before packing", "Amostra do verniz": "Varnish sample",
+    "Aparador novo": "New sideboard", "<h2>Ideias</h2><div>Portas de correr, <b>sem puxador</b>.</div><div>Pés de latão, como no da Lívia.</div>": "<h2>Ideas</h2><div>Sliding doors, <b>no handles</b>.</div><div>Brass legs, like Lívia's.</div>",
+    "Lixa, óleo e pano de algodão": "Sandpaper, oil and cotton cloth", "<div>Levar o catálogo</div><div>Visitar a feira de artesanato</div>": "<div>Bring the catalog</div><div>Visit the craft fair</div>", "Moqueca da mãe": "Mom's fish stew",
+    "<div>1 kg de peixe</div><div>Leite de coco</div><div>Azeite de dendê</div><div>Coentro no fim</div>": "<div>1 kg of fish</div><div>Coconut milk</div><div>Palm oil</div><div>Cilantro at the end</div>", "Para ouvir na oficina": "For the workshop playlist", "Cartola": "Cartola", "Clube da Esquina": "Clube da Esquina", "Elza Soares": "Elza Soares",
+    "Dez anos do ateliê em março: convidar os clientes antigos": "The studio turns ten in March: invite our first clients", "Medidas da Bia": "Bia's measurements", "<div>Parede: 2,10 m</div><div>Altura da janela: 0,95 m</div>": "<div>Wall: 2.10 m</div><div>Window height: 0.95 m</div>", "Ideias": "Ideas", "Casa": "Home",
     "Exposição de móveis brasileiros": "Brazilian furniture exhibition", "Entrada gratuita aos domingos, até o fim de fevereiro.": "Free entry on Sundays until the end of February.",
 }
 
@@ -164,5 +169,25 @@ def contatos(porta):
         s, r = a("POST", "/contatos", {"nome": nome, "emails": [email], "telefones": [tel] if tel else [], "cargo": T(cargo) if cargo else "", "empresa": T(empresa) if empresa else "", "notas": T(nota) if nota else "", "aniversario": niver}); assert s == 200, (nome, s, r)
 
 
+
+def notas(porta):
+    a = Api(porta); assert a.entrar("helena")[0] == 200; velhas = a("GET", "/notas")[1]
+    for n in velhas["notas"]: a("PATCH", "/notas/" + n["id"], {"excluida": True}); a("DELETE", "/notas/" + n["id"])
+    for m in velhas["marcadores"]: a("DELETE", f"/notas-marcadores/{m['id']}")
+    ordem = int(time.time() * 1000)
+    marca = {n: a("POST", "/notas-marcadores", {"nome": T(n)})[1]["id"] for n in ("Clientes", "Ideias", "Casa")}
+    lista = lambda *xs: {"lista": True, "itens": [{"id": f"i{i}", "texto": T(x.lstrip(">*")), "feito": "*" in x, "recuo": ">" in x} for i, x in enumerate(xs)]}
+    for i, n in enumerate((
+        {"titulo": "Mesa do Rafael: conferir", **lista("Medir a porta do prédio", "Tampo em duas partes", ">Parafusos de latão", "Fotos antes de embalar", "*Amostra do verniz"), "cor": "areia", "fixada": True, "marcadores": ["Clientes"]},
+        {"titulo": "Aparador novo", "texto": "<h2>Ideias</h2><div>Portas de correr, <b>sem puxador</b>.</div><div>Pés de latão, como no da Lívia.</div>", "cor": "nevoa", "fixada": True, "marcadores": ["Ideias"]},
+        {"titulo": "Medidas da Bia", "texto": "<div>Parede: 2,10 m</div><div>Altura da janela: 0,95 m</div>", "fixada": True, "marcadores": ["Clientes"]},
+        {"texto": "Lixa, óleo e pano de algodão", "cor": "coral"},
+        {"titulo": "Salvador", "texto": "<div>Levar o catálogo</div><div>Visitar a feira de artesanato</div>", "fundo": "viagem"},
+        {"titulo": "Moqueca da mãe", "texto": "<div>1 kg de peixe</div><div>Leite de coco</div><div>Azeite de dendê</div><div>Coentro no fim</div>", "fundo": "receitas", "marcadores": ["Casa"]},
+        {"titulo": "Para ouvir na oficina", **lista("Cartola", "Clube da Esquina", "*Elza Soares"), "fundo": "musica"},
+        {"texto": "Dez anos do ateliê em março: convidar os clientes antigos", "cor": "menta", "marcadores": ["Ideias"]})):
+        s, r = a("POST", "/notas", {**n, "id": f"Demo{i:02d}{ordem % 10**10:010d}", "ordem": ordem - i * 1000, "titulo": T(n.get("titulo", "")), "texto": T(n.get("texto", "")), "marcadores": [marca[m] for m in n.get("marcadores", [])]}); assert s == 200, (n, r)
+
+
 if __name__ == "__main__":
-    contas(); caixa(); hmail(int(sys.argv[1])); agenda(int(sys.argv[1])); contatos(int(sys.argv[1])); print("pronta")
+    contas(); caixa(); hmail(int(sys.argv[1])); agenda(int(sys.argv[1])); contatos(int(sys.argv[1])); notas(int(sys.argv[1])); print("pronta")

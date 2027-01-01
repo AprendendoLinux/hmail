@@ -1,9 +1,9 @@
-<!--#set var="titulo" value="Hmail: o webmail desenhado para o mailcow" --><!--#set var="resumo" value="Um jeito novo de usar o e-mail do seu servidor mailcow: busca na primeira letra, anexos que abrem sem baixar, agenda, tarefas, marcadores e temas. Gratuito e de código aberto." --><!--#set var="caminho" value="/" --><!--#set var="outra" value="/en/" --><!--#set var="pagina" value="inicio" -->
+<!--#set var="titulo" value="Hmail: o webmail desenhado para o mailcow" --><!--#set var="resumo" value="Um jeito novo de usar o e-mail do seu servidor mailcow: busca na primeira letra, anexos que abrem sem baixar, agenda, tarefas, notas, marcadores e temas. Gratuito e de código aberto." --><!--#set var="caminho" value="/" --><!--#set var="outra" value="/en/" --><!--#set var="pagina" value="inicio" -->
 <!--#include virtual="/partes/topo.html" -->
 <main id="conteudo">
   <section class="capa">
     <h1>O webmail desenhado para o mailcow</h1>
-    <p>Um jeito novo de usar o e-mail do seu próprio servidor, agora com agenda e tarefas. A busca responde na primeira letra, os anexos abrem sem baixar e a tela fica com a sua cara. É gratuito, de código aberto, e as mensagens continuam com você.</p>
+    <p>Um jeito novo de usar o e-mail do seu próprio servidor, agora com agenda, tarefas e notas. A busca responde na primeira letra, os anexos abrem sem baixar e a tela fica com a sua cara. É gratuito, de código aberto, e as mensagens continuam com você.</p>
     <p class="acoes"><a class="cheio" href="/instalacao/">Instalar no meu servidor</a><a class="contorno" href="/uso/">Ver como se usa</a></p>
     <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
     <div class="envelope">
@@ -103,14 +103,23 @@
 
   <section class="faixa lado">
     <div>
+      <h2>A ideia fica anotada na hora</h2>
+      <p>Notas e listas com cor, imagem, desenho, marcador e lembrete. Abra no painel ao lado dos e-mails ou em tela cheia, com tudo à vista.</p>
+      <p>Divida uma nota com quem usa o mesmo Hmail: cada um escreve da sua tela, e a mudança aparece na do outro. Tudo é gravado enquanto você digita.</p>
+    </div>
+    <img class="direita" src="/img/notas.webp" width="2000" height="1183" loading="lazy" alt="Notas do Hmail em tela cheia, com listas, cores, fundos e notas fixadas no alto">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
       <h2>Quem é a pessoa do outro lado</h2>
       <p>Com uma conversa aberta, o painel de contatos mostra quem participa dela. Um clique no nome traz telefone, cargo e as últimas mensagens trocadas.</p>
       <p>Dali você escreve, marca um compromisso com a pessoa já convidada ou guarda o contato. São os mesmos contatos do celular e do SOGo.</p>
     </div>
-    <img class="direita" src="/img/contatos.webp" width="2000" height="1183" loading="lazy" alt="Conversa aberta no Hmail, com os dados e as mensagens recentes da pessoa no painel de contatos">
+    <img src="/img/contatos.webp" width="2000" height="1183" loading="lazy" alt="Conversa aberta no Hmail, com os dados e as mensagens recentes da pessoa no painel de contatos">
   </section>
 
-  <section class="faixa lado inverte">
+  <section class="faixa lado">
     <div>
       <h2>Senha esquecida não vira chamado</h2>
       <p>Cada pessoa cadastra um e-mail de segurança. Se esquecer a senha, recebe nele um link para criar outra, sem depender de ninguém.</p>
@@ -119,13 +128,13 @@
     <img class="centro" src="/img/recuperar.webp" width="2000" height="1180" loading="lazy" alt="E-mail do Hmail com o botão Criar senha nova e um código">
   </section>
 
-  <section class="faixa lado">
+  <section class="faixa lado inverte">
     <div>
       <h2>Entrar com um clique, e com mais segurança</h2>
       <p>Com uma chave de acesso no Bitwarden, em outro gerenciador ou no próprio aparelho, a pessoa entra sem digitar a senha.</p>
       <p>Quem prefere o código no celular ativa a verificação em duas etapas, com qualquer aplicativo autenticador. O Hmail lembra uma vez por semana quem ainda não ativou.</p>
     </div>
-    <img class="direita" src="/img/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Aba Segurança do Hmail com a verificação em duas etapas ativada e uma chave de acesso">
+    <img src="/img/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Aba Segurança do Hmail com a verificação em duas etapas ativada e uma chave de acesso">
   </section>
 
   <section class="faixa">
@@ -154,6 +163,7 @@
         <tr><th scope="row">Contatos</th><td>CardDAV</td></tr>
         <tr><th scope="row">Agenda e tarefas</th><td>CalDAV</td></tr>
         <tr><th scope="row">Senhas</th><td>API do mailcow</td></tr>
+        <tr><th scope="row">Notas</th><td>Banco do próprio Hmail</td></tr>
       </table>
     </div>
     <div>
@@ -161,6 +171,7 @@
       <ul>
         <li>Não é aplicativo de celular: abre bem no navegador do telefone.</li>
         <li>As notificações, inclusive as da agenda, dependem do Hmail aberto em uma aba e não aparecem no Android.</li>
+        <li>As notas só abrem no Hmail. O mailcow não tem onde guardá-las.</li>
         <li>Não tem recursos de inteligência artificial.</li>
         <li>A busca lê o nome dos anexos, mas não o conteúdo deles.</li>
       </ul>

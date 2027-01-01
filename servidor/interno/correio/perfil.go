@@ -47,6 +47,15 @@ type Preferencias struct {
 	Ferias             Ferias            `json:"ferias"`
 	Lista              map[string]string `json:"lista"` // itens do menu lateral: mostrar | ocultar | naolidas
 	Agenda             AgendaPref        `json:"agenda"`
+	Notas              NotasPref         `json:"notas"`
+}
+
+// NotasPref são as opções das notas.
+type NotasPref struct {
+	NovosNoFim   bool `json:"novosNoFim"`   // um item novo entra no fim da lista
+	FeitosNoFim  bool `json:"feitosNoFim"`  // os itens marcados descem
+	Compartilhar bool `json:"compartilhar"` // aceita notas de outras pessoas
+	EmLista      bool `json:"emLista"`      // uma nota por linha, em vez de grade
 }
 
 // AgendaPref é o jeito de ver a agenda. Os eventos ficam no mailcow.
@@ -127,7 +136,7 @@ func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
 // PreferenciasDe serve também quando a pessoa não está com o Hmail aberto.
 func (g *Gerente) PreferenciasDe(ctx context.Context, conta int64) (Preferencias, error) {
 	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true,
-		Pagina: 50, MarcarLida: 3, GuardarContatos: true, Lista: listaPadrao(), Agenda: agendaPadrao()}
+		Pagina: 50, MarcarLida: 3, GuardarContatos: true, Lista: listaPadrao(), Agenda: agendaPadrao(), Notas: NotasPref{NovosNoFim: true, FeitosNoFim: true, Compartilhar: true}}
 	var j []byte
 	var agrupar bool
 	var nome string
@@ -210,12 +219,17 @@ func (c *Conta) AvisarPerfil() { c.avisar(Evento{Tipo: "preferencias"}) }
 func (c *Conta) AvisarAgenda() { c.avisar(Evento{Tipo: "agenda"}) }
 
 // AvisarAgendaDe conta às telas abertas da pessoa, se houver alguma, que a agenda mudou.
-func (g *Gerente) AvisarAgendaDe(conta int64) {
+func (g *Gerente) AvisarAgendaDe(conta int64) { g.avisarDe(conta, "agenda") }
+
+// AvisarNotasDe conta às telas abertas da pessoa, se houver alguma, que as notas mudaram.
+func (g *Gerente) AvisarNotasDe(conta int64) { g.avisarDe(conta, "notas") }
+
+func (g *Gerente) avisarDe(conta int64, tipo string) {
 	g.mu.Lock()
 	c := g.contas[conta]
 	g.mu.Unlock()
 	if c != nil {
-		c.AvisarAgenda()
+		c.avisar(Evento{Tipo: tipo})
 	}
 }
 

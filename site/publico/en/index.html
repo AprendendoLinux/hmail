@@ -1,9 +1,9 @@
-<!--#set var="titulo" value="Hmail: the webmail designed for mailcow" --><!--#set var="resumo" value="A new way to use the email on your mailcow server: search from the first letter, attachments that open without downloading, calendar, tasks, labels and themes. Free and open source." --><!--#set var="caminho" value="/en/" --><!--#set var="outra" value="/" --><!--#set var="pagina" value="inicio" -->
+<!--#set var="titulo" value="Hmail: the webmail designed for mailcow" --><!--#set var="resumo" value="A new way to use the email on your mailcow server: search from the first letter, attachments that open without downloading, calendar, tasks, notes, labels and themes. Free and open source." --><!--#set var="caminho" value="/en/" --><!--#set var="outra" value="/" --><!--#set var="pagina" value="inicio" -->
 <!--#include virtual="/partes/topo-en.html" -->
 <main id="conteudo">
   <section class="capa">
     <h1>The webmail designed for mailcow</h1>
-    <p>A new way to use the email on your own server, now with a calendar and tasks. Search answers from the first letter, attachments open without downloading and the screen looks the way you like. It is free, open source, and the messages stay with you.</p>
+    <p>A new way to use the email on your own server, now with a calendar, tasks and notes. Search answers from the first letter, attachments open without downloading and the screen looks the way you like. It is free, open source, and the messages stay with you.</p>
     <p class="acoes"><a class="cheio" href="/en/install/">Install on my server</a><a class="contorno" href="/en/guide/">See how it works</a></p>
     <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
     <div class="envelope">
@@ -103,14 +103,23 @@
 
   <section class="faixa lado">
     <div>
+      <h2>Write the idea down right away</h2>
+      <p>Notes and lists with color, image, drawing, label and reminder. Open them in the panel next to your mail or in full screen, with everything in sight.</p>
+      <p>Share a note with anyone on the same Hmail: each person writes from their own screen, and the change shows up on the other. Everything is saved as you type.</p>
+    </div>
+    <img class="direita" src="/img/en/notas.webp" width="2000" height="1183" loading="lazy" alt="Hmail notes in full screen, with lists, colors, backgrounds and pinned notes at the top">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
       <h2>Know who is on the other side</h2>
       <p>With a conversation open, the contacts panel shows who takes part in it. One click on a name brings up phone, job title and the latest messages you exchanged.</p>
       <p>From there you write, book an event with the person already invited, or save the contact. They are the same contacts as on your phone and in SOGo.</p>
     </div>
-    <img class="direita" src="/img/en/contatos.webp" width="2000" height="1183" loading="lazy" alt="Conversation open in Hmail, with the person's details and recent messages in the contacts panel">
+    <img src="/img/en/contatos.webp" width="2000" height="1183" loading="lazy" alt="Conversation open in Hmail, with the person's details and recent messages in the contacts panel">
   </section>
 
-  <section class="faixa lado inverte">
+  <section class="faixa lado">
     <div>
       <h2>A forgotten password is not a support ticket</h2>
       <p>Each person registers a security email. If they forget the password, they get a link there to create a new one, without depending on anyone.</p>
@@ -119,13 +128,13 @@
     <img class="centro" src="/img/en/recuperar.webp" width="2000" height="1180" loading="lazy" alt="Hmail email with the Create new password button and a code">
   </section>
 
-  <section class="faixa lado">
+  <section class="faixa lado inverte">
     <div>
       <h2>Sign in with one click, and more safely</h2>
       <p>With a passkey in Bitwarden, another password manager or the device itself, people sign in without typing the password.</p>
       <p>Those who prefer a code on their phone turn on two-step verification, with any authenticator app. Hmail reminds anyone who hasn't turned it on once a week.</p>
     </div>
-    <img class="direita" src="/img/en/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Hmail Security tab with two-step verification on and one passkey">
+    <img src="/img/en/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Hmail Security tab with two-step verification on and one passkey">
   </section>
 
   <section class="faixa">
@@ -154,6 +163,7 @@
         <tr><th scope="row">Contacts</th><td>CardDAV</td></tr>
         <tr><th scope="row">Calendar and tasks</th><td>CalDAV</td></tr>
         <tr><th scope="row">Passwords</th><td>mailcow API</td></tr>
+        <tr><th scope="row">Notes</th><td>Hmail's own database</td></tr>
       </table>
     </div>
     <div>
@@ -161,6 +171,7 @@
       <ul>
         <li>It is not a phone app: it works well in the phone's browser.</li>
         <li>Notifications, including calendar ones, depend on Hmail being open in a tab and don't appear on Android.</li>
+        <li>Notes only open in Hmail. mailcow has no place to keep them.</li>
         <li>It has no artificial intelligence features.</li>
         <li>Search reads the names of attachments, but not their content.</li>
       </ul>

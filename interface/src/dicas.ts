@@ -1,22 +1,40 @@
-/** A dica de um botão perto da borda passava do limite e fazia aparecer barras de rolagem, que mexiam no
- * botão e a faziam piscar. Aqui ela é puxada para dentro da tela e da área que rola. */
-function ajustar(e: Event) {
-  const x = (e.target as Element | null)?.closest?.<HTMLElement>("[data-dica]");
+/** As dicas dos botões ficam numa caixa só, na camada mais alta da página. Desenhadas dentro do botão, elas
+ * esticavam a caixa em que ele está e faziam aparecer barras de rolagem. */
+const FOLGA = 4, ESPERA = 450;
+let caixa: HTMLElement | undefined, dono: HTMLElement | undefined, espera: ReturnType<typeof setTimeout> | undefined, confere: ReturnType<typeof setInterval> | undefined;
+
+function sumir() {
+  clearTimeout(espera); clearInterval(confere); dono = undefined;
+  if (caixa?.matches(":popover-open")) caixa.hidePopover();
+}
+
+function mostrar() {
+  const texto = dono?.isConnected && dono.dataset.dica;
+  if (!texto) return sumir();
+  if (!caixa) { caixa = document.createElement("div"); caixa.className = "dica"; caixa.popover = "manual"; caixa.setAttribute("aria-hidden", "true"); document.body.append(caixa); }
+  caixa.textContent = texto;
+  if (!caixa.matches(":popover-open")) caixa.showPopover();
+  const b = dono!.getBoundingClientRect(), c = caixa.getBoundingClientRect(), { clientWidth: l, clientHeight: a } = document.documentElement;
+  // Nas barras do pé da janela a dica fica em cima, para não cobrir o que vem depois.
+  const emCima = b.bottom + FOLGA + c.height > a - FOLGA || !!dono!.closest(".barra-formatar, .compositor footer, .temas-pe") && b.top > c.height + FOLGA;
+  caixa.style.left = Math.round(Math.max(FOLGA, Math.min(l - c.width - FOLGA, b.left + b.width / 2 - c.width / 2))) + "px";
+  caixa.style.top = Math.round(emCima ? b.top - FOLGA - c.height : b.bottom + FOLGA) + "px";
+}
+
+function chegar(e: Event) {
+  if ((e as PointerEvent).pointerType === "touch") return;
+  const x = (e.target as Element | null)?.closest?.<HTMLElement>("[data-dica]") ?? undefined;
+  if (x === dono || e.type === "focusin" && !x?.matches(":focus-visible")) return;
+  sumir();
   if (!x) return;
-  const estilo = getComputedStyle(x, "::after"), largura = parseFloat(estilo.width) + parseFloat(estilo.paddingLeft) * 2;
-  if (!largura || estilo.right === "0px") return; // escondida, ou já alinhada pela borda
-  let esquerda = 0, direita = document.documentElement.clientWidth;
-  for (let p = x.parentElement; p && p !== document.body; p = p.parentElement) {
-    if (getComputedStyle(p).overflowX === "visible") continue;
-    const r = p.getBoundingClientRect();
-    esquerda = Math.max(esquerda, r.left); direita = Math.min(direita, r.left + p.clientLeft + p.clientWidth);
-  }
-  const r = x.getBoundingClientRect(), meio = r.left + r.width / 2, folga = 4;
-  const puxar = Math.max(esquerda + folga - (meio - largura / 2), Math.min(0, direita - folga - (meio + largura / 2)));
-  x.style.setProperty("--puxar", `${Math.round(puxar)}px`);
+  dono = x;
+  espera = setTimeout(() => { mostrar(); confere = setInterval(mostrar, 250); }, ESPERA); // o botão pode sair da tela, ou mudar de nome
 }
 
 export function cuidarDasDicas() {
-  addEventListener("pointerover", ajustar, { passive: true });
-  addEventListener("focusin", ajustar);
+  if (!("popover" in HTMLElement.prototype)) return; // sem dicas: o nome do botão continua para os leitores de tela
+  addEventListener("pointerover", chegar, { passive: true });
+  addEventListener("focusin", chegar);
+  document.addEventListener("pointerleave", sumir);
+  for (const t of ["pointerdown", "keydown", "scroll", "wheel", "blur"]) addEventListener(t, sumir, { capture: true, passive: true });
 }

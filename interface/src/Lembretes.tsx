@@ -46,7 +46,7 @@ export default function Lembretes({ vez }: { vez: number }) {
   return (
     <div className="lembrar" role="alert" aria-label={tr("Lembretes")}>{mostra.slice(0, 4).map((l) => (
       <div key={l.chave} className="lembrar-um"><Icone n={l.tarefa ? "task_alt" : "notifications"} /><div><strong>{l.tarefa?.titulo || l.evento?.titulo || tr("(Sem título)")}</strong><span>{falta(l, agora)}{l.evento?.local && ` · ${l.evento.local}`}</span>
-        <p>{l.evento?.link && <a className="elo" href={l.evento.link} target="_blank" rel="noopener noreferrer" onClick={() => dispensar(l)}>{tr("Entrar na reunião")}</a>}
+        <p>{l.tarefa?.nota && <a className="elo" href={"#notas/nota/" + l.tarefa.nota} onClick={() => dispensar(l)}>{tr("Abrir nota")}</a>}{l.evento?.link && <a className="elo" href={l.evento.link} target="_blank" rel="noopener noreferrer" onClick={() => dispensar(l)}>{tr("Entrar na reunião")}</a>}
           {l.tarefa ? <button type="button" className="elo" onClick={() => { dispensar(l); mudarTarefa(l.tarefa!, { feita: true }).catch(() => {}); }}>{tr("Concluir")}</button> : <a className="elo" href={`#agenda/dia/${iso(limites(l.evento!)[0])}`} onClick={() => dispensar(l)}>{tr("Ver na agenda")}</a>}</p></div>
         <Botao n="close" dica={tr("Dispensar")} t={18} onClick={() => dispensar(l)} /></div>))}</div>
   );

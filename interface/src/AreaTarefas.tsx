@@ -49,6 +49,7 @@ export default function AreaTarefas({ estrela, pref, mudarPref, avisar, alternar
           <button type="button" className="escrever" aria-label={tr("Criar tarefa")} onClick={criar}><Icone n="add" t={24} /><span>{tr("Criar")}</span></button>
           {link("#entrada", "mail", tr("E-mail"), false, "so-movel")}
           {link("#agenda", "calendar_month", tr("Agenda"), false, "so-movel")}
+          {link("#notas", "lightbulb", tr("Notas"), false, "so-movel")}
           {link("#tarefas", "task_alt", tr("Todas as tarefas"), !estrela)}
           {link("#tarefas/estrela", "star", tr("Com estrela"), estrela)}
           <section className="agendas"><header><button type="button" aria-expanded={!fechada} onClick={() => setFechada(!fechada)}>{tr("Listas")}<Icone n={fechada ? "keyboard_arrow_down" : "keyboard_arrow_up"} /></button></header>

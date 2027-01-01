@@ -28,7 +28,7 @@ export function Contatos({ avisar }: { avisar: (t: string) => void }) {
     <div className="contatos">
       <div className="barra"><h1>{tr("Contatos")}{cs ? ` (${cs.length})` : ""}</h1><span className="espaco" />
         <input type="text" className="filtro" aria-label={tr("Filtrar contatos")} placeholder={tr("Filtrar")} value={filtro} onChange={(e) => setFiltro(e.target.value)} />
-        <button type="button" className="cheio" onClick={() => setEdita(NOVO)}><Icone n="person_add" /><span className="so-mesa">{tr("Criar contato")}</span></button></div>
+        <button type="button" className="cheio" aria-label={tr("Criar contato")} onClick={() => setEdita(NOVO)}><Icone n="person_add" /><span className="so-mesa">{tr("Criar contato")}</span></button></div>
       {erro ? <div className="vazio"><p>{erro}</p><button type="button" className="texto" onClick={carregar}>{tr("Tentar de novo")}</button></div>
         : !vistos ? <div className="carregando" aria-label={tr("Carregando")} />
         : !vistos.length ? <p className="vazio">{filtro ? tr("Nenhum contato encontrado.") : tr("Nenhum contato ainda. Os contatos daqui são os mesmos do celular.")}</p>

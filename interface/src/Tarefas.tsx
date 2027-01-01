@@ -13,7 +13,7 @@ import { local, tr } from "./idioma";
 const doPrazo = (t: Tarefa) => (t.prazo ? deIso(t.prazo) : undefined);
 
 /** Abre a conversa de onde a tarefa veio. */
-export async function abrirConversa(t: Tarefa, pref: Preferencias, avisar: Avisar) {
+export async function abrirConversa(t: Pick<Tarefa, "conversa">, pref: Preferencias, avisar: Avisar) {
   try { const r = await ler<{ id: number }>(`/tarefas/conversa/${t.conversa}?individual=${pref.agrupar ? 0 : 1}`); location.hash = `#todos/${r.id}`; } catch (e) { avisar((e as Error).message); }
 }
 
@@ -106,7 +106,7 @@ export function Lista({ id, titulo, fim, pref, avisar, aoCriar, trocar }: { id: 
         onDragOver={(e) => !t.feita && ordem === "minha" && sobre(e, t.id + (baixo(e) ? "d" : "a"))} onDrop={(e) => !t.feita && soltar(e, x, mae, baixo(e))}>
         {marca}
         <div className="tarefa-texto"><button type="button" className="tarefa-abre" onClick={() => { setNova(undefined); setAberta(chave); }}><strong>{t.titulo}</strong>{t.notas && <span>{t.notas}</span>}</button>
-          {(t.vence || t.prazo || t.conversa || estrela) && <p>{t.vence && <small className={atrasada(t) ? "atrasada" : ""} title={dataInteira(t) + (t.repete ? " · " + textoDaRegra(t.repete, venceEm(t)!) : "")}><Icone n="schedule" t={14} />{quandoVence(t)}{t.repete && <Icone n="repeat" t={14} />}</small>}{t.prazo && <small className={!t.feita && passou(t.prazo) ? "atrasada" : ""} title={dataInteira({ vence: t.prazo })}><Icone n="target" t={14} />{tr`Prazo: ${nomeDaData(doPrazo(t)!)}`}</small>}{t.conversa && <button type="button" onClick={() => abrirConversa(t, pref, avisar)}><Icone n="mail" t={14} />{tr("Abrir e-mail")}</button>}{estrela && <small className="de-lista">{listas?.find((l) => l.id === t.agenda)?.nome}</small>}</p>}</div>
+          {(t.vence || t.prazo || t.conversa || t.nota || estrela) && <p>{t.vence && <small className={atrasada(t) ? "atrasada" : ""} title={dataInteira(t) + (t.repete ? " · " + textoDaRegra(t.repete, venceEm(t)!) : "")}><Icone n="schedule" t={14} />{quandoVence(t)}{t.repete && <Icone n="repeat" t={14} />}</small>}{t.prazo && <small className={!t.feita && passou(t.prazo) ? "atrasada" : ""} title={dataInteira({ vence: t.prazo })}><Icone n="target" t={14} />{tr`Prazo: ${nomeDaData(doPrazo(t)!)}`}</small>}{t.conversa && <button type="button" onClick={() => abrirConversa(t, pref, avisar)}><Icone n="mail" t={14} />{tr("Abrir e-mail")}</button>}{t.nota && <a href={"#notas/nota/" + t.nota}><Icone n="lightbulb" t={14} />{tr("Abrir nota")}</a>}{estrela && <small className="de-lista">{listas?.find((l) => l.id === t.agenda)?.nome}</small>}</p>}</div>
         {acoes}
       </li>
     );

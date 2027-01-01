@@ -4,6 +4,7 @@ import { LISTA, ligarAtalhos, useAtalhos } from "./atalhos";
 import { carregarFotos, meusEnderecos, souEu } from "./avatares";
 import { Foto } from "./Perfil";
 import { chegou } from "./notificar";
+import { esquecerNotas, refazerNotas } from "./notas";
 import { criarTarefa, esquecerTarefas, refazerTarefas } from "./tarefas";
 import { aplicarTema } from "./tema";
 import { EscolherTema, Fundo, type Escolha } from "./Temas";
@@ -29,6 +30,7 @@ import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
 import { tr, local, trServidor, usarIdioma } from "./idioma";
 
 const Tarefas = lazy(() => import("./Tarefas")), AreaTarefas = lazy(() => import("./AreaTarefas")), Lembretes = lazy(() => import("./Lembretes"));
+const AreaNotas = lazy(() => import("./AreaNotas")), PainelNotas = lazy(() => import("./Notas"));
 const PainelContatos = lazy(() => import("./PainelContatos")), Agenda = lazy(() => import("./Agenda")), PainelAgenda = lazy(() => import("./Agenda").then((m) => ({ default: m.PainelAgenda })));
 
 export type Agir = (cs: Conversa[], acao: string, marcador?: number) => Promise<void>;
@@ -73,7 +75,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const [versaoFiltros, setVersaoFiltros] = useState(0);
   const setLado = (x: string) => { localStorage.setItem("hmail.lado", x); setLadoSo(x); };
   const [vezAgenda, setVezAgenda] = useState(0), [presentes, setPresentes] = useState<Pessoa[]>([]);
-  useEffect(() => () => { esquecerAgenda(); esquecerTarefas(); }, []);
+  useEffect(() => () => { esquecerAgenda(); esquecerTarefas(); esquecerNotas(); }, []);
   const individual = !pref.agrupar;
   const pedidoLista = useRef<AbortController>(null);
 
@@ -147,6 +149,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       else if (e.tipo === "pronto") setSinc(undefined);
       else if (e.tipo === "preferencias") lerEu();
       else if (e.tipo === "agenda") { refazerAgenda(); refazerTarefas(); setVezAgenda((v) => v + 1); }
+      else if (e.tipo === "notas") refazerNotas();
       else if (e.tipo === "enviada") ctl.current.enviada(e.envio ?? "");
       else if (e.tipo === "falha-envio") { setAviso(undefined); ctl.current.conferirFalhas(); }
       else if (e.tipo === "falha-convite") avisar(tr`O convite não chegou a ${e.erro ?? ""}.`);
@@ -159,7 +162,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
 
   const entrada = pastas.find((p) => p.papel === "entrada");
   const tituloVisao = useMemo(() => {
-    if (!correio) return rota.tela === "contatos" ? tr("Contatos") : rota.tela === "agenda" ? tr("Agenda") : rota.tela === "tarefas" ? tr("Tarefas") : tr("Configurações");
+    if (!correio) return rota.tela === "contatos" ? tr("Contatos") : rota.tela === "agenda" ? tr("Agenda") : rota.tela === "tarefas" ? tr("Tarefas") : rota.tela === "notas" ? tr("Notas") : tr("Configurações");
     if (correio.busca) return tr`Resultados para “${correio.busca}”`;
     const fixos: Record<string, string> = { entrada: tr("Caixa de entrada"), estrela: tr("Com estrela"), importante: tr("Importante"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), todos: tr("Todos os e-mails"), spam: tr("Spam"), lixeira: tr("Lixeira") };
     const p = pastas.find((x) => "marcador:" + x.id === correio.visao);
@@ -279,8 +282,8 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const divisao = !celular && correio && pref.leitura !== "sem" ? pref.leitura : "", rodape = <Rodape versao={cfg.versao} />;
 
   const encaminhando = conta.encaminha && avisaEncaminhando(conta.encaminha) && <FaixaEncaminhando e={conta.encaminha} />, faixas = feriasAgora(pref.ferias) || encaminhando;
-  const comTarefas = lado === "tarefas" && !rapidas && !celular && rota.tela !== "tarefas", comContatos = lado === "contatos" && !rapidas && !celular && rota.tela !== "contatos", comAgenda = lado === "agenda" && !rapidas && !celular && rota.tela !== "agenda";
-  const comPainel = comTarefas || comContatos || comAgenda;
+  const comTarefas = lado === "tarefas" && !rapidas && !celular && rota.tela !== "tarefas", comContatos = lado === "contatos" && !rapidas && !celular && rota.tela !== "contatos", comAgenda = lado === "agenda" && !rapidas && !celular && rota.tela !== "agenda", comNotas = lado === "notas" && !rapidas && !celular && rota.tela !== "notas";
+  const comPainel = comTarefas || comContatos || comAgenda || comNotas;
   const abreLado = (x: string, n: string, t: string, ligado: boolean) => <button type="button" className={ligado ? "ativo" : ""} aria-pressed={ligado} data-dica={t} aria-label={t} onClick={() => { setRapidas(false); setLado(ligado ? "" : x); }}><Icone n={ligado ? n + "-fill" : n} /></button>;
   const paraTarefas = async (cs: Conversa[]) => {
     try {
@@ -291,11 +294,13 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const painelAgenda = comAgenda && <Suspense fallback={<div className="rapidas-painel" />}><PainelAgenda pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>;
   const trilho = <>
     {comTarefas && <Suspense fallback={<div className="rapidas-painel" />}><Tarefas pref={pref} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
+    {comNotas && <Suspense fallback={<div className="rapidas-painel" />}><PainelNotas pref={pref} mudarPref={mudarPref} eu={eu} avisar={avisar} fechar={() => setLado("")} conversa={correio?.conversa ?? 0} individual={individual} assunto={todas.find((c) => c.id === correio?.conversa)?.assunto ?? ""} /></Suspense>}
     {comContatos && <Suspense fallback={<div className="rapidas-painel" />}><PainelContatos conversa={correio?.conversa ?? 0} presentes={presentes} individual={individual} pref={pref} eu={eu} avisar={avisar} fechar={() => setLado("")} /></Suspense>}
     <nav className="trilho" aria-label={tr("Aplicativos")}>
       <a href="#entrada" className={correio ? "ativo" : ""} data-dica={tr("E-mail")} aria-label={tr("E-mail")}><Icone n={correio ? "mail-fill" : "mail"} /></a>
       {rota.tela === "agenda" ? <a href="#agenda" className="ativo" data-dica={tr("Agenda")} aria-label={tr("Agenda")}><Icone n="calendar_month-fill" /></a>
         : abreLado("agenda", "calendar_month", tr("Agenda"), comAgenda)}
+      {rota.tela === "notas" ? <a href="#notas" className="ativo" data-dica={tr("Notas")} aria-label={tr("Notas")}><Icone n="lightbulb-fill" /></a> : abreLado("notas", "lightbulb", tr("Notas"), comNotas)}
       {rota.tela === "tarefas" ? <a href="#tarefas" className="ativo" data-dica={tr("Tarefas")} aria-label={tr("Tarefas")}><Icone n="task_alt-fill" /></a> : abreLado("tarefas", "task_alt", tr("Tarefas"), comTarefas)}
       {rota.tela === "contatos" ? <a href="#contatos" className="ativo" data-dica={tr("Contatos")} aria-label={tr("Contatos")}><Icone n="person-fill" /></a> : abreLado("contatos", "person", tr("Contatos"), comContatos)}
     </nav></>;
@@ -313,7 +318,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   );
   return (
     <Escrever value={escrever}><ParaTarefas value={paraTarefas}>
-    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas || comPainel ? " com-rapidas" : "") + (rota.tela === "agenda" || rota.tela === "tarefas" ? " na-agenda" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
+    <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas || comPainel ? " com-rapidas" : "") + (rota.tela === "agenda" || rota.tela === "tarefas" || rota.tela === "notas" ? " na-agenda" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
       <Fundo visual={visual} />
       {faixas && <div className="faixas">{encaminhando}{feriasAgora(pref.ferias) && <FaixaFerias encerrar={async () => { try { await api("PUT", "/ferias", { ...pref.ferias, ativa: false }); setPref((x) => ({ ...x, ferias: { ...x.ferias, ativa: false } })); avisar(tr("Resposta automática desativada.")); } catch (e) { avisar((e as Error).message); } }} />}</div>}
       <Visor />
@@ -323,6 +328,9 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
       ) : rota.tela === "tarefas" ? (
         <Suspense fallback={<div className="carregando" />}><AreaTarefas estrela={rota.estrela} pref={pref} mudarPref={mudarPref} avisar={avisar} alternar={alternar} gaveta={gaveta} rodape={rodape} trilho={<>{painelAgenda}{trilho}</>} conta={menuConta} veu={<div className="veu" onClick={() => setGaveta(false)} />}
           marca={<a href="#entrada" aria-label={tr("Hmail, ir para a Caixa de entrada")}><Marca /></a>} /></Suspense>
+      ) : rota.tela === "notas" ? (
+        <Suspense fallback={<div className="carregando" />}><AreaNotas rota={rota} pref={pref} mudarPref={mudarPref} eu={eu} avisar={avisar} alternar={alternar} gaveta={gaveta} rodape={rodape} trilho={<>{painelAgenda}{trilho}</>} conta={menuConta} veu={<div className="veu" onClick={() => setGaveta(false)} />}
+          marca={<a href="#notas" aria-label={tr("Hmail, ir para as notas")}><Marca /></a>} /></Suspense>
       ) : <>
       <header className="topo">
         <div className="topo-marca"><Botao n="menu" dica={tr("Menu principal")} onClick={alternar} t={24} /><a href="#entrada" aria-label={tr("Hmail, ir para a Caixa de entrada")}><Marca /></a></div>

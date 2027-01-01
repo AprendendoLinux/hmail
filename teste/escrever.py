@@ -2,7 +2,7 @@
 
 Usa elis@empresa-a.test e fabio@empresa-b.test (apaga tudo o que houver nas duas). As
 mensagens saem pelo Postfix do mailcow de teste; o IMAP faz o papel do Outlook."""
-import http.client, json, subprocess, sys, time, uuid
+import os, http.client, json, subprocess, sys, time, uuid
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 from concurrent.futures import ThreadPoolExecutor
@@ -138,7 +138,7 @@ ok("aparece em Rascunhos, com referência", len(m1) == 1 and m1[0].get("rascunho
 _, i = a("POST", "/compor", {"modo": "rascunho", "mensagem": m1[0]["id"]})
 ok("reabre igual: Para, Cco, texto e anexo", [k["email"] for k in i["para"] + i["cco"]] == [FABIO, "x@y.test"] and "dois" in i["html"] and i["anexos"] == [planilha] and i["ref"] == r2["ref"], i)
 # a imagem final não tem shell: apaga a pasta temporária por outro contêiner
-subprocess.run(["docker", "run", "--rm", "--pid=container:hmail-dev", "--cap-add=SYS_PTRACE", "alpine:3", "rm", "-rf", "/proc/1/root/tmp/hmail-anexos"], check=True)
+subprocess.run(["docker", "run", "--rm", "--pid=container:" + os.environ.get("HMAIL_CONTEINER", "hmail-dev"), "--cap-add=SYS_PTRACE", "alpine:3", "rm", "-rf", "/proc/1/root/tmp/hmail-anexos"], check=True)
 s, r3 = a("PUT", "/rascunho", comp(**{**i, "html": "<p>três</p>"}))
 k = ler(me, "Drafts", d)
 ok("os anexos voltam do rascunho se o temporário se perder", s == 200 and len(k) == 1 and [q.get_payload(decode=True) for q in k[0][1].walk() if q.get_content_disposition() == "attachment"] == [bin_], r3)

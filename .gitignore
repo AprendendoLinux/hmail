@@ -6,3 +6,4 @@
 /servidor/web/*
 !/servidor/web/.gitkeep
 __pycache__/
+/divulgacao/

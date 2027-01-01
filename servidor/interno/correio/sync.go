@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -52,6 +53,13 @@ func (p *pasta) descarte() bool { return p.papel == Lixeira || p.papel == Spam }
 type copia struct {
 	mensagem      int64
 	lida, estrela bool
+}
+
+// respostas diz o que a pessoa já fez com a mensagem. Só liga: ninguém desresponde.
+type respostas struct{ respondida, encaminhada bool }
+
+func (r respostas) com(x respostas) respostas {
+	return respostas{r.respondida || x.respondida, r.encaminhada || x.encaminhada}
 }
 
 // rodada compara todas as pastas com o índice e traz só o que mudou.
@@ -492,7 +500,7 @@ func (c *Conta) paraNotificar(ctx context.Context, ms []*mensagemNova) (r []Nova
 	return r
 }
 
-// sincronizarSinais traz lida/estrela alteradas por outros programas.
+// sincronizarSinais traz os sinais alterados por outros programas.
 func (c *Conta) sincronizarSinais(ctx context.Context, s *sessaoIMAP, p *pasta, conhecidas map[imap.UID]copia) (bool, error) {
 	var todas imap.UIDSet
 	todas.AddRange(1, 0) // 1:*
@@ -506,11 +514,14 @@ func (c *Conta) sincronizarSinais(ctx context.Context, s *sessaoIMAP, p *pasta, 
 	}
 	c.bdmu.Lock()
 	defer c.bdmu.Unlock()
-	mudou := false
+	mudou, feitas := false, map[int64]respostas{}
 	for _, m := range ms {
 		antes, ok := conhecidas[m.UID]
 		if !ok {
 			continue
+		}
+		if r := lerRespostas(m.Flags); r != (respostas{}) {
+			feitas[antes.mensagem] = feitas[antes.mensagem].com(r)
 		}
 		lida, estrela := sinais(m.Flags)
 		if lida == antes.lida && estrela == antes.estrela {
@@ -538,7 +549,43 @@ func (c *Conta) sincronizarSinais(ctx context.Context, s *sessaoIMAP, p *pasta, 
 			return false, err
 		}
 	}
+	novas, err := c.gravarRespostas(ctx, c.g.BD, feitas)
+	return mudou || novas, err
+}
+
+// gravarRespostas anota no índice as mensagens respondidas ou encaminhadas, e diz se alguma
+// ainda não estava anotada.
+func (c *Conta) gravarRespostas(ctx context.Context, bd interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, feitas map[int64]respostas) (mudou bool, err error) {
+	por := map[respostas][]int64{}
+	for id, r := range feitas {
+		por[r] = append(por[r], id)
+	}
+	for r, ids := range por {
+		for lote := range slices.Chunk(ids, 1000) {
+			x, err := bd.ExecContext(ctx, `UPDATE mensagens SET respondida = respondida OR ?, encaminhada = encaminhada OR ? WHERE conta_id = ? AND (respondida < ? OR encaminhada < ?) AND id IN (`+banco.Marcas(len(lote), 0)+`)`,
+				append([]any{r.respondida, r.encaminhada, c.ID, r.respondida, r.encaminhada}, banco.Args(lote)...)...)
+			if err != nil {
+				return mudou, err
+			}
+			n, _ := x.RowsAffected()
+			mudou = mudou || n > 0
+		}
+	}
 	return mudou, nil
+}
+
+func lerRespostas(fs []imap.Flag) (r respostas) {
+	for _, f := range fs {
+		switch {
+		case strings.EqualFold(string(f), string(imap.FlagAnswered)):
+			r.respondida = true
+		case strings.EqualFold(string(f), string(imap.FlagForwarded)):
+			r.encaminhada = true
+		}
+	}
+	return
 }
 
 func sinais(fs []imap.Flag) (lida, estrela bool) {
@@ -624,19 +671,46 @@ func (c *Conta) propagarDescarte(ctx context.Context, s *sessaoIMAP, origem *pas
 		if err != nil {
 			return err
 		}
-		por, onde := map[pasta][]imap.UID{}, map[int64][]int64{}
+		type outra struct {
+			p pasta
+			u imap.UID
+			m int64
+		}
+		var outras []outra
 		for rs.Next() {
-			var p pasta
-			var u imap.UID
-			var m int64
-			if err := rs.Scan(&p.id, &p.caminho, &u, &m); err != nil {
+			var x outra
+			if err := rs.Scan(&x.p.id, &x.p.caminho, &x.u, &x.m); err != nil {
 				rs.Close()
 				return err
 			}
-			por[p] = append(por[p], u)
-			onde[m] = append(onde[m], p.id)
+			outras = append(outras, x)
 		}
 		rs.Close()
+		if err := rs.Err(); err != nil || len(outras) == 0 {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		// Conferido depois de ler as outras cópias: se a mensagem já saiu do descarte, uma delas
+		// pode ser a que acabou de voltar, e apagá-la perderia a mensagem. A espera é porque o
+		// servidor, ao mover, põe no destino antes de tirar da origem.
+		select {
+		case <-time.After(time.Second):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		ficou, err := c.aindaEm(ctx, s, origem, lote)
+		if err != nil {
+			return err
+		}
+		por, onde := map[pasta][]imap.UID{}, map[int64][]int64{}
+		for _, x := range outras {
+			if ficou[x.m] {
+				por[x.p] = append(por[x.p], x.u)
+				onde[x.m] = append(onde[x.m], x.p.id)
+			}
+		}
 		if err := c.anotarLugares(ctx, onde); err != nil {
 			return err
 		}
@@ -659,6 +733,40 @@ func (c *Conta) propagarDescarte(ctx context.Context, s *sessaoIMAP, origem *pas
 	return nil
 }
 
+// aindaEm diz quais das mensagens continuam na pasta, perguntando ao servidor.
+func (c *Conta) aindaEm(ctx context.Context, s *sessaoIMAP, p *pasta, ids []int64) (map[int64]bool, error) {
+	rs, err := c.g.BD.QueryContext(ctx, `SELECT uid, mensagem_id FROM copias WHERE pasta_id = ? AND mensagem_id IN (`+banco.Marcas(len(ids), 0)+`)`,
+		append([]any{p.id}, banco.Args(ids)...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	de := map[imap.UID]int64{}
+	for rs.Next() {
+		var u imap.UID
+		var m int64
+		if err := rs.Scan(&u, &m); err != nil {
+			return nil, err
+		}
+		de[u] = m
+	}
+	if err := rs.Err(); err != nil || len(de) == 0 {
+		return nil, err
+	}
+	if err := s.abrirPasta(p.caminho); err != nil {
+		return nil, err
+	}
+	la, err := s.existentes(slices.Collect(maps.Keys(de)))
+	if err != nil {
+		return nil, err
+	}
+	r := map[int64]bool{}
+	for u := range la {
+		r[de[u]] = true
+	}
+	return r, nil
+}
+
 type mensagemNova struct {
 	uid      imap.UID
 	chave    string
@@ -667,6 +775,7 @@ type mensagemNova struct {
 	tamanho  int64
 	lida     bool
 	estrela  bool
+	respostas
 	anexos   []string
 	trecho   string
 	lista    string
@@ -700,6 +809,7 @@ func buscarMensagens(s *sessaoIMAP, uids []imap.UID) ([]*mensagemNova, error) {
 		m := &mensagemNova{uid: b.UID, env: b.Envelope, recebida: b.InternalDate.UTC(), tamanho: b.RFC822Size,
 			chave: string(chaveMensagem(b.Envelope, b.RFC822Size, b.InternalDate))}
 		m.lida, m.estrela = sinais(b.Flags)
+		m.respostas = lerRespostas(b.Flags)
 		var inicio []byte
 		if len(b.BodySection) > 0 {
 			inicio = b.BodySection[0].Bytes
@@ -842,20 +952,21 @@ func (c *Conta) gravarMensagens(ctx context.Context, p *pasta, ms []*mensagemNov
 		id, conversa  int64
 		lida, estrela bool
 		recebida      time.Time
+		respostas
 	}
 	existentes := map[string]*linha{}
 	args := []any{c.ID}
 	for _, m := range ms {
 		args = append(args, []byte(m.chave))
 	}
-	rs, err := tx.QueryContext(ctx, `SELECT chave, id, conversa_id, lida, estrela, recebida FROM mensagens WHERE conta_id = ? AND chave IN (`+banco.Marcas(len(ms), 0)+`)`, args...)
+	rs, err := tx.QueryContext(ctx, `SELECT chave, id, conversa_id, lida, estrela, recebida, respondida, encaminhada FROM mensagens WHERE conta_id = ? AND chave IN (`+banco.Marcas(len(ms), 0)+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
 	for rs.Next() {
 		var k []byte
 		l := &linha{}
-		if err := rs.Scan(&k, &l.id, &l.conversa, &l.lida, &l.estrela, &l.recebida); err != nil {
+		if err := rs.Scan(&k, &l.id, &l.conversa, &l.lida, &l.estrela, &l.recebida, &l.respondida, &l.encaminhada); err != nil {
 			rs.Close()
 			return nil, err
 		}
@@ -885,16 +996,16 @@ func (c *Conta) gravarMensagens(ctx context.Context, p *pasta, ms []*mensagemNov
 			para, cc, cco := pessoas(m.env.To), pessoas(m.env.Cc), pessoas(m.env.Bcc)
 			v = append(v, c.ID, []byte(m.chave), conversas[i], limpar(m.env.Subject, 1000), de.Nome, de.Email,
 				paraJSON(para), paraJSON(cc), m.recebida, m.tamanho, m.lida, m.estrela, len(m.anexos), limpar(m.trecho, 200),
-				paraJSON(cco), emTexto(para, cc, cco), m.trecho, strings.Join(m.anexos, "\n"), m.lista)
+				paraJSON(cco), emTexto(para, cc, cco), m.trecho, strings.Join(m.anexos, "\n"), m.lista, m.respondida, m.encaminhada)
 		}
-		r, err := tx.ExecContext(ctx, `INSERT INTO mensagens (conta_id, chave, conversa_id, assunto, de_nome, de_email, para, cc, recebida, tamanho, lida, estrela, anexos, previa, cco, destinatarios, trecho, nomes_anexos, lista) VALUES `+banco.Marcas(len(novas), 19), v...)
+		r, err := tx.ExecContext(ctx, `INSERT INTO mensagens (conta_id, chave, conversa_id, assunto, de_nome, de_email, para, cc, recebida, tamanho, lida, estrela, anexos, previa, cco, destinatarios, trecho, nomes_anexos, lista, respondida, encaminhada) VALUES `+banco.Marcas(len(novas), 21), v...)
 		if err != nil {
 			return nil, fmt.Errorf("gravando mensagens: %w", err)
 		}
 		// Um INSERT de várias linhas recebe ids em sequência.
 		id, _ := r.LastInsertId()
 		for i, m := range novas {
-			existentes[m.chave] = &linha{id + int64(i), conversas[i], m.lida, m.estrela, m.recebida}
+			existentes[m.chave] = &linha{id + int64(i), conversas[i], m.lida, m.estrela, m.recebida, m.respostas}
 			m.nova = &Nova{ID: id + int64(i), Conversa: conversas[i], Assunto: limpar(m.env.Subject, 200), Previa: limpar(m.trecho, 200)}
 			if ps := pessoas(m.env.From); len(ps) > 0 {
 				m.nova.De = ps[0]
@@ -902,7 +1013,7 @@ func (c *Conta) gravarMensagens(ctx context.Context, p *pasta, ms []*mensagemNov
 		}
 	}
 	var v []any
-	ids := make([]int64, 0, len(ms))
+	ids, feitas := make([]int64, 0, len(ms)), map[int64]respostas{}
 	for _, m := range ms {
 		l := existentes[m.chave]
 		ids = append(ids, l.id)
@@ -913,10 +1024,16 @@ func (c *Conta) gravarMensagens(ctx context.Context, p *pasta, ms []*mensagemNov
 				return nil, err
 			}
 		}
+		if r := l.respostas.com(m.respostas); r != l.respostas {
+			l.respostas, feitas[l.id] = r, r
+		}
 		v = append(v, p.id, uint32(m.uid), l.id, l.conversa, l.recebida, m.lida, m.estrela)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT IGNORE INTO copias (pasta_id, uid, mensagem_id, conversa_id, recebida, lida, estrela) VALUES `+banco.Marcas(len(ms), 7), v...); err != nil {
 		return nil, fmt.Errorf("gravando cópias: %w", err)
+	}
+	if _, err := c.gravarRespostas(ctx, tx, feitas); err != nil {
+		return nil, err
 	}
 	if !p.descarte() { // saiu da lixeira por outro programa: o que estava anotado não vale mais
 		if _, err := tx.ExecContext(ctx, `DELETE FROM lembradas WHERE mensagem_id IN (`+banco.Marcas(len(ids), 0)+`)`, banco.Args(ids)...); err != nil {
@@ -1027,7 +1144,7 @@ func (c *Conta) resolverConversas(ctx context.Context, tx *sql.Tx, novas []*mens
 		n++
 	}
 	if n > 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO referencias (conta_id, resumo, conversa_id) VALUES `+banco.Marcas(n, 3)+` AS n ON DUPLICATE KEY UPDATE conversa_id = n.conversa_id`, v...); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO referencias (conta_id, resumo, conversa_id) VALUES `+banco.Marcas(n, 3)+` ON DUPLICATE KEY UPDATE conversa_id = VALUES(conversa_id)`, v...); err != nil {
 			return nil, err
 		}
 	}

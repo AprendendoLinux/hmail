@@ -8,7 +8,9 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.25.1.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.26.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+
+**[Experimente a demonstração](https://hmail.henrique.tec.br/demo)**, sem cadastro: uma caixa só sua, com dados fictícios. Ela roda no seu navegador, e nada do que você escrever é enviado.
 
 ![Caixa de entrada](site/publico/img/entrada.webp)
 
@@ -35,7 +37,7 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 | Servidor | `servidor/` (Go) | Login por domínio, sincronização, ações, envio, contatos e proxy de imagens |
 | Filtros | mailcow (Sieve) | Regras de cada pessoa, guardadas e executadas pelo próprio mailcow |
 | Interface | `interface/` (React + TypeScript) | Tudo o que a pessoa vê; vai embutida no servidor |
-| Índice | MySQL | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a verificação em duas etapas e as chaves de acesso, as notas, a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
+| Índice | MySQL 8 ou MariaDB 10.11 | Cabeçalhos, conversas, cores dos marcadores e perfis (nome, foto, assinaturas, e-mail de segurança), a verificação em duas etapas e as chaves de acesso, as notas, a fila de envios programados e os ajustes do painel. Se for apagado, as mensagens são refeitas a partir do mailcow; o resto se perde |
 
 - **Marcador = pasta IMAP.** Uma mensagem com dois marcadores tem cópia em duas pastas; o Hmail mostra uma só e mantém lida, estrela e exclusão iguais em todas. Aparece também no Outlook e no celular.
 - **Nada se perde ao arquivar:** a última cópia nunca é apagada, vai para `Archive`. Antes de apagar uma cópia, o Hmail confere no servidor se existe outra.
@@ -82,6 +84,7 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 - Janela no canto (até três lado a lado, minimizar, tela cheia), resposta dentro da conversa, encaminhar com anexos, formatação, links, emojis, imagens no texto, assinaturas e sugestões de destinatários.
 - **Rascunhos** são gravados sozinhos na pasta de rascunhos do mailcow e podem ser continuados no Outlook ou no celular, e vice-versa.
 - **Cancelar envio:** a mensagem espera de 5 a 30 segundos (a pessoa escolhe, ou desativa e ela sai na hora) antes de sair. Se o contêiner parar nesse intervalo, ele envia o que está pendente antes de desligar; por isso o `stop_grace_period: 50s` do compose.
+- **Já respondi?** Na lista sem conversas agrupadas, uma seta antes do nome mostra o que a pessoa já respondeu, e outra, o que encaminhou. Vale também para o que foi respondido no Outlook ou no celular.
 - **Enviar e arquivar:** botão opcional nas respostas, que também tira a conversa da Caixa de entrada.
 - **Contatos ao lado dos e-mails:** quem participa da conversa aberta, os dados e as mensagens recentes de cada pessoa. Dali dá para escrever, criar um evento, editar ou guardar o contato.
 - **Outros contatos:** quem recebe uma mensagem pela primeira vez é guardado (tabela `outros_contatos`) e passa a ser sugerido. Cada pessoa pode desligar isso, e excluir ou promover quem quiser na tela de contatos.
@@ -205,6 +208,9 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/imagens.mjs MOTOR [partes]` | Imagens de fora e imagem no texto (tamanho, alças, texto alternativo). Partes: `fora,texto,resposta,assinatura,celular` |
 | `python3 teste/escrever.py` | Escrever, responder, anexos, rascunhos, envio e marcadores. **Apaga tudo de elis@empresa-a.test e fabio@empresa-b.test** |
 | `teste/escrever.mjs MOTOR [partes]` | O mesmo pela interface, em `chromium`, `firefox` ou `webkit` (Safari). Partes: `enviar,responder,avisos,celular` |
+| `python3 teste/respondida.py` | A seta das respondidas e encaminhadas, inclusive nas mensagens de antes dela (`antes`, com a versão anterior no ar). Usa dora |
+| `teste/respondida.mjs MOTOR` | O mesmo pela interface, no claro, no escuro e no celular |
+| `python3 teste/descarte.py [vezes]` | Mensagem que vai ao spam ou à lixeira e volta no ato, por outro programa, não se perde. Usa dora |
 | `python3 teste/perfil.py PARTE` | `programado`, `remetentes`, `conta` (perfil, senha, recuperação), `recuperar` (abusos da recuperação) e `reinicio`. As duas últimas reiniciam o `hmail-dev`; rode sozinhas. Usa elis, gil, hugo, lia, joel e avisos |
 | `python3 teste/seguranca.py` | Verificação em duas etapas, códigos de recuperação, aparelhos de confiança e lembrete. Usa nina. Com `preparar`, cria as contas de `seguranca.mjs` |
 | `teste/seguranca.mjs MOTOR [partes]` | O mesmo pela interface, mais as chaves de acesso, com um autenticador virtual no Chromium. Partes: `etapas,chaves,aparencia` |
@@ -214,6 +220,7 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/janelas.mjs MOTOR` | Janelas de contato e de evento, em várias larguras: nada cria barra de rolagem ao passar o mouse ou digitar |
 | `python3 teste/notas.py` | Notas: limpeza do texto, acesso, duas pessoas ao mesmo tempo, imagens, versões e lembretes. **Apaga as notas de bruno, dora e fabio.** Com `preparar`, só apaga |
 | `python3 teste/indice.py` | Busca por texto em pastas apagadas, recriadas e renomeadas: o que o Hmail evita, o que conserta e o que não toca. **Usa e apaga a caixa fts@empresa-a.test** |
+| `node teste/demo-site.mjs NAVEGADOR` | A demonstração do site (pasta `site/demo/`), que roda inteira no navegador. `teste/gravar_demonstracao.py` refaz os dados dela |
 | `teste/notas.mjs MOTOR [partes]` | O mesmo pela interface (antes: `notas.py preparar`). Partes: `painel,tela,lista,mais,rede` |
 | `teste/perfil.mjs MOTOR [partes]` | Envio programado, impressão, remetente, tema, atalhos e perfil pela interface. Partes: `programar,extras,perfil,celular` |
 | `python3 teste/admin.py` | Painel e aviso de mensagem nova, com os ataques óbvios. **Recria os administradores do `hmail-dev`** e o reinicia; rode sozinho. Usa lia e avisos |
@@ -270,7 +277,7 @@ Relatos de problema e pull requests são bem-vindos, em português ou inglês.
 - **Problemas:** abra uma [issue](https://github.com/AprendendoLinux/hmail/issues) com a versão do Hmail e do mailcow, os passos para repetir e o que apareceu no registro (`docker logs hmail`). Tire endereços e nomes reais antes de colar.
 - **Falha de segurança:** não abra issue. Avise em particular por <https://henrique.tec.br>.
 - **Mudanças:** parta do ramo `main`, siga o estilo do código em volta (nomes e textos em português) e rode os testes da parte que mudou. Para algo grande, abra uma issue antes, para combinar o caminho.
-- **Doação:** Pix pela chave `itau@henrique.tec.br` ou pelo QR Code em <https://hmail.henrique.tec.br/#doar>.
+- **Doação:** Pix, pela chave `itau@henrique.tec.br`, Mercado Pago ou PayPal, em <https://hmail.henrique.tec.br/#doar>.
 
 ## Licença
 

@@ -182,7 +182,7 @@ func (c *Conta) LembrarPesquisa(ctx context.Context, texto string) error {
 	if texto = limpar(texto, 300); busca.Ler(texto) == nil {
 		return nil
 	}
-	if _, err := c.g.BD.ExecContext(ctx, `INSERT INTO pesquisas (conta_id, texto, feita_em) VALUES (?, ?, NOW(6)) AS n ON DUPLICATE KEY UPDATE texto = n.texto, feita_em = n.feita_em`, c.ID, texto); err != nil {
+	if _, err := c.g.BD.ExecContext(ctx, `INSERT INTO pesquisas (conta_id, texto, feita_em) VALUES (?, ?, NOW(6)) ON DUPLICATE KEY UPDATE texto = VALUES(texto), feita_em = VALUES(feita_em)`, c.ID, texto); err != nil {
 		return err
 	}
 	_, err := c.g.BD.ExecContext(ctx, `DELETE FROM pesquisas WHERE conta_id = ? AND feita_em < (SELECT feita_em FROM (SELECT feita_em FROM pesquisas WHERE conta_id = ? ORDER BY feita_em DESC LIMIT 1 OFFSET ?) x)`, c.ID, c.ID, maxPesquisas-1)

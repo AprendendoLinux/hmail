@@ -16,7 +16,7 @@ import (
 
 // avisar manda aos convidados o que mudou. Espera um pouco para poder dizer se algum não foi; o que
 // demorar termina sozinho.
-func (a *API) avisarConvidados(ctx context.Context, c *correio.Conta, ms []agenda.Mudanca, eu agenda.Quem, fuso *time.Location, en bool) (falhas []string) {
+func (a *API) avisarConvidados(ctx context.Context, c *correio.Conta, ms []agenda.Mudanca, eu agenda.Quem, fuso *time.Location, idioma string) (falhas []string) {
 	var es []agenda.Envio
 	for _, m := range ms {
 		if m.Antes != nil && !agenda.EMeu(m.Antes, eu) {
@@ -41,7 +41,7 @@ func (a *API) avisarConvidados(ctx context.Context, c *correio.Conta, ms []agend
 			} else if e.Mudou {
 				que = agenda.Muda
 			}
-			err := a.mandarDeAgenda(ctx, c, &agenda.Convite{Metodo: e.Metodo, Cal: e.Cal}, que, "", correio.Pessoa{Nome: e.Para.Nome, Email: e.Para.Email}, eu, fuso, en)
+			err := a.mandarDeAgenda(ctx, c, &agenda.Convite{Metodo: e.Metodo, Cal: e.Cal}, que, "", correio.Pessoa{Nome: e.Para.Nome, Email: e.Para.Email}, eu, fuso, idioma)
 			if err == nil {
 				return
 			}
@@ -67,7 +67,7 @@ func (a *API) avisarConvidados(ctx context.Context, c *correio.Conta, ms []agend
 	return falhas
 }
 
-func (a *API) mandarDeAgenda(ctx context.Context, c *correio.Conta, v *agenda.Convite, que agenda.Que, de string, para correio.Pessoa, eu agenda.Quem, fuso *time.Location, en bool) error {
+func (a *API) mandarDeAgenda(ctx context.Context, c *correio.Conta, v *agenda.Convite, que agenda.Que, de string, para correio.Pessoa, eu agenda.Quem, fuso *time.Location, idioma string) error {
 	e, err := v.Evento(fuso, eu)
 	if err != nil {
 		return err
@@ -79,7 +79,7 @@ func (a *API) mandarDeAgenda(ctx context.Context, c *correio.Conta, v *agenda.Co
 		}
 	}
 	quem := correio.Pessoa{Nome: c.NomeDe(ctx, de), Email: de}
-	assunto, texto, html, err := e.Carta(que, cmp.Or(quem.Nome, quem.Email), fuso, en)
+	assunto, texto, html, err := e.Carta(que, cmp.Or(quem.Nome, quem.Email), fuso, idioma)
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func euDe(ctx context.Context, c *correio.Conta) agenda.Quem {
 
 // atender grava a resposta a um convite e a leva ao organizador. Quando ele é colega, do mesmo mailcow, quem
 // leva é o próprio mailcow, que já põe a resposta na agenda dele; para os de fora, vai um e-mail do Hmail.
-func (a *API) atender(ctx context.Context, c *correio.Conta, cli *agenda.Cliente, g *agenda.Guardado, instancia, escopo, resposta string, eu agenda.Quem, fuso *time.Location, en bool) error {
+func (a *API) atender(ctx context.Context, c *correio.Conta, cli *agenda.Cliente, g *agenda.Guardado, instancia, escopo, resposta string, eu agenda.Quem, fuso *time.Location, idioma string) error {
 	volta, err := agenda.Atender(g.Cal, instancia, escopo, resposta, eu, agenda.Dono{Nome: c.Nome(ctx), Email: c.Email}, fuso)
 	if err != nil {
 		return err
@@ -114,16 +114,16 @@ func (a *API) atender(ctx context.Context, c *correio.Conta, cli *agenda.Cliente
 	if err := cli.GravarMudo(ctx, g); err != nil {
 		return err
 	}
-	return a.mandarResposta(ctx, c, volta, resposta, org, eu, fuso, en)
+	return a.mandarResposta(ctx, c, volta, resposta, org, eu, fuso, idioma)
 }
 
-func (a *API) mandarResposta(ctx context.Context, c *correio.Conta, volta *agenda.Cal, resposta, org string, eu agenda.Quem, fuso *time.Location, en bool) error {
+func (a *API) mandarResposta(ctx context.Context, c *correio.Conta, volta *agenda.Cal, resposta, org string, eu agenda.Quem, fuso *time.Location, idioma string) error {
 	v := &agenda.Convite{Metodo: agenda.Responde, Cal: volta}
 	de, _, _ := v.QuemResponde()
 	if !contem(c.Enderecos(ctx), de) {
 		de = c.Email
 	}
-	if err := a.mandarDeAgenda(ctx, c, v, agenda.Que(resposta), de, correio.Pessoa{Email: org}, eu, fuso, en); err != nil {
+	if err := a.mandarDeAgenda(ctx, c, v, agenda.Que(resposta), de, correio.Pessoa{Email: org}, eu, fuso, idioma); err != nil {
 		return correio.ErrPedido("sua resposta foi guardada na agenda, mas não chegou ao organizador: " + err.Error())
 	}
 	return nil
@@ -131,7 +131,7 @@ func (a *API) mandarResposta(ctx context.Context, c *correio.Conta, volta *agend
 
 // sairDoEvento tira da agenda um evento de outra pessoa. Quem organiza fica sabendo que a pessoa não vai, a não ser
 // que o evento já estivesse cancelado ou recusado.
-func (a *API) sairDoEvento(ctx context.Context, c *correio.Conta, cli *agenda.Cliente, g *agenda.Guardado, instancia, escopo string, eu agenda.Quem, fuso *time.Location, en bool) error {
+func (a *API) sairDoEvento(ctx context.Context, c *correio.Conta, cli *agenda.Cliente, g *agenda.Guardado, instancia, escopo string, eu agenda.Quem, fuso *time.Location, idioma string) error {
 	org := agenda.Organizador(g.Cal)
 	colega, err := cli.Colega(ctx, org)
 	if err != nil {
@@ -158,7 +158,7 @@ func (a *API) sairDoEvento(ctx context.Context, c *correio.Conta, cli *agenda.Cl
 	if err != nil || volta == nil {
 		return err
 	}
-	return a.mandarResposta(ctx, c, volta, "nao", org, eu, fuso, en)
+	return a.mandarResposta(ctx, c, volta, "nao", org, eu, fuso, idioma)
 }
 
 type conviteAberto struct {
@@ -277,7 +277,7 @@ func (a *API) rotasConvites(m *http.ServeMux) {
 		if e.Resposta == "" || !x.Convidado { // um evento avulso, só para guardar
 			err = cli.GravarMudo(ctx, g)
 		} else {
-			err = a.atender(ctx, p.c, cli, g, x.Evento.Instancia, agenda.Esta, e.Resposta, quem, fuso, emIngles(ctx))
+			err = a.atender(ctx, p.c, cli, g, x.Evento.Instancia, agenda.Esta, e.Resposta, quem, fuso, idiomaDo(ctx))
 		}
 		p.c.AvisarAgenda()
 		return ou(w, map[string]string{"agenda": g.Agenda, "id": g.ID}, err)
@@ -295,7 +295,7 @@ func (a *API) rotasConvites(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		err = a.atender(r.Context(), p.c, cli, g, e.Instancia, e.Escopo, e.Resposta, eu(r, p), fusoDe(r), emIngles(r.Context()))
+		err = a.atender(r.Context(), p.c, cli, g, e.Instancia, e.Escopo, e.Resposta, eu(r, p), fusoDe(r), idiomaDo(r.Context()))
 		p.c.AvisarAgenda()
 		return ou(w, ok, err)
 	}))

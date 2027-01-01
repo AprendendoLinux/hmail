@@ -3,7 +3,7 @@ import { incluiDescarte } from "./consulta";
 import { souEu } from "./avatares";
 import type { RotaAgenda } from "./Agenda";
 import type { Etiqueta, Pasta, Pessoa } from "./api";
-import { ingles, tr, local } from "./idioma";
+import { alemao, ingles, tr, local } from "./idioma";
 
 const HORA = ingles ? "numeric" : "2-digit"; // 6:51 AM, 06:51
 const hora = new Intl.DateTimeFormat(local, { hour: HORA, minute: "2-digit" });
@@ -51,7 +51,7 @@ export function corPessoa(s: string) {
 }
 
 export const nomesPapel: Record<string, string> = {
-  entrada: tr("Caixa de entrada"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), spam: tr("Spam"), lixeira: tr("Lixeira"), arquivo: ingles ? "Archive" : "Arquivo",
+  entrada: tr("Caixa de entrada"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), spam: tr("Spam"), lixeira: tr("Lixeira"), arquivo: ingles ? "Archive" : alemao ? "Archiv" : "Arquivo",
 };
 export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];

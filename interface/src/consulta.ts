@@ -1,4 +1,4 @@
-import { ingles, tr } from "./idioma";
+import { alemao, ingles, tr } from "./idioma";
 /** Converte entre os campos da busca avançada e o texto da busca ("de:ana tem:anexo"). */
 export interface Campos { de: string; para: string; assunto: string; palavras: string; sem: string; anexo: boolean; tamOp: "maior" | "menor"; tam: string; tamUn: "M" | "K"; onde: string; periodo: string; data: string }
 export const vazios: Campos = { de: "", para: "", assunto: "", palavras: "", sem: "", anexo: false, tamOp: "maior", tam: "", tamUn: "M", onde: "", periodo: "7", data: "" };
@@ -8,7 +8,7 @@ const OPERADORES = [["de", "from"], ["para", "to"], ["assunto", "subject"], ["te
   ["mais_antigo_que", "older_than"], ["mais_novo_que", "newer_than"], ["cco", "bcc"], ["arquivo", "filename"]];
 const VALORES = [["entrada", "inbox"], ["enviados", "sent"], ["rascunhos", "drafts"], ["programados", "scheduled"], ["lixeira", "trash"], ["qualquer-lugar", "anywhere"], ["não-lida", "unread"], ["lida", "read"], ["com-estrela", "starred"], ["importante", "important"],
   ["anexo", "attachment"], ["documento", "document"], ["planilha", "spreadsheet"], ["apresentação", "presentation"], ["imagem", "image"], ["vídeo", "video"], ["mim", "me"]];
-const a = ingles ? 0 : 1, noOutro = (t: string[][]) => new Map(t.map((x) => [x[a], x[1 - a]])), opDe = noOutro(OPERADORES), valorDe = noOutro(VALORES);
+const a = (ingles || alemao) ? 0 : 1, noOutro = (t: string[][]) => new Map(t.map((x) => [x[a], x[1 - a]])), opDe = noOutro(OPERADORES), valorDe = noOutro(VALORES);
 /** Passa operadores ("tem:anexo está:não-lida") para a língua da tela, sem mexer em nomes de pessoas e de marcadores. */
 export const op = (q: string) => q.split(" ").map((t) => { const i = t.indexOf(":"), k = t.slice(0, i), v = t.slice(i + 1); return i < 1 ? t : `${opDe.get(k) ?? k}:${/^(tem|has|em|in|está|is|de|from|para|to)$/.test(k) ? valorDe.get(v) ?? v : v}`; }).join(" ");
 

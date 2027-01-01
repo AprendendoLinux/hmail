@@ -31,12 +31,23 @@ for (const d of ["api", "agenda", "correio", "filtros", "busca", "mailcow", "con
     if (/\p{L}{3}/u.test(k) && / /.test(k)) por(k, f);
   }
 }
-const en = fs.readFileSync(I + "en.ts", "utf8"), dic = Function(en.replace(/const en: [^=]+=/, "const en =").replace("export default", "return"))();
-const faltam = [...chaves].filter(([k]) => !(k in dic)), buracos = (s) => [...s.matchAll(/\{\d\}/g)].map((x) => x[0]).sort().join();
-const tortas = Object.entries(dic).filter(([k, v]) => [...buracos(v).split(",")].some((x) => x && !k.includes(x)));
-const sobram = Object.keys(dic).filter((k) => !chaves.has(k));
-if (process.argv[2] === "lista") { fs.writeFileSync("/dev/stdout", faltam.map(([k, f], i) => f + "\t" + JSON.stringify(k)).join("\n") + "\n"); process.exit(); }
-for (const [k, f] of faltam) console.log(`  FALHOU sem tradução (${f}): ${k}`);
-for (const [k] of tortas) console.log(`  FALHOU a tradução usa um valor que não existe: ${k}`);
-if (sobram.length) console.log("sem uso:", sobram.length, process.argv[2] === "sobras" ? sobram : "");
-console.log(`${chaves.size} textos; falhas: ${faltam.length + tortas.length}`); process.exit(faltam.length + tortas.length ? 1 : 0);
+const lerDic = (arquivo) => {
+  const s = fs.readFileSync(I + arquivo, "utf8");
+  return Function(s.replace(/: Record<string, string> =/, " =").replace("export default", "return"))();
+};
+const buracos = (s) => [...s.matchAll(/\{\d\}/g)].map((x) => x[0]).sort().join();
+let falhas = 0;
+for (const nome of ["en", "de"]) {
+  const dic = lerDic(nome + ".ts");
+  const faltam = [...chaves].filter(([k]) => !(k in dic));
+  const tortas = Object.entries(dic).filter(([k, v]) => [...buracos(v).split(",")].some((x) => x && !k.includes(x)));
+  const sobram = Object.keys(dic).filter((k) => !chaves.has(k));
+  console.log(`-- ${nome} --`);
+  if (process.argv[2] === "lista") { fs.writeFileSync("/dev/stdout", faltam.map(([k, f]) => f + "\t" + JSON.stringify(k)).join("\n") + "\n"); }
+  for (const [k, f] of faltam) console.log(`  FALHOU sem tradução (${f}): ${k}`);
+  for (const [k] of tortas) console.log(`  FALHOU a tradução usa um valor que não existe: ${k}`);
+  if (sobram.length) console.log("sem uso:", sobram.length, process.argv[2] === "sobras" ? sobram : "");
+  console.log(`${chaves.size} textos; falhas (${nome}): ${faltam.length + tortas.length}`);
+  falhas += faltam.length + tortas.length;
+}
+process.exit(falhas ? 1 : 0);

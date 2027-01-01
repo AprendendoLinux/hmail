@@ -1,4 +1,4 @@
-import { ingles, local, tr } from "./idioma";
+import { alemao, ingles, local, tr } from "./idioma";
 
 /** A repetição como a tela a mostra; no arquivo ela é uma RRULE. */
 export interface Regra { freq: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY"; cada: number; dias: string[]; mes: "dia" | "semana" | ""; ate: string; vezes: number }
@@ -42,9 +42,10 @@ export function seguirDia(regra: string, ini: Date, diaInteiro: boolean) {
 const ordem = (n: number, d: number) => {
   const mulher = d >= 1 && d <= 5; // segunda a sexta-feira
   if (ingles) return n < 0 ? "last" : ["first", "second", "third", "fourth", "fifth"][n - 1];
+  if (alemao) return n < 0 ? "letzten" : ["ersten", "zweiten", "dritten", "vierten", "fünften"][n - 1];
   return n < 0 ? (mulher ? "última" : "último") : (mulher ? ["primeira", "segunda", "terceira", "quarta", "quinta"] : ["primeiro", "segundo", "terceiro", "quarto", "quinto"])[n - 1];
 };
-export function noMes(n: number, d: number) { return ingles ? `on the ${ordem(n, d)} ${nomeDoDia(d)}` : `${d >= 1 && d <= 5 ? "na" : "no"} ${ordem(n, d)} ${nomeDoDia(d)}`; }
+export function noMes(n: number, d: number) { return ingles ? `on the ${ordem(n, d)} ${nomeDoDia(d)}` : alemao ? `am ${ordem(n, d)} ${nomeDoDia(d)}` : `${d >= 1 && d <= 5 ? "na" : "no"} ${ordem(n, d)} ${nomeDoDia(d)}`; }
 const juntar = (l: string[]) => new Intl.ListFormat(local).format(l);
 
 export function textoDaRegra(regra: string, ini: Date): string {

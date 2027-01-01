@@ -295,8 +295,11 @@ func siteDaChave(host string) string {
 
 // painelNoAplicativo é como o painel aparece no autenticador e no gerenciador de senhas.
 func painelNoAplicativo(ctx context.Context) string {
-	if emIngles(ctx) {
+	switch idiomaDo(ctx) {
+	case "en":
 		return "Hmail - Administration"
+	case "de":
+		return "Hmail - Verwaltung"
 	}
 	return "Hmail - Administração"
 }

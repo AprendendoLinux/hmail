@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import type { Mensagem, Pessoa } from "./api";
-import { ingles, tr, local } from "./idioma";
+import { alemao, ingles, tr, local } from "./idioma";
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 export const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -104,6 +104,7 @@ const partes = new Intl.DateTimeFormat(local, { weekday: "short", day: "numeric"
 export function dataCitacao(iso: string) {
   const p = Object.fromEntries(partes.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   if (ingles) return `${p.weekday}, ${p.month} ${p.day}, ${p.year} at ${p.hour}:${p.minute} ${p.dayPeriod}`;
+  if (alemao) return `${p.weekday}, ${p.day}. ${p.month} ${p.year} um ${p.hour}:${p.minute}`;
   return `${p.weekday}, ${p.day} de ${p.month} de ${p.year} às ${p.hour}:${p.minute}`;
 }
 const ender = (p: Pessoa) => `${p.nome ? escapar(p.nome) + " " : ""}&lt;<a href="mailto:${escapar(p.email)}">${escapar(p.email)}</a>&gt;`;

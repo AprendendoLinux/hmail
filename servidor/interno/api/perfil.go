@@ -363,30 +363,35 @@ type chaveIdioma struct{}
 
 // comIdioma guarda no pedido a língua da tela, que a interface informa em Accept-Language.
 func comIdioma(r *http.Request) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), chaveIdioma{}, strings.HasPrefix(r.Header.Get("Accept-Language"), "en")))
+	idioma := ""
+	if l := r.Header.Get("Accept-Language"); strings.HasPrefix(l, "de") {
+		idioma = "de"
+	} else if strings.HasPrefix(l, "en") {
+		idioma = "en"
+	}
+	return r.WithContext(context.WithValue(r.Context(), chaveIdioma{}, idioma))
 }
 
-func emIngles(ctx context.Context) bool { x, _ := ctx.Value(chaveIdioma{}).(bool); return x }
+// idiomaDo devolve a língua da tela: "" é o português, "en" o inglês e "de" o alemão.
+func idiomaDo(ctx context.Context) string { x, _ := ctx.Value(chaveIdioma{}).(string); return x }
 
 // enviarCarta manda um e-mail do Hmail sobre uma conta, no tema que a pessoa escolheu.
 func (a *API) enviarCarta(ctx context.Context, conta, para string, c correio.Carta) error {
 	cfg := a.sv().Cfg
 	_, dom, _ := strings.Cut(conta, "@")
 	c.Tema, c.Site = cfg.TemaEmails, cfg.Site(dom)
-	ingles := emIngles(ctx) // sem escolha na conta, vale a língua de quem está pedindo
+	idioma := idiomaDo(ctx) // sem escolha na conta, vale a língua de quem está pedindo
 	var j []byte
 	if a.Sessoes.BD.QueryRowContext(ctx, `SELECT preferencias FROM contas WHERE email = ?`, conta).Scan(&j) == nil && len(j) > 0 {
 		var p struct{ Tema, Idioma string }
 		if json.Unmarshal(j, &p); p.Tema != "" {
 			c.Tema = p.Tema
 		}
-		if p.Idioma != "" {
-			ingles = p.Idioma == "en"
+		if p.Idioma == "en" || p.Idioma == "de" {
+			idioma = p.Idioma
 		}
 	}
-	if ingles {
-		c = c.EmIngles()
-	}
+	c = c.Traduzida(idioma)
 	return a.sv().Avisos.Enviar(para, c)
 }
 

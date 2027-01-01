@@ -202,7 +202,7 @@ func TestCarta(t *testing.T) {
 	sp, _ := time.LoadLocation("America/Sao_Paulo")
 	e := ev("Revisão <b>", "03-01", "10:00", "11:30", "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=6")
 	e.Local, e.Descricao, e.Link = "Sala 2", "Trazer\nnotas", "https://reuniao.test/a"
-	as, tx, h, err := e.Carta(Convida, "Bruno", sp, false)
+	as, tx, h, err := e.Carta(Convida, "Bruno", sp, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestCarta(t *testing.T) {
 	if strings.Contains(h, "<b>") || !strings.Contains(h, "Revisão &lt;b&gt;") {
 		t.Fatal(h)
 	}
-	as, _, _, _ = e.Carta(Nao, "Bruno", sp, true)
+	as, _, _, _ = e.Carta(Nao, "Bruno", sp, "en")
 	igual(t, as, "Declined: Revisão <b>, Mon, Mar 1, 2027, 10:00 AM – 11:30 AM (GMT-3)")
 }
 

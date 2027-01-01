@@ -143,7 +143,7 @@ func (a *API) rotasAgenda(m *http.ServeMux) {
 		}
 		falhas := []string{}
 		if q.Get("avisar") == "1" {
-			falhas = append(falhas, a.avisarConvidados(r.Context(), p.c, ms, eu(r, p), fusoDe(r), emIngles(r.Context()))...)
+			falhas = append(falhas, a.avisarConvidados(r.Context(), p.c, ms, eu(r, p), fusoDe(r), idiomaDo(r.Context()))...)
 		}
 		return responder(w, map[string]any{"agenda": ms[len(ms)-1].Agenda, "id": ms[len(ms)-1].ID, "naoAvisados": falhas})
 	})
@@ -160,14 +160,14 @@ func (a *API) rotasAgenda(m *http.ServeMux) {
 			return err
 		}
 		if !agenda.EMeu(g.Cal, quem) {
-			err = a.sairDoEvento(r.Context(), p.c, c, g, q.Get("instancia"), q.Get("escopo"), quem, fusoDe(r), emIngles(r.Context()))
+			err = a.sairDoEvento(r.Context(), p.c, c, g, q.Get("instancia"), q.Get("escopo"), quem, fusoDe(r), idiomaDo(r.Context()))
 			p.c.AvisarAgenda()
 			return ou(w, map[string]any{"naoAvisados": falhas}, err)
 		}
 		x, err := c.Excluir(r.Context(), g.Agenda, g.ID, q.Get("instancia"), q.Get("escopo"), fusoDe(r))
 		p.c.AvisarAgenda()
 		if err == nil && q.Get("avisar") == "1" {
-			falhas = append(falhas, a.avisarConvidados(r.Context(), p.c, []agenda.Mudanca{x}, quem, fusoDe(r), emIngles(r.Context()))...)
+			falhas = append(falhas, a.avisarConvidados(r.Context(), p.c, []agenda.Mudanca{x}, quem, fusoDe(r), idiomaDo(r.Context()))...)
 		}
 		return ou(w, map[string]any{"naoAvisados": falhas}, err)
 	}))

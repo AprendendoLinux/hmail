@@ -2355,5 +2355,14 @@ const en: Record<string, string> = {
   "Ctrl g": "Ctrl g",
   "Shift j / k": "Shift j / k",
   "Esc ou Ctrl Enter": "Esc or Ctrl Enter",
+  "Neujahr": "New Year's Day",
+  "Karfreitag": "Good Friday",
+  "Ostermontag": "Easter Monday",
+  "Tag der Arbeit": "Labour Day",
+  "Christi Himmelfahrt": "Ascension Day",
+  "Pfingstmontag": "Whit Monday",
+  "Tag der Deutschen Einheit": "German Unity Day",
+  "1. Weihnachtstag": "Christmas Day",
+  "2. Weihnachtstag": "Boxing Day",
 };
 export default en;

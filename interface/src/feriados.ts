@@ -1,4 +1,4 @@
-import { tr } from "./idioma";
+import { idioma, tr } from "./idioma";
 
 /** A Páscoa do ano, pelo cálculo de Meeus. */
 function pascoa(a: number) {
@@ -10,17 +10,37 @@ function pascoa(a: number) {
 export interface Feriado { dia: Date; nome: string; facultativo?: boolean }
 const guardados = new Map<number, Feriado[]>();
 
-/** Feriados nacionais do Brasil e os pontos facultativos de todo ano. */
-export function feriados(a: number): Feriado[] {
-  const tem = guardados.get(a);
-  if (tem) return tem;
+/** Feriados nacionais da Alemanha, válidos em todos os estados. */
+function feriadosDaAlemanha(a: number): Feriado[] {
   const p = pascoa(a), da = (n: number) => new Date(a, p.getMonth(), p.getDate() + n), em = (m: number, d: number) => new Date(a, m - 1, d);
-  const r: Feriado[] = [
+  return [
+    { dia: em(1, 1), nome: tr("Neujahr") },
+    { dia: da(-2), nome: tr("Karfreitag") },
+    { dia: da(1), nome: tr("Ostermontag") },
+    { dia: em(5, 1), nome: tr("Tag der Arbeit") },
+    { dia: da(39), nome: tr("Christi Himmelfahrt") },
+    { dia: da(50), nome: tr("Pfingstmontag") },
+    { dia: em(10, 3), nome: tr("Tag der Deutschen Einheit") },
+    { dia: em(12, 25), nome: tr("1. Weihnachtstag") },
+    { dia: em(12, 26), nome: tr("2. Weihnachtstag") },
+  ];
+}
+
+/** Feriados nacionais do Brasil e os pontos facultativos de todo ano. */
+function feriadosDoBrasil(a: number): Feriado[] {
+  const p = pascoa(a), da = (n: number) => new Date(a, p.getMonth(), p.getDate() + n), em = (m: number, d: number) => new Date(a, m - 1, d);
+  return [
     { dia: em(1, 1), nome: tr("Ano Novo") }, { dia: da(-48), nome: tr("Carnaval"), facultativo: true }, { dia: da(-47), nome: tr("Carnaval"), facultativo: true }, { dia: da(-46), nome: tr("Quarta-feira de Cinzas (até as 14 horas)"), facultativo: true },
     { dia: da(-2), nome: tr("Sexta-feira Santa") }, { dia: p, nome: tr("Páscoa"), facultativo: true }, { dia: em(4, 21), nome: tr("Tiradentes") }, { dia: em(5, 1), nome: tr("Dia do Trabalho") }, { dia: da(60), nome: tr("Corpus Christi"), facultativo: true },
     { dia: em(9, 7), nome: tr("Independência do Brasil") }, { dia: em(10, 12), nome: tr("Nossa Senhora Aparecida") }, { dia: em(10, 28), nome: tr("Dia do Servidor Público"), facultativo: true }, { dia: em(11, 2), nome: tr("Finados") }, { dia: em(11, 15), nome: tr("Proclamação da República") },
     ...(a >= 2024 ? [{ dia: em(11, 20), nome: tr("Dia da Consciência Negra") }] : []), { dia: em(12, 24), nome: tr("Véspera de Natal (após as 13 horas)"), facultativo: true }, { dia: em(12, 25), nome: tr("Natal") }, { dia: em(12, 31), nome: tr("Véspera de Ano Novo (após as 13 horas)"), facultativo: true },
   ];
+}
+
+export function feriados(a: number): Feriado[] {
+  const tem = guardados.get(a);
+  if (tem) return tem;
+  const r = idioma === "de" ? feriadosDaAlemanha(a) : feriadosDoBrasil(a);
   guardados.set(a, r);
   return r;
 }

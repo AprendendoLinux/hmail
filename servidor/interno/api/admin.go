@@ -342,7 +342,7 @@ func (a *API) rotasAdmin(m *http.ServeMux) {
 	}))
 	// Como fica a carta que o mailcow manda, com dados de exemplo.
 	m.HandleFunc("GET /api/admin/carta", a.soAdmin(func(w http.ResponseWriter, r *http.Request, _ *admin.Admin) error {
-		_, _, html, err := correio.CartaDoMailcow(r.URL.Query().Get("tema"), "", emIngles(r.Context()))
+		_, _, html, err := correio.CartaDoMailcow(r.URL.Query().Get("tema"), "", idiomaDo(r.Context()))
 		dom := "empresa.com.br"
 		if ds := a.sv().Cfg.Dominios; len(ds) > 0 {
 			dom = ds[0].Dominio
@@ -538,9 +538,7 @@ func testar(ctx context.Context, c *config.Config, que, para string) (string, er
 		}
 		av := correio.Avisos{SMTP: correio.SMTP{Endereco: c.Smtp, Inseguro: c.Inseguro}, Email: c.AvisosEmail, Senha: c.AvisosSenha, De: c.Remetente}
 		teste := correio.CartaDeTeste(c.TemaEmails, c.Site(""))
-		if emIngles(ctx) {
-			teste = teste.EmIngles()
-		}
+		teste = teste.Traduzida(idiomaDo(ctx))
 		if err := av.Enviar(para, teste); err != nil {
 			if errors.Is(err, correio.ErrSenhaEnvio) {
 				return "", correio.ErrPedido("o servidor não aceitou a senha da caixa de envio")

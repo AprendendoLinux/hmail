@@ -13,6 +13,36 @@ services:
     networks:
       - echelon
 
+  # O mural (/mural/). Mesma imagem do site, outro programa. Precisa de um banco só dele.
+  hmail-mural:
+    image: ghcr.io/aprendendolinux/hmail-site:latest
+    container_name: hmail-mural
+    hostname: hmail-mural
+    restart: unless-stopped
+    entrypoint: ["/mural"]
+    healthcheck:
+      test: ["CMD", "/mural", "saude"]
+      interval: 30s
+      timeout: 4s
+    environment:
+      MURAL_SITE: "https://hmail.henrique.tec.br"
+      MURAL_EQUIPE: "TROQUE_O_EMAIL_DE_QUEM_APROVA" # mais de um: separe com vírgula
+      MURAL_SEGREDO: "TROQUE_POR_openssl_rand_-hex_32"
+      MURAL_SMTP: "TROQUE_PELO_SERVIDOR:465"
+      MURAL_EMAIL: "TROQUE_PELA_CAIXA_QUE_ENVIA"
+      MURAL_EMAIL_SENHA: "TROQUE"
+      DBSERVER: "TROQUE"
+      DBPORT: "3306"
+      DBNAME: "hmail_mural"
+      DBUSER: "hmail_mural"
+      DBPASSWD: "TROQUE"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - echelon
+
 networks:
   echelon:
     external: true

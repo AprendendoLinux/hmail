@@ -21,7 +21,7 @@
 <p>Öffnen Sie in Portainer Ihren Server, gehen Sie zu <b>Stacks</b> und klicken Sie auf <b>Add stack</b>. Nennen Sie ihn <code>hmail</code>, lassen Sie <b>Web editor</b> ausgewählt und fügen Sie diesen Text ein:</p>
 <div class="bloco"><span>Stack hmail</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.28.0
+    image: ghcr.io/aprendendolinux/hmail:0.29.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # beendet laufende Sendungen vor dem Stoppen
@@ -175,7 +175,7 @@ docker compose restart nginx-mailcow
 <h2 id="atualizar">Aktualisieren und zurückkehren</h2>
 <ol>
 <li>Öffnen Sie in Portainer unter <b>Stacks</b> den Stack <code>hmail</code> und gehen Sie zu <b>Editor</b>.</li>
-<li>Ändern Sie die Nummer am Ende der Zeile <code>image: ghcr.io/aprendendolinux/hmail:0.28.0</code> auf die der <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">neuen Version</a>.</li>
+<li>Ändern Sie die Nummer am Ende der Zeile <code>image: ghcr.io/aprendendolinux/hmail:0.29.0</code> auf die der <a href="/de/neues/">neuen Version</a>.</li>
 <li>Klicken Sie auf <b>Update the stack</b> und bestätigen Sie.</li>
 </ol>
 <p>Alle bleiben angemeldet. Um zurückzukehren, tragen Sie die vorige Nummer ein und wiederholen die Schritte. Verwenden Sie immer eine Versionsnummer und nicht <code>latest</code>, damit Sie wissen, was läuft.</p>

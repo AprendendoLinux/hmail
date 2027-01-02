@@ -25,6 +25,7 @@ type Carta struct {
 	Botao, Link    string // um botão depois do texto
 	Codigo         string // em destaque
 	Fim            string
+	Saida, SaidaDe string // link discreto no fim, como o de parar de receber: o texto e o endereço
 	Tema, Site     string // o tema e o endereço de onde vem o logotipo
 	Lingua         lingua.Lingua
 }
@@ -65,6 +66,7 @@ var modelo = template.Must(template.New("carta").Funcs(template.FuncMap{"paragra
 {{end}}{{if .Codigo}}{{if .Link}}<p style="margin:0 0 8px">{{.OutroAparelho}}</p>
 {{end}}<p style="margin:0 0 24px;font:bold 28px Consolas,Menlo,monospace;letter-spacing:3px">{{.Codigo}}</p>
 {{end}}{{range paragrafos .Fim}}<p class="suave" style="margin:0 0 12px;font-size:14px;color:{{$c.Suave}}">{{.}}</p>
+{{end}}{{if .Saida}}<p class="suave" style="margin:0 0 12px;font-size:14px;color:{{$c.Suave}}"><a class="suave" href="{{.SaidaDe}}" style="color:{{$c.Suave}}">{{.Saida}}</a></p>
 {{end}}</td></tr></table></td></tr></table></body></html>
 `))
 
@@ -216,6 +218,9 @@ func (c Carta) simples() string {
 	}
 	if c.Fim != "" {
 		t += "\n\n" + c.Fim
+	}
+	if c.Saida != "" {
+		t += "\n\n" + c.Saida + ": " + c.SaidaDe
 	}
 	return t
 }

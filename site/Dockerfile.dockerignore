@@ -1,5 +1,8 @@
 **
 !site
 !interface
+!servidor
+!notas
 **/node_modules
 interface/dist
+servidor/web

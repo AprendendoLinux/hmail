@@ -132,6 +132,9 @@ type estado struct {
 	inclui    string // script de outro programa que continua valendo
 	ferias    string // a parte da resposta automática, como está no script
 	encaminha *Encaminhamento
+	trazido   *trazido // o que já veio do script de outro programa
+	calado    bool     // o que é incluído não responde a ninguém
+	resto     bool     // incluir a cópia sem o que já veio, e não o original
 	existe    bool
 	ativo     bool
 }
@@ -151,6 +154,7 @@ func lerEstado(c *managesieve.Client) (*estado, error) {
 			return nil, err
 		}
 		e.ferias = lerBloco(txt)
+		e.trazido = lerTrazido(txt)
 		if e.encaminha, err = lerEncaminhamento(txt); err != nil {
 			return nil, err
 		}
@@ -162,7 +166,32 @@ func lerEstado(c *managesieve.Client) (*estado, error) {
 }
 
 func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
-	if len(e.filtros) == 0 && e.ferias == "" && e.encaminha == nil {
+	resto := ""
+	if e.inclui == scriptSOGo && (e.trazido != nil || e.ferias != "") {
+		nomes, _, err := c.ListScripts()
+		if err != nil {
+			return err
+		}
+		txt := ""
+		if slices.Contains(nomes, e.inclui) {
+			if txt, err = c.GetScript(e.inclui); err != nil {
+				return err
+			}
+		}
+		// O SOGo ativa o script dele sempre que grava, e o Hmail passa por aqui de novo: isto não envelhece.
+		e.calado = !responde(txt)
+		// O que a pessoa mudou ou apagou lá não é mais o que veio.
+		if e.trazido == nil {
+		} else if resto, e.trazido.Regras = semTrazidos(txt, e.trazido.Regras); len(e.trazido.Regras) == 0 {
+			e.trazido = nil
+		} else if e.calado = !responde(resto); resto != "" {
+			if _, err := c.PutScript(nomeResto, resto); err != nil {
+				return fmt.Errorf("o mailcow recusou o script: %w", err)
+			}
+		}
+	}
+	e.resto = e.trazido != nil && resto != ""
+	if len(e.filtros) == 0 && e.ferias == "" && e.encaminha == nil && e.trazido == nil {
 		// Sem filtros, resposta automática nem encaminhamento, tudo volta a ser como era antes do Hmail.
 		if !e.existe {
 			return nil
@@ -178,6 +207,7 @@ func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
 		if err := c.ActivateScript(anterior); err != nil {
 			return err
 		}
+		tirarResto(c, nomes)
 		return c.DeleteScript(nomeScript)
 	}
 	txt, err := gerar(e, eu)
@@ -187,7 +217,21 @@ func gravarEstado(c *managesieve.Client, e *estado, eu string) error {
 	if _, err := c.PutScript(nomeScript, txt); err != nil {
 		return fmt.Errorf("o mailcow recusou o script: %w", err)
 	}
-	return c.ActivateScript(nomeScript)
+	if err := c.ActivateScript(nomeScript); err != nil || e.resto {
+		return err
+	}
+	if nomes, _, err := c.ListScripts(); err == nil {
+		tirarResto(c, nomes)
+	}
+	return nil
+}
+
+func tirarResto(c *managesieve.Client, nomes []string) {
+	if slices.Contains(nomes, nomeResto) {
+		if err := c.DeleteScript(nomeResto); err != nil {
+			slog.Warn("tirando a cópia do script", "erro", err)
+		}
+	}
 }
 
 func (s *Servico) Listar(email, senha string) (r []Filtro, err error) {

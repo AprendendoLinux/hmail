@@ -24,7 +24,7 @@ import { Rapidas } from "./Rapidas";
 import { Divisoria } from "./Divisoria";
 import { LembreteProtecao } from "./Seguranca";
 import { avisaEncaminhando, FaixaEncaminhando } from "./Encaminhar";
-import { FaixaFerias, feriasAgora } from "./Ferias";
+import { deForaAgora, FaixaFerias, FaixaFeriasDeFora, feriasAgora, useFeriasDeFora } from "./Ferias";
 import { esquecerAgenda, refazerAgenda } from "./agenda";
 import { FUSO, linkRota, rotulo, useCelular, useRota } from "./util";
 import { tr, local, trServidor, usarIdioma } from "./idioma";
@@ -57,6 +57,7 @@ const somem: Record<string, (v: string) => boolean> = {
 
 export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: () => void }) {
   const [conta, setConta] = useState(inicial), eu = conta.email;
+  const deFora = useFeriasDeFora();
   const [pergunta, setPergunta] = useState<Pergunta>(), [arrastando, setArrastando] = useState(false);
   const [ajuda, setAjuda] = useState(false), [foto, setFoto] = useState(false);
   const rota = useRota();
@@ -281,7 +282,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
   const todas = visiveis.flatMap((x) => x.lista?.conversas ?? []).filter((c, i, l) => l.findIndex((x) => x.id === c.id) === i);
   const divisao = !celular && correio && pref.leitura !== "sem" ? pref.leitura : "", rodape = <Rodape versao={cfg.versao} />;
 
-  const encaminhando = conta.encaminha && avisaEncaminhando(conta.encaminha) && <FaixaEncaminhando e={conta.encaminha} />, faixas = feriasAgora(pref.ferias) || encaminhando;
+  const encaminhando = conta.encaminha && avisaEncaminhando(conta.encaminha) && <FaixaEncaminhando e={conta.encaminha} />, respondeFora = !feriasAgora(pref.ferias) && deForaAgora(deFora) && <FaixaFeriasDeFora f={deFora!} />, faixas = feriasAgora(pref.ferias) || encaminhando || respondeFora;
   const comTarefas = lado === "tarefas" && !rapidas && !celular && rota.tela !== "tarefas", comContatos = lado === "contatos" && !rapidas && !celular && rota.tela !== "contatos", comAgenda = lado === "agenda" && !rapidas && !celular && rota.tela !== "agenda", comNotas = lado === "notas" && !rapidas && !celular && rota.tela !== "notas";
   const comPainel = comTarefas || comContatos || comAgenda || comNotas;
   const abreLado = (x: string, n: string, t: string, ligado: boolean) => <button type="button" className={ligado ? "ativo" : ""} aria-pressed={ligado} data-dica={t} aria-label={t} onClick={() => { setRapidas(false); setLado(ligado ? "" : x); }}><Icone n={ligado ? n + "-fill" : n} /></button>;
@@ -320,7 +321,7 @@ export function Caixa({ cfg, inicial, saiu }: { cfg: Config; inicial: Eu; saiu: 
     <Escrever value={escrever}><ParaTarefas value={paraTarefas}>
     <div className={"caixa" + (recolhida && !arrastando ? " recolhida" : "") + (gaveta ? " gaveta" : "") + (correio?.conversa ? " lendo" : "") + (rapidas || comPainel ? " com-rapidas" : "") + (rota.tela === "agenda" || rota.tela === "tarefas" || rota.tela === "notas" ? " na-agenda" : "") + " densidade-" + pref.densidade + (faixas ? " com-ferias" : "")}>
       <Fundo visual={visual} />
-      {faixas && <div className="faixas">{encaminhando}{feriasAgora(pref.ferias) && <FaixaFerias encerrar={async () => { try { await api("PUT", "/ferias", { ...pref.ferias, ativa: false }); setPref((x) => ({ ...x, ferias: { ...x.ferias, ativa: false } })); avisar(tr("Resposta automática desativada.")); } catch (e) { avisar((e as Error).message); } }} />}</div>}
+      {faixas && <div className="faixas">{encaminhando}{respondeFora}{feriasAgora(pref.ferias) && <FaixaFerias encerrar={async () => { try { await api("PUT", "/ferias", { ...pref.ferias, ativa: false }); setPref((x) => ({ ...x, ferias: { ...x.ferias, ativa: false } })); avisar(tr("Resposta automática desativada.")); } catch (e) { avisar((e as Error).message); } }} />}</div>}
       <Visor />
       {rota.tela === "agenda" ? (
         <Suspense fallback={<div className="carregando" />}><Agenda rota={rota} pref={pref} mudarPref={mudarPref} eu={eu} avisar={avisar} alternar={alternar} gaveta={gaveta} rodape={rodape} trilho={trilho} conta={menuConta} veu={<div className="veu" onClick={() => setGaveta(false)} />}

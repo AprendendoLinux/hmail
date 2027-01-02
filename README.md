@@ -10,7 +10,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.27.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.28.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 **[Experimente a demonstração](https://hmail.henrique.tec.br/demo)**, sem cadastro: uma caixa só sua, com dados fictícios. Ela roda no seu navegador, e nada do que você escrever é enviado.
 
@@ -100,7 +100,7 @@ Só ficam no compose: os dados do banco (`DBSERVER`, `DBPORT`, `DBNAME`, `DBUSER
 ## Agenda
 
 - **É a agenda do mailcow.** Os eventos, as tarefas e as cores ficam no SOGo (CalDAV): o que muda no Hmail aparece no celular, no Outlook e no SOGo, e vice-versa. Cada caixa precisa do acesso DAV.
-- **Visualizações:** dia, 4 dias, semana, mês, ano e programação, com pesquisa, várias agendas, cores, aniversários dos contatos e feriados nacionais. A agenda do dia também abre ao lado dos e-mails.
+- **Visualizações:** dia, 4 dias, semana, mês, ano e programação, com pesquisa, várias agendas, cores, aniversários dos contatos e feriados (do Brasil, dos Estados Unidos ou da Alemanha, conforme o idioma). A agenda do dia também abre ao lado dos e-mails.
 - **Eventos:** arrastar para criar, mudar e esticar; repetições (só este, este e os seguintes, todos), fuso horário, local, link da reunião e lembretes. *Mais opções* abre o evento em tela cheia, com descrição formatada e a aba *Encontrar um horário*.
 - **Convites:** os convidados recebem um e-mail que os programas de agenda reconhecem, e as respostas entram no evento. Num convite recebido, *Sim*, *Talvez* e *Não* ficam na própria mensagem. Entre contas do mesmo mailcow, dá para ver os horários ocupados dos convidados. Sem *Ver lista de convidados*, um convidado não vê os outros no Hmail nem no convite; no SOGo e no celular, os colegas do mesmo mailcow ainda veem.
 - **Agendas de fora:** pelo endereço iCal (`.ics`), só para ver. O endereço fica cifrado no banco.
@@ -172,6 +172,7 @@ Um filtro é uma busca mais o que fazer com as mensagens que chegarem. Ele vira 
 - **Encaminhar só para quem confirmou:** cada endereço, no encaminhamento ou em um filtro, precisa ser confirmado com um código mandado a ele. Pedir o código exige a senha se a última prova tiver mais de 15 minutos. Filtros antigos que já encaminhavam continuam valendo. O código sai pelo remetente dos e-mails de recuperação, definido no painel, em *Senhas*.
 - **Aviso:** ao começar a encaminhar, a pessoa recebe um e-mail, e uma faixa aparece no alto da tela por 7 dias. O encaminhamento feito no SOGo não passa por essa confirmação; a tela mostra para onde ele vai.
 - O script que já estava ativo (férias e regras do SOGo) é incluído, não substituído. Se a pessoa salvar preferências no SOGo, ele toma o lugar do Hmail, e **os filtros param até ela abrir o Hmail de novo**.
+- **Trazer do SOGo:** em Configurações > Filtros, um botão passa para o Hmail as férias, o encaminhamento e os filtros do SOGo. A pessoa vê antes o que vem e o que fica. O script `sogo` não é alterado: o Hmail inclui uma cópia dele sem o que já veio (`hmail-resto`), e dá para desfazer.
 - Spam continua indo para o Spam, a não ser que o filtro diga "Nunca enviar para o spam".
 - Apagar todos os filtros remove o script e deixa tudo como era antes.
 
@@ -233,6 +234,8 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 | `teste/temas.py` | Temas no servidor: o que é aceito, fotos próprias, limite e que ninguém vê a foto de outra pessoa |
 | `teste/temas.mjs MOTOR [partes]` | Temas: escolha, foto própria, mensagem clara no escuro e contraste do menu em cada um. Partes: `escuro,escolher,foto,celular,leitura1,leitura2,leitura3` |
 | `python3 teste/encaminhar.py` | Encaminhamento, com entregas reais: confirmação, spam, cópia, filtros, férias, SOGo e duas caixas encaminhando uma para a outra. **Apaga tudo de eva e igor.** Usa também hilda. Com `preparar`, deixa as duas prontas para `encaminhar.mjs` |
+| `python3 teste/sogo.py` | Trazer do SOGo férias, encaminhamento e filtros, com entregas reais, salvar lá de novo e desfazer. **Apaga tudo de eva, igor e hilda.** Com `preparar`, deixa a eva pronta para `sogo.mjs` |
+| `node teste/feriados.mjs` | Feriados da agenda em cada idioma, contra datas conhecidas. Não precisa do Hmail no ar |
 | `teste/encaminhar.mjs MOTOR` | O mesmo pela interface |
 | `python3 teste/opcoes.py` | Resposta de férias (com entregas reais), Outros contatos e tamanho da página. Usa gil, lia e elis |
 | `teste/opcoes.mjs MOTOR [partes]` | O mesmo pela interface, mais Enviar e arquivar, marcar como lida, botões com texto e idioma. Partes: `opcoes,salvar,envio,ferias,marcadores,idioma,busca,celular` |

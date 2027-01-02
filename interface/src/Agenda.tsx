@@ -2,6 +2,7 @@ import "./agenda.css";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { api, type Preferencias } from "./api";
 import { ANIVERSARIOS, CONCLUIDAS, corAniversarios, CORES_AGENDA, corFeriados, corTarefas, dataLonga, deIso, FERIADOS, inicioDaSemana, inicioDoDia, iso, lerAgendas, letraSobre, mais, maisMeses, mesmoDia, PRINCIPAL, proximaHora, refazerAgenda, TAREFAS, useAgendas, useItens, type AgendaInfo, type PrefAgenda, type Visao } from "./agenda";
+import { nomeDosFeriados } from "./feriados";
 import { useAtalhos } from "./atalhos";
 import type { Avisar } from "./Compositor";
 import { sem } from "./Destinatarios";
@@ -107,7 +108,7 @@ function LateralAgenda({ pref, mudarPref, eu, avisar, agendas, dia, criar, escol
     try { await api("PUT", "/agendas/" + encodeURIComponent(a.id), { nome: "", cor }); await refazerAgenda(); } catch (e) { avisar((e as Error).message); }
   };
   const minhas: Linha[] = [...(agendas?.filter((a) => !a.alheia) ?? []), { id: ANIVERSARIOS, nome: tr("Aniversários"), cor: corAniversarios(p), grava: false, alheia: false, fixa: true }, { id: TAREFAS, nome: tr("Tarefas"), cor: corTarefas(p), grava: false, alheia: false, fixa: true }];
-  const outras: Linha[] = [...(agendas?.filter((a) => a.alheia) ?? []), { id: FERIADOS, nome: tr("Feriados no Brasil"), cor: corFeriados(p), grava: false, alheia: true, fixa: true }];
+  const outras: Linha[] = [...(agendas?.filter((a) => a.alheia) ?? []), { id: FERIADOS, nome: nomeDosFeriados(), cor: corFeriados(p), grava: false, alheia: true, fixa: true }];
   const grupo = (nome: string, k: string, as: Linha[], mais?: () => void, dica = tr("Criar agenda")) => (
     <section className="agendas"><header><button type="button" aria-expanded={!fechadas.includes(k)} onClick={() => setFechadas((f) => (f.includes(k) ? f.filter((x) => x !== k) : [...f, k]))}>{nome}<Icone n={fechadas.includes(k) ? "keyboard_arrow_down" : "keyboard_arrow_up"} /></button>{mais && <Botao n="add" dica={dica} onClick={mais} />}</header>
       {!fechadas.includes(k) && <ul>{as.map((a) => {

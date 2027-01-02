@@ -10,7 +10,7 @@
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.28.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.29.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 **[Experimente a demonstração](https://hmail.henrique.tec.br/demo)**, sem cadastro: uma caixa só sua, com dados fictícios. Ela roda no seu navegador, e nada do que você escrever é enviado.
 
@@ -198,6 +198,7 @@ Use sempre essa lista: um `up` sem ela ligaria também antivírus e watchdog. O 
 
 | Comando | O que confere |
 |---|---|
+| `python3 teste/mural.py`, `node teste/mural.mjs` | O mural do site: código por e-mail, aprovação, avisos, limites e a página nos navegadores |
 | `python3 teste/povoar.py ana` | Enche a caixa da Ana (só se estiver vazia) |
 | `python3 teste/integracao.py` | Servidor contra o mailcow de teste. **Apaga tudo da caixa bruno@empresa-a.test** |
 | `python3 teste/filtros.py` | Busca, filtros (com entregas reais) e modo individual. **Apaga tudo da caixa dora@empresa-a.test** |
@@ -251,6 +252,8 @@ A senha das contas de teste está em `dados/senha-contas-teste`.
 
 Em `site/`: páginas estáticas em um nginx, em português, inglês (`site/publico/en/`) e alemão (`site/publico/de/`), com o topo e o rodapé em `site/partes/`. Para ver: `docker build -t hmail-site:dev -f site/Dockerfile . && docker run --rm -p 20002:8080 hmail-site:dev`.
 
+- **Mural** (`/mural/`, `/en/feedback/` e `/de/feedback/`): a página é `site/publico/mural.js`, e o servidor, `servidor/mural` e `servidor/interno/mural`. Ele vai na imagem do site e roda em outro contêiner (`hmail-mural`, com `entrypoint: ["/mural"]`), com um banco só dele; as tabelas são criadas sozinhas. Nada aparece antes de ser aprovado por quem está em `MURAL_EQUIPE`, que entra na mesma página, com o código mandado ao e-mail.
+- **Novidades** (`/novidades/`, `/en/news/` e `/de/neues/`): saem de `notas/*.md` ao montar a imagem. A data de cada versão fica em `notas/datas.txt`.
 - Ao mudar algo em `site/` no ramo `main`, o GitHub Actions publica `ghcr.io/aprendendolinux/hmail-site:latest`. Em produção, atualize a stack `hmail-site` (`docker-compose.site.yml`) pelo Portainer.
 - **Idioma:** a primeira visita abre na língua do navegador. Se não for nenhuma das três, vale o país informado pela Cloudflare. As bandeiras no topo trocam, e a escolha fica guardada. Ao mudar uma página, mude também as das outras línguas.
 - As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`. Para as telas em inglês ou alemão, `demonstracao.py PORTA en` (ou `de`) e `LINGUA=en` (ou `de`).
@@ -277,11 +280,9 @@ O `docker-compose.producao.yml` é o modelo da stack de produção, com valores 
 
 ## Colaborar
 
-Relatos de problema e pull requests são bem-vindos, em português, inglês ou alemão.
-
-- **Problemas:** abra uma [issue](https://github.com/AprendendoLinux/hmail/issues) com a versão do Hmail e do mailcow, os passos para repetir e o que apareceu no registro (`docker logs hmail`). Tire endereços e nomes reais antes de colar.
-- **Falha de segurança:** não abra issue. Avise em particular por <https://henrique.tec.br>.
-- **Mudanças:** parta do ramo `main`, siga o estilo do código em volta (nomes e textos em português) e rode os testes da parte que mudou. Para algo grande, abra uma issue antes, para combinar o caminho.
+- **Problemas, ideias e melhorias:** no [mural](https://hmail.henrique.tec.br/mural/). Tire endereços e nomes reais antes de escrever.
+- **Código:** veja, clone, faça fork e mude à vontade. O projeto não recebe pull requests: se você quer algo no Hmail, conte no mural.
+- **Falha de segurança:** não escreva no mural. Avise em particular por <https://henrique.tec.br>.
 - **Doação:** Pix, pela chave `itau@henrique.tec.br`, Mercado Pago ou PayPal, em <https://hmail.henrique.tec.br/#doar>.
 
 ## Licença

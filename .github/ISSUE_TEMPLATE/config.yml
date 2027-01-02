@@ -1,0 +1,12 @@
+# Problemas, ideias e melhorias ficam no mural do site.
+blank_issues_enabled: false
+contact_links:
+  - name: "Problema, ideia ou melhoria"
+    url: https://hmail.henrique.tec.br/mural/
+    about: "Escreva no mural do Hmail, em português. Sem cadastro."
+  - name: "Problem, idea or improvement"
+    url: https://hmail.henrique.tec.br/en/feedback/
+    about: "Write on the Hmail feedback board, in English. No sign-up."
+  - name: "Problem, Idee oder Verbesserung"
+    url: https://hmail.henrique.tec.br/de/feedback/
+    about: "Schreiben Sie in den Feedback-Bereich von Hmail, auf Deutsch. Ohne Registrierung."

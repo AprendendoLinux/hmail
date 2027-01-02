@@ -3,7 +3,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "interface/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "interface/**", "servidor/**", "notas/**", ".github/workflows/site.yml"]
 permissions:
   contents: read
   packages: write

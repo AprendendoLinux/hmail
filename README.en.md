@@ -10,7 +10,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.28.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.29.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 **[Try the demo](https://hmail.henrique.tec.br/demo?l=en)**, no sign-up needed: a mailbox of your own, with fictional data. It runs in your browser, and nothing you write is sent.
 
@@ -197,11 +197,9 @@ The first visit opens in the language of the browser. If it is none of the three
 
 ## Contributing
 
-Problem reports and pull requests are welcome, in Portuguese, English or German.
-
-- **Problems:** open an [issue](https://github.com/AprendendoLinux/hmail/issues) with the Hmail and mailcow versions, the steps to reproduce it and what appeared in the log (`docker logs hmail`). Remove real addresses and names before pasting.
-- **Security flaw:** don't open an issue. Report it privately at <https://henrique.tec.br>.
-- **Changes:** start from the `main` branch, follow the style of the surrounding code (names and comments in Portuguese) and run the tests of the part you changed. For something big, open an issue first to agree on the way.
+- **Problems, ideas and improvements:** on the [feedback board](https://hmail.henrique.tec.br/en/feedback/). Remove real addresses and names before writing.
+- **Code:** view it, clone it, fork it and change it as you like. The project does not accept pull requests: if you want something in Hmail, tell us on the board.
+- **Security flaw:** don't write it on the board. Report it privately at <https://henrique.tec.br>.
 - **Donations:** PayPal, Pix or Mercado Pago, at <https://hmail.henrique.tec.br/en/#doar>.
 
 ## License

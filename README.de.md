@@ -10,7 +10,7 @@
 
 Ein neues Webmail, entworfen für mailcow. Es läuft in einem eigenen Container und spricht mit mailcow nur über Standardprotokolle (IMAP, SMTP, ManageSieve, CardDAV und CalDAV), ohne dort etwas zu ändern.
 
-**Version 0.28.0.** Kostenlos und quelloffen, unter der [MIT](LICENSE)-Lizenz. Überblick, Handbuch und Installationsanleitung: <https://hmail.henrique.tec.br/de/>
+**Version 0.29.0.** Kostenlos und quelloffen, unter der [MIT](LICENSE)-Lizenz. Überblick, Handbuch und Installationsanleitung: <https://hmail.henrique.tec.br/de/>
 
 **[Demo ausprobieren](https://hmail.henrique.tec.br/demo?l=de)**, ganz ohne Anmeldung: ein eigenes Postfach mit erfundenen Daten. Es läuft in Ihrem Browser, und nichts, was Sie schreiben, wird gesendet.
 
@@ -199,11 +199,9 @@ Der erste Besuch öffnet sich in der Sprache des Browsers. Ist es keine der drei
 
 ## Mitwirken
 
-Fehlermeldungen und Pull Requests sind willkommen, auf Portugiesisch, Englisch oder Deutsch.
-
-- **Probleme:** Öffnen Sie ein [Issue](https://github.com/AprendendoLinux/hmail/issues) mit den Versionen von Hmail und mailcow, den Schritten zum Nachstellen und dem, was im Log stand (`docker logs hmail`). Entfernen Sie vorher echte Adressen und Namen.
-- **Sicherheitslücke:** Öffnen Sie kein Issue. Melden Sie sie vertraulich unter <https://henrique.tec.br>.
-- **Änderungen:** Gehen Sie vom Branch `main` aus, folgen Sie dem Stil des umgebenden Codes (Namen und Kommentare auf Portugiesisch) und führen Sie die Tests des geänderten Teils aus. Für Größeres öffnen Sie zuerst ein Issue, um den Weg abzustimmen.
+- **Probleme, Ideen und Verbesserungen:** im [Feedback-Bereich](https://hmail.henrique.tec.br/de/feedback/). Entfernen Sie vorher echte Adressen und Namen.
+- **Code:** Ansehen, klonen, forken und ändern Sie ihn nach Belieben. Das Projekt nimmt keine Pull Requests an: Wünsche zu Hmail gehören in den Feedback-Bereich.
+- **Sicherheitslücke:** Schreiben Sie sie nicht dort hinein. Melden Sie sie vertraulich unter <https://henrique.tec.br>.
 - **Spenden:** PayPal, Pix oder Mercado Pago, unter <https://hmail.henrique.tec.br/de/#doar>.
 
 ## Lizenz

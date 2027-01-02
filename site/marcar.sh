@@ -9,4 +9,4 @@ marca() { # marca ARQUIVO_CITADO ONDE...
 }
 paginas="$(find . -name '*.html') $(find ../partes -name '*.html')"
 for f in $(find img -type f | sort); do marca "/$f" estilo.css $paginas; done
-marca /estilo.css $paginas; marca /site.js $paginas
+marca /estilo.css $paginas; marca /site.js $paginas; marca /mural.js $paginas

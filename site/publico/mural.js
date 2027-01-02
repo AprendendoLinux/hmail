@@ -63,14 +63,15 @@ function confirmar(titulo, texto, botao, f, ...mais) {
 }
 
 // --- Quem está escrevendo -------------------------------------------------------
-/** Garante um e-mail confirmado. Devolve false se a pessoa desistir. */
-function identificar() {
+const pedirCodigo = (email) => api("POST", "codigo", { email, lingua: CURTA });
+/** Garante um e-mail confirmado. Devolve false se a pessoa desistir. Com dados ({ nome, email }, já com o código pedido), a janela só pede o código. */
+function identificar(dados) {
   if (eu.email) return Promise.resolve(true);
   return new Promise((resolve) => {
-    let entrou = false, email = "", nome = localStorage.getItem("mural.nome") || "";
+    let entrou = false, email = dados?.email || "", nome = dados?.nome || localStorage.getItem("mural.nome") || "";
     const lugar = h("div"), d = janela(t("Confirme o seu e-mail", "Confirm your email", "E-Mail-Adresse bestätigen"), lugar);
     d.addEventListener("close", () => resolve(entrou));
-    const pedir = () => api("POST", "codigo", { email, lingua: CURTA });
+    const pedir = () => pedirCodigo(email);
     const primeiro = () => {
       const erro = Erro(), b = h("button", { class: "cheio" }, t("Receber o código", "Send me the code", "Code anfordern"));
       const n = h("input", { id: "m-nome", autocomplete: "name", required: true, minlength: 2, maxlength: 60, value: nome }), m = h("input", { id: "m-email", type: "email", autocomplete: "email", required: true, maxlength: 190, value: email });
@@ -87,10 +88,10 @@ function identificar() {
       lugar.replaceChildren(h("form", { onsubmit: (e) => { e.preventDefault(); tentar(b, erro, async () => { eu = await api("POST", "confirmar", { email, nome, codigo: c.value, lingua: CURTA }); entrou = true; d.close(); }); } },
         h("p", {}, t("Digite o código que mandamos para ", "Enter the code we sent to ", "Geben Sie den Code ein, den wir gesendet haben an "), h("strong", {}, email), "."), h("label", { for: "m-codigo" }, t("Código", "Code", "Code")), c,
         h("p", { class: "suave miudo" }, t("Não chegou? Olhe o spam. ", "Didn't arrive? Check your spam. ", "Nichts angekommen? Sehen Sie im Spam nach. "), outro), erro,
-        h("p", { class: "acoes" }, b, h("button", { type: "button", class: "contorno", onclick: primeiro }, t("Mudar o e-mail", "Change email", "Adresse ändern")))));
+        h("p", { class: "acoes" }, b, h("button", { type: "button", class: "contorno", onclick: dados ? () => d.close() : primeiro }, t("Mudar o e-mail", "Change email", "Adresse ändern")))));
       c.focus();
     };
-    primeiro();
+    if (dados) segundo(); else primeiro();
   });
 }
 function Conta() {
@@ -143,14 +144,17 @@ async function encolher(arq) {
 }
 const base64 = (b) => new Promise((ok, nao) => { const l = new FileReader(); l.onload = () => ok(l.result.split(",")[1]); l.onerror = nao; l.readAsDataURL(b); });
 function Novo() {
-  rascunho ??= { tipo: "problema", titulo: "", texto: "", versao: "", imagens: [] }; const q = rascunho;
+  rascunho ??= { tipo: "problema", titulo: "", texto: "", versao: "", imagens: [], nome: localStorage.getItem("mural.nome") || "", email: "" }; const q = rascunho;
   const erro = Erro(), b = h("button", { class: "cheio" }, t("Enviar", "Send", "Absenden")), fotos = h("ul", { class: "fotos" }), arq = h("input", { type: "file", id: "m-arq", accept: "image/png,image/jpeg,image/webp", multiple: true, class: "oculto" }), robo = h("input", { name: "site", tabindex: -1, autocomplete: "off" });
   const juntar = async (fs) => { erro.textContent = ""; for (const f of fs) { if (!f.type.startsWith("image/")) continue; if (q.imagens.length >= 4) { erro.textContent = t("São até 4 imagens por relato.", "Up to 4 images per post.", "Höchstens 4 Bilder pro Beitrag."); break; } try { q.imagens.push(await encolher(f)); } catch { erro.textContent = ERROS.imagem; } } mostrar(); };
   const mostrar = () => fotos.replaceChildren(...q.imagens.map((x, i) => { const u = URL.createObjectURL(x); return h("li", {}, h("img", { src: u, alt: t("Imagem ", "Image ", "Bild ") + (i + 1), onload: () => URL.revokeObjectURL(u) }), h("button", { type: "button", "aria-label": t("Tirar a imagem ", "Remove image ", "Bild entfernen: ") + (i + 1), onclick: () => { q.imagens.splice(i, 1); mostrar(); } }, "×")); }));
   arq.addEventListener("change", () => { juntar([...arq.files]); arq.value = ""; });
   const dica = h("p", { class: "suave miudo" }), dicas = { problema: t("Conte o que você fez, o que esperava e o que aconteceu.", "Tell us what you did, what you expected and what happened.", "Beschreiben Sie, was Sie getan haben, was Sie erwartet haben und was passiert ist."), ideia: t("Conte o que você gostaria de fazer e por que isso ajudaria.", "Tell us what you would like to do and why it would help.", "Beschreiben Sie, was Sie gern tun würden und warum das helfen würde."), melhoria: t("Conte o que já existe e como poderia ficar melhor.", "Tell us what already exists and how it could be better.", "Beschreiben Sie, was es schon gibt und wie es besser sein könnte.") };
   const texto = h("textarea", { id: "m-texto", required: true, minlength: 10, maxlength: 8000, rows: 9, value: q.texto, oninput: (e) => { q.texto = e.target.value; } }); dica.textContent = dicas[q.tipo];
-  const f = h("form", { class: "novo", onsubmit: async (e) => { e.preventDefault(); if (!await identificar()) return; tentar(b, erro, async () => { const r = await api("POST", "relatos", { tipo: q.tipo, titulo: q.titulo, texto: q.texto, versao: q.versao.trim().replace(/^v/i, ""), lingua: CURTA, site: robo.value, imagens: await Promise.all(q.imagens.map(base64)) }); rascunho = null; recado = r.publicado ? "" : "novo"; location.hash = r.id; }); } },
+  const f = h("form", { class: "novo", onsubmit: (e) => { e.preventDefault(); tentar(b, erro, async () => { if (!eu.email) { const nome = q.nome.trim(), email = q.email.trim(); if (nome.length < 2 || nome.includes("@")) throw new Error(ERROS.nome); await pedirCodigo(email); localStorage.setItem("mural.nome", nome); if (!await identificar({ nome, email })) return; } const r = await api("POST", "relatos", { tipo: q.tipo, titulo: q.titulo, texto: q.texto, versao: q.versao.trim().replace(/^v/i, ""), lingua: CURTA, site: robo.value, imagens: await Promise.all(q.imagens.map(base64)) }); rascunho = null; recado = r.publicado ? "" : "novo"; location.hash = r.id; }); } },
+    eu.email ? h("p", { class: "quem" }, t("Quem está escrevendo: ", "Writing as: ", "Sie schreiben als: "), h("strong", {}, eu.nome), " (", eu.email, "). ", h("button", { type: "button", class: "elo", onclick: async () => { await api("POST", "sair").catch(() => {}); eu = {}; Novo(); } }, t("Não é você?", "Not you?", "Nicht Sie?")))
+      : h("div", { class: "quem dupla" }, h("div", {}, h("label", { for: "r-nome" }, t("Seu nome", "Your name", "Ihr Name")), h("input", { id: "r-nome", autocomplete: "name", required: true, minlength: 2, maxlength: 60, value: q.nome, "aria-describedby": "r-dica", oninput: (e) => { q.nome = e.target.value; } })), h("div", {}, h("label", { for: "r-email" }, t("Seu e-mail", "Your email", "Ihre E-Mail-Adresse")), h("input", { id: "r-email", type: "email", autocomplete: "email", required: true, maxlength: 190, value: q.email, "aria-describedby": "r-dica", oninput: (e) => { q.email = e.target.value; } })),
+        h("p", { class: "suave miudo", id: "r-dica" }, t("O nome aparece no relato; o e-mail, nunca. Ele serve para confirmar que é você, com um código, e para avisar quando houver resposta.", "Your name appears on the post; your email never does. We use it to confirm it is you, with a code, and to tell you when there is a reply.", "Ihr Name steht beim Beitrag, Ihre E-Mail-Adresse nie. Wir nutzen sie, um Sie mit einem Code zu bestätigen und Ihnen Antworten zu melden."))),
     h("fieldset", {}, h("legend", {}, t("O que você quer contar?", "What would you like to tell us?", "Worum geht es?")), Object.entries({ problema: t("Um problema", "A problem", "Ein Problem"), ideia: t("Uma ideia nova", "A new idea", "Eine neue Idee"), melhoria: t("Uma melhoria", "An improvement", "Eine Verbesserung") }).map(([v, x]) => h("label", {}, h("input", { type: "radio", name: "tipo", value: v, checked: q.tipo === v, onchange: () => { q.tipo = v; dica.textContent = dicas[v]; } }), x))),
     h("label", { for: "m-titulo" }, t("Título", "Title", "Titel")), h("input", { id: "m-titulo", required: true, minlength: 5, maxlength: 140, value: q.titulo, oninput: (e) => { q.titulo = e.target.value; } }),
     h("label", { for: "m-texto" }, t("Detalhes", "Details", "Einzelheiten")), dica, texto,

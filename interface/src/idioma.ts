@@ -45,7 +45,7 @@ export function trServidor(s: string): string {
   if (!d || !s) return s;
   if (d[s]) return d[s];
   moldes ??= Object.keys(d).filter((k) => k.includes("{0}")).sort((a, b) => b.length - a.length)
-    .map((k) => [new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\d\}/g, "([\s\S]+?)") + "$"), k]);
+    .map((k) => [new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\d\}/g, "([\\s\\S]+?)") + "$"), k]);
   for (const [r, k] of moldes) { const m = r.exec(s); if (m) return d[k].replace(/\{(\d)\}/g, (_, i) => trServidor(m[Number(i) + 1])); }
   return s;
 }

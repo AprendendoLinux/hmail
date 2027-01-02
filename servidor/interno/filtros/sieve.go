@@ -22,6 +22,13 @@ func gerar(e *estado, eu string) (string, error) {
 	b.WriteString("# Filtros do Hmail. Não edite aqui: use Configurações > Filtros, no Hmail.\n")
 	j, _ := json.Marshal(inclui)
 	fmt.Fprintf(&b, "%s%s\n", marcaInclui, j)
+	if e.trazido != nil {
+		j, _ := json.Marshal(e.trazido)
+		fmt.Fprintf(&b, "%s%s\n", marcaTrazido, j)
+		if inclui = ""; e.resto {
+			inclui = nomeResto
+		}
+	}
 	mais := ""
 	if ferias != "" {
 		mais = `, "vacation", "date", "relational"`
@@ -93,7 +100,7 @@ if header :contains "X-Spam-Flag" "YES" { set "aplicar" ""; set "spam" "1"; }
 `)
 	if inclui != "" {
 		incluir := "include :personal :optional " + texto(inclui) + ";"
-		if ferias != "" { // duas respostas automáticas para a mesma mensagem dariam erro na entrega
+		if ferias != "" && !e.calado { // duas respostas automáticas para a mesma mensagem dariam erro na entrega
 			incluir = "if not string \"${respondida}\" \"1\" { " + incluir + " }"
 		}
 		fmt.Fprintf(&b, "\n# O script que já estava em uso continua valendo.\n%s\n", incluir)

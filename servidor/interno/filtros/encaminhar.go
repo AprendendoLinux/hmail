@@ -28,6 +28,7 @@ type Encaminhamentos struct {
 	Geral   *Encaminhamento
 	Filtros []string
 	Outros  []string
+	DoSOGo  bool // os outros são do script do SOGo
 }
 
 var destinosDaCopia = []string{"manter", "lida", "arquivar", "excluir"}
@@ -93,15 +94,8 @@ func (s *Servico) LerEncaminhamentos(email, senha string) (r Encaminhamentos, er
 				r.Filtros = append(r.Filtros, x)
 			}
 		}
-		if e.inclui == "" {
-			return nil
-		}
-		nomes, _, err := c.ListScripts()
-		if err != nil || !slices.Contains(nomes, e.inclui) {
-			return err
-		}
-		txt, err := c.GetScript(e.inclui)
-		r.Outros = desviosDe(txt)
+		txt, err := outroScript(c, e)
+		r.Outros, r.DoSOGo = desviosDe(txt), e.inclui == scriptSOGo
 		return err
 	})
 	return

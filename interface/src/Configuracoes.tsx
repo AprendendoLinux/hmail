@@ -1,3 +1,4 @@
+import { DoSOGo, type Trazido } from "./Sogo";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ler, type Eu, type AcoesFiltro, type Assinatura, type Encaminhando, type Ferias, type Filtro, type Pasta, type Preferencias } from "./api";
 import { Linha, Opcao, Opcoes, useAjustes } from "./Ajustes";
@@ -24,15 +25,16 @@ const aVista = (a: HTMLElement | null) => a?.scrollIntoView({ block: "nearest", 
 
 /** O título acompanha o tema; as abas e as opções ficam sempre em fundo claro, como a mensagem aberta. */
 export function Configuracoes({ aba, conta, rodape, verAtalhos, pref, mudarPref, pastas, avisar, abrirPainel, versao, escolherTema, feriasSalvas, mudouEncaminhar }: Props) {
+  const [vez, setVez] = useState(0), doSOGo = (x: Trazido) => { feriasSalvas(x.ferias); mudouEncaminhar(x.encaminha); setVez((v) => v + 1); };
   return (
     <div className="config ajustes">
       <h1>{tr("Configurações")}</h1>
       <div className="abas-calha"><nav className="abas" data-tema="claro" aria-label={tr("Seções das configurações")}>
         {ABAS.map(([a, t]) => <a key={a} href={"#configuracoes/" + a} aria-current={aba === a ? "page" : undefined} ref={aba === a ? aVista : undefined}>{t}</a>)}
       </nav></div>
-      <div className="ajustes-rolagem" key={aba}>
+      <div className="ajustes-rolagem" key={aba + vez}>
         <div className="ajustes-corpo" data-tema="claro">
-          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "agenda" ? <Suspense><ConfigAgenda {...{ pref, mudarPref, avisar }} /></Suspense> : aba === "encaminhar" ? <Encaminhar {...{ conta, pref, mudarPref, avisar, abrirPainel, mudouEncaminhar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao }} />}
+          {aba === "geral" ? <Geral {...{ conta, verAtalhos, pref, mudarPref, avisar, feriasSalvas }} /> : aba === "marcadores" ? <ConfigMarcadores {...{ pref, mudarPref, pastas, avisar }} /> : aba === "caixa" ? <ConfigCaixa {...{ pref, mudarPref, pastas, avisar }} /> : aba === "perfil" ? <Perfil {...{ eu: conta, pref, mudarPref, avisar }} /> : aba === "seguranca" ? <Seguranca {...{ eu: conta, avisar }} /> : aba === "agenda" ? <Suspense><ConfigAgenda {...{ pref, mudarPref, avisar }} /></Suspense> : aba === "encaminhar" ? <Encaminhar {...{ conta, pref, mudarPref, avisar, abrirPainel, mudouEncaminhar }} /> : aba === "temas" ? <TemaAtual pref={pref} abrir={escolherTema} /> : <Filtros {...{ pastas, avisar, abrirPainel, versao, doSOGo }} />}
         </div>
         {rodape}
       </div>
@@ -132,7 +134,7 @@ export function descrever(a: AcoesFiltro, pastas: Pasta[]): string[] {
   return r;
 }
 
-function Filtros({ pastas, avisar, abrirPainel, versao }: Pick<Props, "pastas" | "avisar" | "abrirPainel" | "versao">) {
+function Filtros({ pastas, avisar, abrirPainel, versao, doSOGo }: Pick<Props, "pastas" | "avisar" | "abrirPainel" | "versao"> & { doSOGo: (x: Trazido) => void }) {
   const [fs, setFs] = useState<Filtro[]>();
   const [erro, setErro] = useState("");
   const [apaga, setApaga] = useState<Filtro>();
@@ -140,6 +142,7 @@ function Filtros({ pastas, avisar, abrirPainel, versao }: Pick<Props, "pastas" |
   useEffect(carregar, [carregar, versao]);
   return (
     <section className="filtros">
+      <DoSOGo avisar={avisar} mudou={doSOGo} />
       <h2>{tr("Os filtros a seguir são aplicados a todas as mensagens recebidas:")}</h2>
       {erro ? <p className="erro">{erro} <button type="button" className="elo" onClick={carregar}>{tr("Tentar de novo")}</button></p> : !fs ? <div className="carregando" aria-label={tr("Carregando")} /> : !fs.length ? <p className="vazio">{tr("Você ainda não tem filtros.")}</p> : (
         <ul>{fs.map((f) => (

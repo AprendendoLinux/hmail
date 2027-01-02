@@ -79,7 +79,7 @@ function Escolhas({ conta, pref, mudarPref, avisar, abrirPainel, mudouEncaminhar
         {erro && <p className="erro" role="alert">{erro}</p>}
         <button type="button" className="simples adicionar-endereco" disabled={!e.mandaEmails} onClick={() => setNovo(true)}>{tr("Adicionar um endereço de encaminhamento")}</button>
         {!e.mandaEmails && <p>{tr("O administrador ainda não definiu o remetente dos e-mails do Hmail. Sem ele, não dá para mandar o código que confirma o endereço.")}</p>}
-        {e.outros.length > 0 && <p className="encaminhar-outros"><Icone n="info" t={18} /><span>{tr("Fora daqui, outro programa (como o SOGo) também encaminha para")} <strong>{new Intl.ListFormat(local).format(e.outros)}</strong>. {tr("Para mudar isso, use o próprio programa.")}</span></p>}
+        {e.outros.length > 0 && <p className="encaminhar-outros"><Icone n="info" t={18} /><span>{tr("Fora daqui, outro programa (como o SOGo) também encaminha para")} <strong>{new Intl.ListFormat(local).format(e.outros)}</strong>. {e.doSOGo ? <a href="#configuracoes/filtros/sogo">{tr("Trazer para o Hmail")}</a> : tr("Para mudar isso, use o próprio programa.")}</span></p>}
         <p className="encaminhar-dica">{tr("Dica: Você também pode encaminhar apenas alguns dos seus e-mails")} <button type="button" className="elo" onClick={() => abrirPainel({ busca: "", passo: "criterios" })}>{tr("criando um filtro!")}</button></p>
       </Linha>
       {pe}

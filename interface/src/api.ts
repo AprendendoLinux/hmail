@@ -33,6 +33,8 @@ export interface Preferencias {
 }
 /** Resposta automática de férias. As datas são AAAA-MM-DD, no fuso da pessoa. */
 export interface Ferias { ativa: boolean; inicio: string; fim: string; assunto: string; html: string; texto: string; simples: boolean; soContatos: boolean; fuso: string }
+/** A resposta automática ligada em outro programa: o Hmail só mostra. */
+export interface FeriasDeFora { sogo: boolean; inicio: string; fim: string; parcial: boolean; assunto: string; texto: string }
 export interface Anexo { id: string; nome: string; tipo: string; tamanho: number }
 export interface Composicao {
   ref: string; id: string; de: string; para: Pessoa[]; cc: Pessoa[]; cco: Pessoa[]; assunto: string; html: string; texto: string; simples: boolean; anexos: Anexo[];
@@ -45,7 +47,7 @@ export interface ChaveAcesso { id: number; nome: string; site: string; criada: s
 export interface EstadoSeguranca { duasEtapas: boolean; desde: string | null; reservas: number; confiaveis: number; chaves: ChaveAcesso[]; site: string }
 /** Para onde vai a cópia do que chega. `atual` é o que está valendo no mailcow. */
 export interface Encaminhando { para: string; desde: string }
-export interface Encaminhamento { atual: (Encaminhando & { copia: string; semSpam: boolean }) | null; enderecos: string[]; pendente: string; outros: string[]; filtros: string[]; mandaEmails: boolean }
+export interface Encaminhamento { atual: (Encaminhando & { copia: string; semSpam: boolean }) | null; enderecos: string[]; pendente: string; outros: string[]; doSOGo?: boolean; filtros: string[]; mandaEmails: boolean }
 export interface Eu { encaminha: Encaminhando | null; duasEtapas: boolean; lembrarProtecao: boolean; email: string; preferencias: Preferencias; avatar: string; seguranca: string; trocaSenha: boolean; recuperaSenha: boolean }
 export interface AcoesFiltro { arquivar: boolean; lida: boolean; estrela: boolean; marcador: string; excluir: boolean; nuncaSpam: boolean; encaminhar: string }
 export interface Filtro { id: string; busca: string; acoes: AcoesFiltro }

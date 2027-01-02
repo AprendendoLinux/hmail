@@ -10,7 +10,7 @@
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.27.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.28.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 **[Try the demo](https://hmail.henrique.tec.br/demo?l=en)**, no sign-up needed: a mailbox of your own, with fictional data. It runs in your browser, and nothing you write is sent.
 
@@ -99,7 +99,7 @@ Only these stay in the compose file: the database details (`DBSERVER`, `DBPORT`,
 ## Calendar
 
 - **It is mailcow's calendar.** Events, tasks and colors live in SOGo (CalDAV): what changes in Hmail appears on the phone, in Outlook and in SOGo, and vice versa. Each mailbox needs DAV access.
-- **Views:** day, 4 days, week, month, year and schedule, with search, several calendars, colors, contacts' birthdays and Brazilian holidays. The day's calendar also opens next to the emails.
+- **Views:** day, 4 days, week, month, year and schedule, with search, several calendars, colors, contacts' birthdays and holidays (United States, Germany or Brazil, depending on the language). The day's calendar also opens next to the emails.
 - **Events:** drag to create, move and resize; recurrence (this one, this and following, all), time zone, location, meeting link and reminders. *More options* opens the event in full screen, with a formatted description and the *Find a time* tab.
 - **Invitations:** guests get an email that calendar apps recognize, and their replies are recorded in the event. In a received invitation, *Yes*, *Maybe* and *No* are in the message itself. Between accounts of the same mailcow, guests' busy times are shown. Without *See guest list*, guests don't see each other in Hmail or in the invitation; in SOGo and on phones, colleagues of the same mailcow still do.
 - **External calendars:** by iCal (`.ics`) address, read-only. The address is encrypted in the database.
@@ -155,6 +155,7 @@ A filter is a search plus what to do with the messages that arrive. It becomes a
 - **Only confirmed addresses:** every address, in forwarding or in a filter, must be confirmed with a code sent to it. Asking for the code requires the password if the last proof is more than 15 minutes old. Older filters that already forwarded keep working. The code is sent by the sender of the recovery emails, set in the panel, under *Passwords*.
 - **Notice:** when forwarding starts, the person gets an email and a banner stays at the top of the screen for 7 days. Forwarding set up in SOGo doesn't go through this confirmation; the screen shows where it goes.
 - The script that was already active (SOGo's vacation and rules) is included, not replaced. If the person saves preferences in SOGo, it takes Hmail's place, and **the filters stop until they open Hmail again**.
+- **Bringing rules from SOGo:** in Settings > Filters, a button moves SOGo's vacation reply, forwarding and filters into Hmail. The person sees first what comes and what stays. The `sogo` script is not changed: Hmail includes a copy of it without what was brought in (`hmail-resto`), and it can be undone.
 - Spam still goes to Spam, unless the filter says never to send it there.
 
 ## Sign-in by domain

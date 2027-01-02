@@ -359,7 +359,7 @@
     if (a.lida) age("lida"); if (a.estrela) ms.forEach((m) => { m.estrela = true; }); const p = a.marcador && S.pastas.find((x) => x.nome === a.marcador || String(x.id) === String(a.marcador)); if (p) age("marcar", p.id); if (a.arquivar) age("arquivar"); if (a.excluir) age("lixeira");
     avisar({ tipo: "aplicado", total: ms.length }, 300);
   }
-  for (const [c, v] of Object.entries({ "/avatares": {}, "/falhas": [], "/agendamentos": [], "/fundos": [], "/remetentes/sugestoes": [], "/encaminhamento": { atual: null, enderecos: [], filtros: [], mandaEmails: false, outros: [], pendente: "" } })) rota("GET", c, () => v);
+  for (const [c, v] of Object.entries({ "/avatares": {}, "/falhas": [], "/ferias/de-fora": null, "/sogo": { regras: [], veio: false }, "/agendamentos": [], "/fundos": [], "/remetentes/sugestoes": [], "/encaminhamento": { atual: null, enderecos: [], filtros: [], mandaEmails: false, outros: [], pendente: "" } })) rota("GET", c, () => v);
   rota("GET", "/seguranca", () => ({ duasEtapas: false, desde: null, reservas: 0, confiaveis: 0, chaves: [], site: location.hostname })); rota("POST", "/seguranca/depois", () => OK);
   rota("GET", "/perfil/aparelhos", () => { const d = hora(new Date()); return [{ id: "demo", navegador: navigator.userAgent, entrou: d, visto: d, este: true }]; });
   rota("POST", "/sair", () => { fim = true; gravar(sessionStorage, GUARDA, null); setTimeout(() => location.assign(fala("/", "/en/", "/de/")), 50); return OK; });

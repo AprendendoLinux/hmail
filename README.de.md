@@ -10,7 +10,7 @@
 
 Ein neues Webmail, entworfen für mailcow. Es läuft in einem eigenen Container und spricht mit mailcow nur über Standardprotokolle (IMAP, SMTP, ManageSieve, CardDAV und CalDAV), ohne dort etwas zu ändern.
 
-**Version 0.27.0.** Kostenlos und quelloffen, unter der [MIT](LICENSE)-Lizenz. Überblick, Handbuch und Installationsanleitung: <https://hmail.henrique.tec.br/de/>
+**Version 0.28.0.** Kostenlos und quelloffen, unter der [MIT](LICENSE)-Lizenz. Überblick, Handbuch und Installationsanleitung: <https://hmail.henrique.tec.br/de/>
 
 **[Demo ausprobieren](https://hmail.henrique.tec.br/demo?l=de)**, ganz ohne Anmeldung: ein eigenes Postfach mit erfundenen Daten. Es läuft in Ihrem Browser, und nichts, was Sie schreiben, wird gesendet.
 
@@ -101,7 +101,7 @@ In der Compose-Datei bleiben nur die Daten der Datenbank (`DBSERVER`, `DBPORT`, 
 ## Kalender
 
 - **Es ist der Kalender von mailcow.** Termine, Aufgaben und Farben liegen in SOGo (CalDAV): Was sich in Hmail ändert, erscheint auf dem Smartphone, in Outlook und in SOGo, und umgekehrt. Jedes Postfach braucht DAV-Zugriff.
-- **Ansichten:** Tag, 4 Tage, Woche, Monat, Jahr und Terminübersicht, mit Suche, mehreren Kalendern, Farben, Geburtstagen der Kontakte und brasilianischen Feiertagen. Der Kalender des Tages öffnet sich auch neben den E-Mails.
+- **Ansichten:** Tag, 4 Tage, Woche, Monat, Jahr und Terminübersicht, mit Suche, mehreren Kalendern, Farben, Geburtstagen der Kontakte und Feiertagen (Deutschland, USA oder Brasilien, je nach Sprache). Der Kalender des Tages öffnet sich auch neben den E-Mails.
 - **Termine:** durch Ziehen anlegen, verschieben und verlängern; Wiederholung (nur dieser, dieser und folgende, alle), Zeitzone, Ort, Besprechungslink und Erinnerungen. *Weitere Optionen* öffnet den Termin im Vollbild, mit formatierter Beschreibung und dem Tab *Zeit finden*.
 - **Einladungen:** Gäste bekommen eine E-Mail, die Kalenderprogramme erkennen, und ihre Antworten stehen im Termin. In einer erhaltenen Einladung stehen *Ja*, *Vielleicht* und *Nein* direkt in der Nachricht. Zwischen Konten derselben mailcow sind die belegten Zeiten der Gäste sichtbar. Ohne *Gästeliste ansehen* sehen sich die Gäste weder in Hmail noch in der Einladung; in SOGo und auf dem Smartphone sehen Kollegen derselben mailcow sie trotzdem.
 - **Externe Kalender:** über die iCal-Adresse (`.ics`), nur zum Lesen. Die Adresse liegt verschlüsselt in der Datenbank.
@@ -157,6 +157,7 @@ Ein Filter ist eine Suche und dazu eine Anweisung, was mit eintreffenden Nachric
 - **Nur bestätigte Adressen:** Jede Adresse, in der Weiterleitung oder in einem Filter, wird mit einem dorthin gesendeten Code bestätigt. Wer den Code anfordert, gibt das Passwort ein, wenn die letzte Bestätigung mehr als 15 Minuten her ist. Ältere Filter, die schon weiterleiteten, arbeiten weiter. Den Code sendet der Absender der E-Mails zur Wiederherstellung, in der Verwaltung unter *Passwörter* eingestellt.
 - **Hinweis:** Beginnt eine Weiterleitung, bekommt die Person eine E-Mail, und 7 Tage lang steht oben ein Hinweis. Eine in SOGo eingerichtete Weiterleitung durchläuft diese Bestätigung nicht; der Bildschirm zeigt, wohin sie geht.
 - Ein schon aktives Skript (Abwesenheitsnotiz und Regeln aus SOGo) wird eingebunden, nicht ersetzt. Speichert die Person Einstellungen in SOGo, tritt dessen Skript an die Stelle von Hmail, und **die Filter ruhen, bis sie Hmail wieder öffnet**.
+- **Regeln aus SOGo übernehmen:** Unter Einstellungen > Filter übernimmt eine Schaltfläche Abwesenheitsnotiz, Weiterleitung und Filter aus SOGo. Die Person sieht vorher, was übernommen wird und was bleibt. Das Skript `sogo` wird nicht geändert: Hmail bindet eine Kopie ohne die übernommenen Teile ein (`hmail-resto`), und alles lässt sich rückgängig machen.
 - Spam kommt weiter in den Spam, außer der Filter sagt, dass er nie dorthin soll.
 
 ## Anmeldung nach Domain

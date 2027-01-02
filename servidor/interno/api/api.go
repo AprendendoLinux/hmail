@@ -162,7 +162,9 @@ func (a *API) Rotas() http.Handler {
 		return ou(w, e, p.c.GravarPreferencias(r.Context(), e))
 	}))
 	m.HandleFunc("PUT /api/ferias", a.logado(a.gravarFerias))
+	m.HandleFunc("GET /api/ferias/de-fora", a.logado(a.feriasDeFora))
 	a.rotasEncaminhar(m)
+	a.rotasSOGo(m)
 	a.rotasAgenda(m)
 	a.rotasNotas(m)
 	m.HandleFunc("GET /api/filtros", a.logado(func(w http.ResponseWriter, r *http.Request, p pedido) error {

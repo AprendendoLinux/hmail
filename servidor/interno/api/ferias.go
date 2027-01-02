@@ -84,3 +84,9 @@ func (a *API) renovarFerias(p pedido) {
 		slog.Warn("renovando a resposta automática", "erro", err)
 	}
 }
+
+// feriasDeFora mostra a resposta automática que outro programa, como o SOGo, deixou ligada.
+func (a *API) feriasDeFora(w http.ResponseWriter, r *http.Request, p pedido) error {
+	f, err := a.sv().Filtros.LerFeriasDeFora(p.s.Email, p.s.Senha)
+	return ou(w, f, err)
+}

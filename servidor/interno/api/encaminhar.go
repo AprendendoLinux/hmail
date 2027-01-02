@@ -108,7 +108,13 @@ func (a *API) estadoEncaminhar(ctx context.Context, p pedido) (any, error) {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	return map[string]any{"atual": x.Geral, "enderecos": cs, "pendente": pendente, "outros": append([]string{}, x.Outros...), "filtros": append([]string{}, x.Filtros...), "mandaEmails": a.mandaEmails()}, nil
+	return map[string]any{"atual": x.Geral, "enderecos": cs, "pendente": pendente, "outros": append([]string{}, x.Outros...), "doSOGo": x.DoSOGo, "filtros": append([]string{}, x.Filtros...), "mandaEmails": a.mandaEmails()}, nil
+}
+
+func (a *API) avisarEncaminhamento(ctx context.Context, p pedido, para string) {
+	slog.Info("encaminhamento ativado", "conta", p.s.ContaID)
+	a.avisarSeguranca(ctx, p.s.Email, a.emailSeguranca(ctx, p.s.ContaID), "Sua conta está encaminhando os e-mails",
+		"A conta "+p.s.Email+" agora encaminha uma cópia dos e-mails que recebe para "+para+". Para mudar, abra Configurações > Encaminhamento.")
 }
 
 func (a *API) rotasEncaminhar(m *http.ServeMux) {
@@ -152,9 +158,7 @@ func (a *API) rotasEncaminhar(m *http.ServeMux) {
 			slog.Error("anotando o encaminhamento", "erro", err)
 		}
 		if novo {
-			slog.Info("encaminhamento ativado", "conta", p.s.ContaID)
-			a.avisarSeguranca(r.Context(), p.s.Email, a.emailSeguranca(r.Context(), p.s.ContaID), "Sua conta está encaminhando os e-mails",
-				"A conta "+p.s.Email+" agora encaminha uma cópia dos e-mails que recebe para "+x.Para+". Para mudar, abra Configurações > Encaminhamento.")
+			a.avisarEncaminhamento(r.Context(), p, x.Para)
 		}
 		p.c.AvisarPerfil()
 		s, err := a.estadoEncaminhar(r.Context(), p)

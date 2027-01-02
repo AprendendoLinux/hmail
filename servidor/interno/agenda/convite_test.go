@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
+
+	"hmail/interno/lingua"
 )
 
 func reuniao(t *testing.T, repete string, quem ...string) *ical.Calendar {
@@ -202,7 +204,7 @@ func TestCarta(t *testing.T) {
 	sp, _ := time.LoadLocation("America/Sao_Paulo")
 	e := ev("Revisão <b>", "03-01", "10:00", "11:30", "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=6")
 	e.Local, e.Descricao, e.Link = "Sala 2", "Trazer\nnotas", "https://reuniao.test/a"
-	as, tx, h, err := e.Carta(Convida, "Bruno", sp, false)
+	as, tx, h, err := e.Carta(Convida, "Bruno", sp, lingua.PT)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,8 +217,15 @@ func TestCarta(t *testing.T) {
 	if strings.Contains(h, "<b>") || !strings.Contains(h, "Revisão &lt;b&gt;") {
 		t.Fatal(h)
 	}
-	as, _, _, _ = e.Carta(Nao, "Bruno", sp, true)
+	as, _, _, _ = e.Carta(Nao, "Bruno", sp, lingua.EN)
 	igual(t, as, "Declined: Revisão <b>, Mon, Mar 1, 2027, 10:00 AM – 11:30 AM (GMT-3)")
+	as, tx, _, _ = e.Carta(Convida, "Bruno", sp, lingua.DE)
+	igual(t, as, "Einladung: Revisão <b>, Mo., 1. März 2027, 10:00 – 11:30 Uhr (GMT-3)")
+	for _, x := range []string{"Bruno hat Sie zu diesem Termin eingeladen", "Wann: Montag, 1. März 2027", "Wöchentlich: Montag, Mittwoch, 6-mal", "An Besprechung teilnehmen: https://reuniao.test/a", "Wo: Sala 2"} {
+		if !strings.Contains(tx, x) {
+			t.Fatalf("falta %q em\n%s", x, tx)
+		}
+	}
 }
 
 func TestDeFora(t *testing.T) {

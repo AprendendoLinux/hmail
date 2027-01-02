@@ -1,4 +1,4 @@
-// Pacote busca entende a linguagem de pesquisa do Hmail, em inglês ou português:
+// Pacote busca entende a linguagem de pesquisa do Hmail, em português, inglês ou alemão:
 //
 //	from:julio assunto:(orçamento OR proposta) -rascunho tem:anexo maior:5M depois:2026/12/01
 //
@@ -38,7 +38,9 @@ var campos = map[string]string{
 	"label": "marcador", "marcador": "marcador", "in": "em", "em": "em", "is": "esta", "é": "esta", "está": "esta", "esta": "esta",
 	"after": "depois", "newer": "depois", "depois": "depois", "before": "antes", "older": "antes", "antes": "antes",
 	"older_than": "mais_antigo", "mais_antigo_que": "mais_antigo", "mais_novo_que": "mais_novo", "newer_than": "mais_novo", "larger": "maior", "maior": "maior", "size": "maior", "smaller": "menor", "menor": "menor",
-	"list": "lista", "lista": "lista",
+	"list": "lista", "lista": "lista", "liste": "lista",
+	"von": "de", "an": "para", "betreff": "assunto", "hat": "tem", "dateiname": "arquivo", "ist": "esta", "nach": "depois", "vor": "antes",
+	"älter_als": "mais_antigo", "aelter_als": "mais_antigo", "neuer_als": "mais_novo", "größer": "maior", "grösser": "maior", "groesser": "maior", "kleiner": "menor",
 }
 
 type leitor struct {
@@ -86,7 +88,7 @@ func (l *leitor) lista(campo string, fecha rune, nivel int) *No {
 		if l.i >= len(l.r) || l.r[l.i] == ')' || l.r[l.i] == '}' {
 			break
 		}
-		if l.palavra("OR") || l.palavra("OU") || l.palavra("|") {
+		if l.palavra("OR") || l.palavra("OU") || l.palavra("ODER") || l.palavra("|") {
 			ou = len(termos) > 0
 			continue
 		}
@@ -261,21 +263,21 @@ func (n *No) IncluiDescarte() bool {
 // Lugar traduz o valor de in:/em: para o papel da pasta; "" se for nome de marcador.
 func Lugar(v string) string {
 	switch strings.ToLower(v) {
-	case "inbox", "entrada":
+	case "inbox", "entrada", "posteingang":
 		return "entrada"
-	case "sent", "enviados", "enviadas":
+	case "sent", "enviados", "enviadas", "gesendet":
 		return "enviados"
-	case "draft", "drafts", "rascunho", "rascunhos":
+	case "draft", "drafts", "rascunho", "rascunhos", "entwurf", "entwürfe", "entwuerfe":
 		return "rascunhos"
-	case "scheduled", "programados", "programadas":
+	case "scheduled", "programados", "programadas", "geplant":
 		return "programados"
-	case "trash", "lixeira":
+	case "trash", "lixeira", "papierkorb":
 		return "lixeira"
 	case "spam", "junk":
 		return "spam"
-	case "archive", "arquivo", "arquivados":
+	case "archive", "arquivo", "arquivados", "archiv":
 		return "arquivo"
-	case "anywhere", "qualquer-lugar", "qualquerlugar":
+	case "anywhere", "qualquer-lugar", "qualquerlugar", "überall", "ueberall":
 		return "qualquer"
 	}
 	return ""
@@ -313,5 +315,6 @@ var Extensoes = map[string]string{
 	"presentation": "pptx?|odp|key", "apresentacao": "pptx?|odp|key", "apresentação": "pptx?|odp|key",
 	"zip": "zip|rar|7z|gz|tgz|tar|bz2|xz", "compactado": "zip|rar|7z|gz|tgz|tar|bz2|xz",
 	"video": "mp4|m4v|mov|avi|mkv|webm|wmv|mpe?g|3gp", "vídeo": "mp4|m4v|mov|avi|mkv|webm|wmv|mpe?g|3gp",
+	"dokument": "docx?|odt|rtf|txt|pages", "tabelle": "xlsx?|xlsm|ods|csv|numbers", "präsentation": "pptx?|odp|key", "praesentation": "pptx?|odp|key", "bild": "jpe?g|png|gif|webp|bmp|heic|svg",
 	"image": "jpe?g|png|gif|webp|bmp|heic|svg", "imagem": "jpe?g|png|gif|webp|bmp|heic|svg",
 }

@@ -196,7 +196,7 @@ function Ficha({ nome, ligada, tirar, children }: { nome: string; ligada: boolea
   );
 }
 
-const ehEu = (e: string) => /^(eu|me|mim)$/i.test(e);
+const ehEu = (e: string) => /^(eu|me|mim|ich|mir|mich)$/i.test(e);
 
 /** Um clique na pessoa já filtra. Para escolher várias, marque pela foto e clique em Aplicar. */
 function QuaisPessoas({ marcadas, aplicar, eu }: { marcadas: string[]; aplicar: (es: string[]) => void; eu: Pessoa }) {
@@ -239,7 +239,7 @@ function Periodo({ atual, aplicar }: { atual: string[]; aplicar: (t: string) => 
 }
 
 const TIPOS: [string, string][] = [["pdf", "PDF"], ["imagem", tr("Imagem")], ["zip", tr("Arquivo (zip)")], ["vídeo", tr("Vídeo")]];
-const TIPOS_IGUAIS: Record<string, string> = { image: "imagem", video: "vídeo", compactado: "zip", document: "documento", spreadsheet: "planilha", presentation: "apresentação", apresentacao: "apresentação", apresentaçao: "apresentação", apresentacão: "apresentação" };
+const TIPOS_IGUAIS: Record<string, string> = { image: "imagem", video: "vídeo", compactado: "zip", document: "documento", spreadsheet: "planilha", presentation: "apresentação", bild: "imagem", dokument: "documento", tabelle: "planilha", präsentation: "apresentação", apresentacao: "apresentação", apresentaçao: "apresentação", apresentacão: "apresentação" };
 
 /** Os filtros das pastas, dos marcadores e da página de resultados. O que está ligado vem primeiro. `busca` vazia é "Todos os e-mails". */
 export function Refinar({ busca, eu, mudar, avancada }: { busca: string; eu: Pessoa; mudar: (q: string) => void; avancada: () => void }) {
@@ -252,7 +252,7 @@ export function Refinar({ busca, eu, mudar, avancada }: { busca: string; eu: Pes
   const data = tem("data"), lida = tem("lida").length > 0, tipos = tem("anexo").map((t) => t.slice(t.indexOf(":") + 1).toLowerCase()).map((t) => TIPOS_IGUAIS[t] ?? t), anexo = tipos.length > 0;
   const outros = COMPLETAR.tem.slice(1).filter(([t]) => tipos.includes(t) && !TIPOS.some(([x]) => x === t));
   // Nos enviados e nos rascunhos, quem escreveu é sempre a pessoa: "De" só aparece com outro filtro ligado, e "Não lidas" não faz falta.
-  const meus = /(^|\s)(em|in):(enviad[oa]s|sent|rascunhos?|drafts?)(?=\s|$)/i.test(busca), algum = anexo || data.length > 0 || tem("para").length > 0 || tem("de").length > 0;
+  const meus = /(^|\s)(em|in):(enviad[oa]s|sent|gesendet|rascunhos?|drafts?|entwurf|entwürfe)(?=\s|$)/i.test(busca), algum = anexo || data.length > 0 || tem("para").length > 0 || tem("de").length > 0;
   const partes: [string, boolean, ReactNode][] = [
     ["de", tem("de").length > 0, (!meus || algum) && quem("de", tr("De"))],
     ["data", data.length > 0, <Ficha nome={nomePeriodo(data)} ligada={data.length > 0} tirar={() => por("data", "")}>{(fechar) => <Periodo atual={data} aplicar={(t) => { fechar(); if (t || data.length) por("data", t); }} />}</Ficha>],

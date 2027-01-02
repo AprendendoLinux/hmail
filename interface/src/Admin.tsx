@@ -8,9 +8,9 @@ import { DesativarProtecao, LembreteProtecao, Protecoes, useProva } from "./Segu
 import { Linha } from "./Ajustes";
 import type { Tema } from "./tema";
 import { dataCompleta } from "./util";
-import { tr, local, trServidor, ingles } from "./idioma";
+import { tr, local, trServidor, conforme } from "./idioma";
 
-const EXEMPLO = ingles ? "example.com" : "empresa.com.br";
+const EXEMPLO = conforme("empresa.com.br", "example.com", "example.com");
 
 interface Estado { criar: boolean; usuario: string; lembrar: boolean; versao: string; recupera: boolean }
 interface Dominio { host: string; dominio: string; nome: string }

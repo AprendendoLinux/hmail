@@ -1,4 +1,4 @@
-<!--#set var="titulo" value="Install Hmail with Portainer" --><!--#set var="resumo" value="From the stack in Portainer to the first person signing in: one text to paste, an address with HTTPS, the administrator panel, updates and backups." --><!--#set var="caminho" value="/en/install/" --><!--#set var="outra" value="/instalacao/" --><!--#set var="pagina" value="instalacao" -->
+<!--#set var="titulo" value="Install Hmail with Portainer" --><!--#set var="resumo" value="From the stack in Portainer to the first person signing in: one text to paste, an address with HTTPS, the administrator panel, updates and backups." --><!--#set var="pt" value="/instalacao/" --><!--#set var="en" value="/en/install/" --><!--#set var="de" value="/de/installation/" --><!--#set var="pagina" value="instalacao" -->
 <!--#include virtual="/partes/topo-en.html" -->
 <div class="manual">
 <details class="indice" open><summary>In this guide</summary><ol>
@@ -21,7 +21,7 @@
 <p>In Portainer, open your server, go to <b>Stacks</b> and click <b>Add stack</b>. Name it <code>hmail</code>, leave it on <b>Web editor</b> and paste this text:</p>
 <div class="bloco"><span>hmail stack</span><pre><code>services:
   hmail:
-    image: ghcr.io/aprendendolinux/hmail:0.26.0
+    image: ghcr.io/aprendendolinux/hmail:0.27.0
     container_name: hmail
     restart: unless-stopped
     stop_grace_period: 50s   # finishes sending what is in progress before stopping
@@ -175,7 +175,7 @@ docker compose restart nginx-mailcow
 <h2 id="atualizar">Update and roll back</h2>
 <ol>
 <li>In Portainer, in <b>Stacks</b>, open <code>hmail</code> and go to <b>Editor</b>.</li>
-<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.26.0</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
+<li>Change the number at the end of the line <code>image: ghcr.io/aprendendolinux/hmail:0.27.0</code> to the one of the <a href="https://github.com/AprendendoLinux/hmail/releases" target="_blank" rel="noopener noreferrer">new version</a>.</li>
 <li>Click <b>Update the stack</b> and confirm.</li>
 </ol>
 <p>People stay signed in. To go back, put the previous number and repeat. Always use a version number, and not <code>latest</code>, so you know what is running.</p>

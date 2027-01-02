@@ -1,0 +1,239 @@
+<!--#set var="titulo" value="Hmail: das Webmail für mailcow" --><!--#set var="resumo" value="Eine neue Art, die E-Mails auf Ihrem mailcow-Server zu nutzen: Suche ab dem ersten Buchstaben, Anhänge ohne Download, Kalender, Aufgaben, Notizen, Labels und Designs. Kostenlos und quelloffen." --><!--#set var="pt" value="/" --><!--#set var="en" value="/en/" --><!--#set var="de" value="/de/" --><!--#set var="pagina" value="inicio" -->
+<!--#include virtual="/partes/topo-de.html" -->
+<main id="conteudo">
+  <section class="capa">
+    <h1>Das Webmail, entworfen für mailcow</h1>
+    <p>Eine neue Art, die E-Mails auf Ihrem eigenen Server zu nutzen, mit Kalender, Aufgaben und Notizen. Die Suche antwortet ab dem ersten Buchstaben, Anhänge öffnen sich ohne Download, und die Oberfläche sieht so aus, wie Sie es mögen. Hmail ist kostenlos und quelloffen, und die Nachrichten bleiben bei Ihnen.</p>
+    <p class="acoes"><a class="cheio" href="/demo?l=de">Jetzt ausprobieren</a><a class="contorno" href="/de/installation/">Auf meinem Server installieren</a></p>
+    <p class="miudo">Die Demo öffnet sich ohne Anmeldung und ohne Passwort. Sie läuft mit erfundenen Daten in Ihrem Browser, und nichts, was Sie schreiben, wird gesendet.</p>
+    <!-- O logotipo em tamanho grande: a caixa de entrada sai do envelope. -->
+    <div class="envelope">
+      <picture>
+        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="/img/de/celular-escuro.webp" width="780" height="1500">
+        <source media="(max-width: 640px)" srcset="/img/de/celular.webp" width="780" height="1500">
+        <img src="/img/de/capa-entrada.webp" width="2400" height="1500" alt="Posteingang von Hmail im Design „Berge“, mit farbigen Labels, Anhängen und gruppierten Konversationen" fetchpriority="high">
+      </picture>
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path class="bolso" d="M0 60 600 250 1200 60V300H0z"/><path class="aba" d="M0 0 600 190 1200 0V78L600 268 0 78z"/></svg>
+      <i></i><i></i>
+    </div>
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Einmal ordnen, überall sehen</h2>
+      <p>Jedes Label in Hmail ist ein echter Ordner in mailcow. Was Sie im Browser ordnen, sieht in Outlook, in Thunderbird und auf dem Smartphone genauso aus, und umgekehrt.</p>
+      <p>Eine Nachricht kann mehrere Labels haben, und beim Archivieren wird nie etwas gelöscht.</p>
+    </div>
+    <img src="/img/de/conversa.webp" width="2000" height="1183" loading="lazy" alt="Geöffnete Konversation in Hmail, mit dem Label „Kunden“ und der Vorschau eines Anhangs">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Ein Buchstabe genügt für die Suche</h2>
+      <p>Personen und Nachrichten erscheinen schon beim Tippen. Genauer geht es mit Begriffen wie <code>von:maria</code>, <code>hat:anhang</code> und <code>älter_als:1j</code>.</p>
+      <p>Das Ergebnis passt? Machen Sie aus der Suche einen Filter. mailcow führt ihn aus, deshalb arbeitet er auch bei geschlossenem Browser.</p>
+    </div>
+    <img src="/img/de/busca.webp" width="2000" height="1183" loading="lazy" alt="Suche in Hmail mit den Buchstaben h und o und vorgeschlagenen Nachrichten">
+  </section>
+
+  <section class="palco">
+    <div>
+      <h2>Anhänge öffnen sich sofort, ohne Download</h2>
+      <p>PDF, Fotos, Word, Excel, Video und Audio öffnen sich im Vollbild, mit Zoom, Druck und Suche in PDFs. Alles geschieht in Ihrem Browser: Keine Datei läuft über fremde Dienste.</p>
+    </div>
+    <img src="/img/de/anexo.webp" width="2000" height="1183" loading="lazy" alt="Zeichnung eines Tisches in einem PDF, in Hmail im Vollbild geöffnet">
+  </section>
+
+  <section class="faixa temas" id="temas">
+    <h2>Ganz nach Ihrem Geschmack</h2>
+    <p>Es gibt über 40 Designs, und einige ändern sich mit der Tageszeit. Auch ein eigenes Foto ist möglich. Probieren Sie es aus:</p>
+    <fieldset>
+      <legend class="oculto">Design im Bild</legend>
+      <label><input type="radio" name="tema" value="aurora" checked><i class="amostra aurora"></i>Polarlicht</label>
+      <label><input type="radio" name="tema" value="dunas"><i class="amostra dunas"></i>Dünen</label>
+      <label><input type="radio" name="tema" value="planetas"><i class="amostra planetas"></i>Planeten</label>
+      <label><input type="radio" name="tema" value="cerejeira"><i class="amostra cerejeira"></i>Kirschblüte</label>
+      <label><input type="radio" name="tema" value="escuro"><i class="amostra escuro"></i>Dunkel</label>
+      <label><input type="radio" name="tema" value="padrao"><i class="amostra padrao"></i>Standard</label>
+    </fieldset>
+    <div class="telas">
+      <img class="aurora" src="/img/de/tema-aurora.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Polarlicht“">
+      <img class="dunas" src="/img/de/tema-dunas.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Dünen“">
+      <img class="planetas" src="/img/de/tema-planetas.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Planeten“">
+      <img class="cerejeira" src="/img/de/tema-cerejeira.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Kirschblüte“">
+      <img class="escuro" src="/img/de/tema-escuro.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Dunkel“">
+      <img class="padrao" src="/img/de/tema-padrao.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Standard“">
+    </div>
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Jeder richtet den Posteingang selbst ein</h2>
+      <p>Wichtiges zuerst, Ungelesenes zuerst oder mehrere Posteingänge auf einem Bildschirm. Eine luftige oder eine kompakte Liste. Die Konversation öffnet sich neben der Liste, darunter oder in voller Größe.</p>
+      <p>Jede Auswahl gilt sofort, mit einem Klick auf das Zahnrad.</p>
+    </div>
+    <img class="direita" src="/img/de/rapidas.webp" width="2000" height="1183" loading="lazy" alt="Hmail mit der Liste, einer Konversation daneben und den Schnelleinstellungen">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Versehentlich gesendet? Holen Sie es zurück</h2>
+      <p>Hmail wartet 5 bis 30 Sekunden, bevor die Nachricht hinausgeht. Sie können sie auch für morgen früh planen: Sie geht pünktlich raus, auch wenn Ihr Computer aus ist.</p>
+      <p>Dazu kommen Signaturen, Bilder im Text, Antworten direkt in der Konversation und Entwürfe, die Sie auf einem anderen Gerät weiterschreiben.</p>
+    </div>
+    <img class="direita" src="/img/de/escrever.webp" width="2000" height="1180" loading="lazy" alt="Schreibfenster von Hmail mit geöffnetem Menü zum Planen">
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Der Kalender liegt neben Ihren E-Mails</h2>
+      <p>Es ist derselbe Kalender wie in mailcow: Was Sie in Hmail eintragen, erscheint auf dem Smartphone, in Outlook und in SOGo, und umgekehrt. Mit der Maus legen Sie Termine an, verschieben oder verlängern sie.</p>
+      <p>Einladungen kommen per E-Mail, und Sie antworten mit einem Klick auf „Ja“, „Vielleicht“ oder „Nein“. Bei Kollegen auf derselben mailcow sehen Sie vorher, wann sie frei sind.</p>
+    </div>
+    <img src="/img/de/agenda.webp" width="2000" height="1183" loading="lazy" alt="Eine Woche im Kalender von Hmail, mit Terminen aus drei farbigen Kalendern, einer zweitägigen Reise und Aufgaben">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Aufgaben aus dem Kopf bekommen</h2>
+      <p>Mehrere Listen nebeneinander, mit Unteraufgaben, Fristen, Sternen und Wiederholung. Reihenfolge und Liste ändern Sie durch Ziehen.</p>
+      <p>In der Liste neben den E-Mails tippen Sie und drücken die Eingabetaste: Die Aufgabe ist gespeichert, und darunter öffnet sich die nächste. Aus einer E-Mail wird mit einem Klick eine Aufgabe, und alles mit Datum erscheint im Kalender.</p>
+    </div>
+    <img src="/img/de/tarefas.webp" width="2000" height="1183" loading="lazy" alt="Aufgaben in Hmail in drei Listen nebeneinander, mit Terminen, Fristen und Unteraufgaben">
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Ideen sofort festhalten</h2>
+      <p>Notizen und Listen mit Farbe, Bild, Zeichnung, Label und Erinnerung. Öffnen Sie sie neben Ihren E-Mails oder im Vollbild, mit allem auf einen Blick.</p>
+      <p>Geben Sie eine Notiz für jemanden auf demselben Hmail frei: Jeder schreibt an seinem Bildschirm, und die Änderung erscheint beim anderen. Alles wird beim Tippen gespeichert.</p>
+    </div>
+    <img class="direita" src="/img/de/notas.webp" width="2000" height="1183" loading="lazy" alt="Notizen in Hmail im Vollbild, mit Listen, Farben, Hintergründen und angepinnten Notizen ganz oben">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Wissen, mit wem Sie schreiben</h2>
+      <p>Bei geöffneter Konversation zeigt der Kontaktbereich, wer daran beteiligt ist. Ein Klick auf den Namen zeigt Telefon, Position und die letzten gemeinsamen Nachrichten.</p>
+      <p>Von dort schreiben Sie, legen einen Termin mit der Person als Gast an oder speichern den Kontakt. Es sind dieselben Kontakte wie auf dem Smartphone und in SOGo.</p>
+    </div>
+    <img src="/img/de/contatos.webp" width="2000" height="1183" loading="lazy" alt="Geöffnete Konversation in Hmail, mit den Angaben zur Person und den letzten Nachrichten im Kontaktbereich">
+  </section>
+
+  <section class="faixa lado">
+    <div>
+      <h2>Passwort vergessen? Kein Fall für den Support</h2>
+      <p>Jede Person hinterlegt eine Sicherheits-E-Mail-Adresse. Ist das Passwort vergessen, kommt dorthin ein Link für ein neues, ganz ohne fremde Hilfe.</p>
+      <p>Die Adresse steht im dafür vorgesehenen Feld von mailcow. Was dort schon hinterlegt war, gilt auch hier.</p>
+    </div>
+    <img class="centro" src="/img/de/recuperar.webp" width="2000" height="1180" loading="lazy" alt="E-Mail von Hmail mit der Schaltfläche „Neues Passwort festlegen“ und einem Code">
+  </section>
+
+  <section class="faixa lado inverte">
+    <div>
+      <h2>Mit einem Klick anmelden, und sicherer</h2>
+      <p>Mit einem Passkey in Bitwarden, in einem anderen Passwortmanager oder im Gerät selbst melden Sie sich an, ohne das Passwort einzugeben.</p>
+      <p>Wer lieber einen Code auf dem Smartphone nutzt, aktiviert die Zwei-Faktor-Authentifizierung mit einer beliebigen Authentifizierungs-App. Wer sie noch nicht nutzt, wird einmal pro Woche daran erinnert.</p>
+    </div>
+    <img src="/img/de/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Tab „Sicherheit“ in Hmail mit aktiver Zwei-Faktor-Authentifizierung und einem Passkey">
+  </section>
+
+  <section class="faixa">
+    <h2>Was noch dazugehört</h2>
+    <dl class="lista">
+      <div><dt>Eine Adresse pro Unternehmen</dt><dd>Unter <code>webmail.example.com</code> genügt zur Anmeldung der Benutzername. Ein Hmail bedient mehrere Domains.</dd></div>
+      <div><dt>Verwaltung im Browser</dt><dd>Domains, Server und Passwörter an einem Ort, mit einer Schaltfläche, die jeden Punkt vor dem Speichern testet.</dd></div>
+      <div><dt>Sofort benachrichtigt</dt><dd>Neue Nachrichten erscheinen von selbst, auf Wunsch mit Desktop-Benachrichtigung und Ton.</dd></div>
+      <div><dt>Buchungsseiten</dt><dd>Sie senden einen Link, und die andere Person wählt eine Ihrer freien Zeiten, ganz ohne Konto. Ihre Termine sieht sie nicht.</dd></div>
+      <div><dt>Kontakte aus mailcow</dt><dd>Dieselben wie in SOGo und auf dem Smartphone, mit Vorschlägen beim Schreiben und einem Bereich neben der Konversation.</dd></div>
+      <div><dt>Ziehen und ablegen</dt><dd>Ziehen Sie Konversationen auf ein Label, in den Spam oder in den Papierkorb. Vertan? Einfach rückgängig machen.</dd></div>
+      <div><dt>Privatsphäre beim Lesen</dt><dd>Externe Bilder werden nur mit Erlaubnis geladen und verraten nie die Adresse der Person, die sie öffnet.</dd></div>
+      <div><dt>Abwesenheitsnotiz</dt><dd>Antwortet während Ihrer Abwesenheit im gewählten Zeitraum, auch wenn Hmail geschlossen ist.</dd></div>
+      <div><dt>Deutsch, Englisch und Portugiesisch</dt><dd>Hmail öffnet sich in der Sprache des Browsers, und jede Person kann eine andere wählen.</dd></div>
+    </dl>
+  </section>
+
+  <section class="faixa duas">
+    <div>
+      <h2>Für mailcow gemacht, ohne daran etwas zu ändern</h2>
+      <p>Hmail läuft in einem eigenen Container und spricht mit mailcow über die Schnittstellen, die es ohnehin anbietet. Schalten Sie Hmail eines Tages ab, funktionieren die E-Mails weiter, und SOGo ist noch da.</p>
+      <table>
+        <tr><th scope="row">Lesen und ordnen</th><td>IMAP</td></tr>
+        <tr><th scope="row">Senden</th><td>SMTP</td></tr>
+        <tr><th scope="row">Filter</th><td>ManageSieve</td></tr>
+        <tr><th scope="row">Kontakte</th><td>CardDAV</td></tr>
+        <tr><th scope="row">Kalender und Aufgaben</th><td>CalDAV</td></tr>
+        <tr><th scope="row">Passwörter</th><td>mailcow-API</td></tr>
+        <tr><th scope="row">Notizen</th><td>eigene Datenbank von Hmail</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Was Hmail nicht kann</h2>
+      <ul>
+        <li>Es ist keine App: Auf dem Smartphone läuft es gut im Browser.</li>
+        <li>Benachrichtigungen, auch die des Kalenders, kommen nur, wenn Hmail in einem Tab geöffnet ist, und nicht unter Android.</li>
+        <li>Notizen öffnen sich nur in Hmail. mailcow hat dafür keinen Platz.</li>
+        <li>Es gibt keine Funktionen mit künstlicher Intelligenz.</li>
+        <li>Die Suche liest die Namen der Anhänge, aber nicht ihren Inhalt.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa">
+    <h2>Vor der Installation ausprobieren</h2>
+    <p>Öffnen Sie ein eigenes Postfach, schon gefüllt mit erfundenen Nachrichten, Terminen, Aufgaben und Notizen. Archivieren, löschen, schreiben und gestalten Sie nach Belieben: Alles bleibt in Ihrem Browser.</p>
+    <p class="acoes"><a class="cheio" href="/demo?l=de">Demo öffnen</a></p>
+  </section>
+
+  <section class="faixa">
+    <h2>Von Portainer bis zur ersten Anmeldung</h2>
+    <p>Mit einer mailcow, einer Domain und Portainer fügen Sie einen Text ein und erledigen den Rest im Browser, in der Verwaltung von Hmail.</p>
+    <p class="acoes"><a class="cheio" href="/de/installation/">Installationsanleitung öffnen</a></p>
+  </section>
+
+  <section class="faixa duas" id="colaborar">
+    <div>
+      <h2>Hmail ist quelloffen</h2>
+      <p>Hmail steht unter der MIT-Lizenz: Sie dürfen es nutzen, untersuchen, ändern und weitergeben, auch im Unternehmen. Hat es Ihnen geholfen, helfen Sie mit, dass es auch anderen hilft.</p>
+      <p class="acoes"><a class="cheio" href="https://github.com/AprendendoLinux/hmail/blob/main/README.de.md" target="_blank" rel="noopener noreferrer">Code auf GitHub ansehen</a><a class="contorno" href="https://github.com/AprendendoLinux/hmail/issues" target="_blank" rel="noopener noreferrer">Problem melden</a></p>
+    </div>
+    <div>
+      <h3>So können Sie mitwirken</h3>
+      <ul>
+        <li>Berichten Sie, was mit Ihrer mailcow nicht funktioniert hat, mit der Version und den Schritten zum Nachstellen.</li>
+        <li>Korrigieren oder verbessern Sie etwas und senden Sie einen Pull Request. Die <a href="https://github.com/AprendendoLinux/hmail/blob/main/README.de.md#mitwirken" target="_blank" rel="noopener noreferrer">README</a> erklärt, wie Sie die Umgebung einrichten.</li>
+        <li>Weisen Sie auf unklare Stellen in diesen Anleitungen hin.</li>
+        <li>Prüfen Sie die deutsche Übersetzung oder beginnen Sie eine in eine andere Sprache.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa fim" id="doar">
+    <div class="doar">
+      <h2>Helfen Sie mit, Hmail am Leben zu halten</h2>
+      <p>Hmail kostet nichts und hat keine Bezahlversion. Jede Spende hilft, den Server und die Zeit zu bezahlen, die das Projekt braucht.</p>
+      <div class="formas">
+        <div class="paypal">
+          <h3>PayPal</h3>
+          <p>Funktioniert aus jedem Land. Die Seite von PayPal öffnet sich in einem neuen Tab, und Sie wählen den Betrag in brasilianischen Real.</p>
+          <p class="acoes"><a class="cheio" href="https://www.paypal.com/donate/?business=magnatahp%40gmail.com&amp;item_name=Hmail&amp;currency_code=BRL" target="_blank" rel="noopener noreferrer">Mit PayPal spenden</a></p>
+        </div>
+        <div class="pix">
+          <div>
+            <h3>Pix (in Brasilien)</h3>
+            <p>Wählen Sie in der App Ihrer brasilianischen Bank die Zahlung mit Pix und richten Sie die Kamera auf den Code. Auf dem Smartphone kopieren Sie den Schlüssel oder den Code.</p>
+            <div class="bloco"><span>Pix-Schlüssel (E-Mail)</span><pre><code>itau@henrique.tec.br</code></pre></div>
+            <div class="bloco"><span>Pix zum Kopieren und Einfügen</span><pre><code>00020126420014br.gov.bcb.pix0120itau@henrique.tec.br5204000053039865802BR5917HENRIQUE FAGUNDES6006BRASIL62070503***63043BAC</code></pre></div>
+          </div>
+          <img src="/img/pix.svg" width="488" height="488" loading="lazy" alt="Pix-QR-Code für eine Spende an Hmail">
+        </div>
+        <div class="mercadopago">
+          <h3>Mercado Pago</h3>
+          <p>Für Personen in Brasilien. Die Seite öffnet sich in einem neuen Tab, und Sie wählen den Betrag.</p>
+          <p class="acoes"><a class="cheio" href="https://link.mercadopago.com.br/henriquefagundes" target="_blank" rel="noopener noreferrer" aria-label="Mit Mercado Pago spenden">Spenden</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<!--#include virtual="/partes/rodape-de.html" -->

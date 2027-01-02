@@ -2,13 +2,15 @@
   <a href="README.md"><img src="site/publico/img/br.svg" width="28" height="20" alt=""> Português</a>
   &nbsp;|&nbsp;
   <img src="site/publico/img/us.svg" width="28" height="20" alt=""> <b>English</b>
+  &nbsp;|&nbsp;
+  <a href="README.de.md"><img src="site/publico/img/de.svg" width="28" height="20" alt=""> Deutsch</a>
 </p>
 
 # Hmail
 
 A new webmail, designed for mailcow. It runs in a separate container and talks to mailcow only through standard protocols (IMAP, SMTP, ManageSieve, CardDAV and CalDAV), without changing anything in it.
 
-**Version 0.26.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
+**Version 0.27.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
 **[Try the demo](https://hmail.henrique.tec.br/demo?l=en)**, no sign-up needed: a mailbox of your own, with fictional data. It runs in your browser, and nothing you write is sent.
 
@@ -30,7 +32,7 @@ A new webmail, designed for mailcow. It runs in a separate container and talks t
 
 ![Administrator panel](site/publico/img/en/painel-servidor.webp)
 
-The code, its comments, the tests and the server log are in Brazilian Portuguese. The interface, the emails Hmail sends and the site are in Portuguese and English.
+The code, its comments, the tests and the server log are in Brazilian Portuguese. The interface, the emails Hmail sends and the site are in Portuguese, English and German.
 
 ## How it works
 
@@ -53,9 +55,9 @@ The code, its comments, the tests and the server log are in Brazilian Portuguese
 
 ## Language
 
-Hmail opens in the language of the browser: Brazilian Portuguese or English, and English for anyone who uses another language. Each person can choose one in *Settings > General*, and the choice follows the account. The emails Hmail sends (codes, links and notices) use the same language.
+Hmail opens in the language of the browser: Brazilian Portuguese, English or German, and English for anyone who uses another language. Each person can choose one in *Settings > General*, and the choice follows the account. The emails Hmail sends (codes, links and notices) use the same language.
 
-The interface texts are in Portuguese in the code, inside `tr()`, and the English ones are in `interface/src/en.ts`. When you add a text, add its translation too: `node teste/idiomas.mjs` points out what is missing.
+The interface texts are in Portuguese in the code, inside `tr()`, and the translations are in `interface/src/en.ts` and `interface/src/de.ts`. When you add a text, add both translations: `node teste/idiomas.mjs` points out what is missing.
 
 ## Administrator panel
 
@@ -142,7 +144,7 @@ The [installation guide](https://hmail.henrique.tec.br/en/install/#senhas) shows
 
 ## Search and filters
 
-Search understands operators in English or Portuguese: `from:`, `to:`, `cc:`, `subject:`, `has:attachment` (or `pdf`, `spreadsheet`, `document`, `image`, `video`, `zip`), `filename:`, `larger:5M`, `smaller:`, `after:2026/12/01`, `before:`, `newer_than:7d`, `older_than:`, `in:`, `label:`, `is:unread`, `list:`, `"phrase"`, `-exclude`, `OR`, `( )` and `{ }`. Headers, attachment names and the beginning of the text come from the index; the rest of the text comes from mailcow's own search.
+Search understands operators in English, German or Portuguese: `from:`, `to:`, `cc:`, `subject:`, `has:attachment` (or `pdf`, `spreadsheet`, `document`, `image`, `video`, `zip`), `filename:`, `larger:5M`, `smaller:`, `after:2026/12/01`, `before:`, `newer_than:7d`, `older_than:`, `in:`, `label:`, `is:unread`, `list:`, `"phrase"`, `-exclude`, `OR`, `( )` and `{ }`. Headers, attachment names and the beginning of the text come from the index; the rest of the text comes from mailcow's own search.
 
 If a folder is deleted and created again with the same name, even by another program, Hmail checks that mailcow's text search finds all of its messages and repairs the ones left out.
 
@@ -177,9 +179,9 @@ The tests are in `teste/`. The [Portuguese README](README.md#testes) has the tab
 
 ## Site
 
-It is in `site/`: static pages in an nginx, in Portuguese and English (`site/publico/en/`), with the header and the footer in `site/partes/`. To see it: `docker build -t hmail-site:dev site && docker run --rm -p 20002:8080 hmail-site:dev`.
+It is in `site/`: static pages in an nginx, in Portuguese, English (`site/publico/en/`) and German (`site/publico/de/`), with the header and the footer in `site/partes/`. To see it: `docker build -t hmail-site:dev -f site/Dockerfile . && docker run --rm -p 20002:8080 hmail-site:dev`.
 
-The first visit opens in the language of the browser. If it is neither Portuguese nor English, the country reported by Cloudflare decides. The flags in the header change the language, and the choice is remembered.
+The first visit opens in the language of the browser. If it is none of the three, the country reported by Cloudflare decides. The flags in the header change the language, and the choice is remembered.
 
 ## Before going to production
 
@@ -194,7 +196,7 @@ The first visit opens in the language of the browser. If it is neither Portugues
 
 ## Contributing
 
-Problem reports and pull requests are welcome, in Portuguese or English.
+Problem reports and pull requests are welcome, in Portuguese, English or German.
 
 - **Problems:** open an [issue](https://github.com/AprendendoLinux/hmail/issues) with the Hmail and mailcow versions, the steps to reproduce it and what appeared in the log (`docker logs hmail`). Remove real addresses and names before pasting.
 - **Security flaw:** don't open an issue. Report it privately at <https://henrique.tec.br>.

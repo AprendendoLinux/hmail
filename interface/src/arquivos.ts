@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { escapar } from "./citacao";
-import { tr, local } from "./idioma";
+import { idioma, tr, local } from "./idioma";
 
 /** Um anexo que se pode ver: de uma mensagem ou de uma que está sendo escrita. */
 export interface Arquivo { url: string; nome: string; tipo?: string; tamanho?: number }
@@ -70,7 +70,7 @@ function pagina(corpo: string, estilo: string) {
     }
   });
   const limpo = p.sanitize(`<body>${corpo}</body>`, { ADD_TAGS: ["style"], ADD_ATTR: ["target"], FORBID_TAGS: ["form", "input", "button", "select", "textarea", "meta", "link", "base", "iframe", "object", "embed", "video", "audio", "source", "template"] });
-  return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\"><meta name=\"referrer\" content=\"no-referrer\">"
+  return "<!doctype html><html lang=\"" + idioma + "\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\"><meta name=\"referrer\" content=\"no-referrer\">"
     + `<style>html{color-scheme:light}body{margin:0;padding:16px;color:#1f1f1f;font:14px/1.5 Roboto,Arial,sans-serif}${estilo}@media print{body{padding:0!important}}</style></head><body>${limpo}</body></html>`;
 }
 const FOLHA = ".folha{box-sizing:border-box;width:max-content;min-width:min(800px,100%);max-width:100%;margin:0 auto;background:#fff;padding:40px 48px;overflow-wrap:anywhere}@media(max-width:700px){.folha{padding:16px}}@media print{.folha{padding:0;max-width:none}}";

@@ -15,7 +15,18 @@ function recursosDoPDF(): Plugin {
   };
 }
 
+/** O programa só é pedido depois do dicionário da língua (inicio.ts). Avisar antes poupa uma ida ao servidor. */
+function adiantarPrograma(): Plugin {
+  return {
+    name: "adiantar-programa",
+    transformIndexHtml: { order: "post", handler(_, { bundle = {} }) {
+      const m = Object.values(bundle).find((x) => x.type === "chunk" && x.facadeModuleId?.endsWith("/src/main.tsx"));
+      return m?.type === "chunk" ? [m.fileName, ...m.imports].map((f) => ({ tag: "link", injectTo: "head" as const, attrs: { rel: "modulepreload", crossorigin: true, href: "/" + f } })) : [];
+    } },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), recursosDoPDF()],
+  plugins: [react(), recursosDoPDF(), adiantarPrograma()],
   build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
 });

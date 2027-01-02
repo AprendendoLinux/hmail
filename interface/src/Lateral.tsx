@@ -117,7 +117,7 @@ export function RemoverMarcador({ p, filhos, atual, fechar, avisar }: { p: Pasta
   const [erro, setErro] = useState(""), [indo, setIndo] = useState(false);
   return (
     <Dialogo titulo={tr("Remover marcador")} fechar={fechar}>
-      <p>{tr("Excluir o marcador “")}{p.nome}”{filhos > 0 && (filhos === 1 ? tr(" e o submarcador dele") : tr` e os ${filhos} submarcadores dele`)}{tr("? As mensagens não são apagadas: continuam em “Todos os e-mails”.")}</p>
+      <p>{tr`Excluir o marcador “${p.nome}”${!filhos ? "" : filhos === 1 ? tr(" e o submarcador dele") : tr` e os ${filhos} submarcadores dele`}? As mensagens não são apagadas: continuam em “Todos os e-mails”.`}</p>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="dialogo-pe"><button type="button" className="texto" onClick={fechar}>{tr("Cancelar")}</button>
         <button type="button" className="cheio" disabled={indo} onClick={async () => {

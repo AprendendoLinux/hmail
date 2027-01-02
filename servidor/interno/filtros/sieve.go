@@ -161,7 +161,7 @@ func condicao(n *busca.No, eu string) (string, error) {
 	switch n.Campo {
 	case "de", "para", "cc", "cco":
 		switch strings.ToLower(v) {
-		case "me", "eu", "mim":
+		case "me", "eu", "mim", "ich", "mir", "mich":
 			v = eu
 		}
 	}
@@ -201,7 +201,7 @@ func condicao(n *busca.No, eu string) (string, error) {
 		return fmt.Sprintf("size :under %d", b), nil
 	case "tem":
 		switch l := strings.ToLower(v); l {
-		case "attachment", "anexo", "anexos":
+		case "attachment", "anexo", "anexos", "anhang", "anhänge":
 			return `header :mime :anychild :type :is "Content-Disposition" "attachment"`, nil
 		default:
 			if e := busca.Extensoes[l]; e != "" {

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Desenho do card que aparece quando alguém posta o link do site. Para gerar site/publico/img/card.jpg
-     e o inglês, img/en/card.jpg: teste/card-site.mjs. Sem endereço na imagem: ela serve em qualquer domínio. -->
+     e os das outras línguas, img/en/card.jpg e img/de/card.jpg: teste/card-site.mjs. Sem endereço na imagem: ela serve em qualquer domínio. -->
 <html lang="pt-BR"><meta charset="utf-8">
 <style>
 @font-face { font-family: Outfit; src: url(../publico/fontes/outfit.woff2); font-weight: 100 900; }
@@ -27,10 +27,11 @@ svg { position: absolute; left: 74px; top: 356px; }
   <div class="pilar"></div>
 </div>
 <script>
-if (location.hash === "#en") {
-  document.documentElement.lang = "en";
-  document.querySelector("h1").textContent = "The webmail designed for mailcow"; document.querySelector("p").textContent = "Free and open source";
-  document.querySelector(".envelope > img").src = "../publico/img/en/capa-entrada.webp";
+const l = location.hash.slice(1), textos = { en: ["The webmail designed for mailcow", "Free and open source"], de: ["Das Webmail, entworfen für mailcow", "Kostenlos und quelloffen"] }[l];
+if (textos) {
+  document.documentElement.lang = l;
+  [document.querySelector("h1").textContent, document.querySelector("p").textContent] = textos;
+  document.querySelector(".envelope > img").src = `../publico/img/${l}/capa-entrada.webp`;
 }
 </script>
 </html>

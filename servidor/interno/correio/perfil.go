@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"hmail/interno/banco"
+	"hmail/interno/lingua"
 )
 
 type Assinatura struct {
@@ -38,7 +39,7 @@ type Preferencias struct {
 	Remetentes         []Pessoa          `json:"remetentes"`
 	RemetentePadrao    string            `json:"remetentePadrao"`  // vazio é o da própria conta
 	ResponderDoMesmo   bool              `json:"responderDoMesmo"` // com o endereço que recebeu
-	Idioma             string            `json:"idioma"`           // pt-BR | en; vazio acompanha o navegador
+	Idioma             string            `json:"idioma"`           // pt-BR | en | de; vazio acompanha o navegador
 	Pagina             int               `json:"pagina"`           // conversas por página
 	EnviarArquivar     bool              `json:"enviarArquivar"`   // o botão "Enviar e arquivar" nas respostas
 	MarcarLida         int               `json:"marcarLida"`       // no painel de leitura: segundos até a conversa contar como lida; -1 é nunca
@@ -80,8 +81,13 @@ type LembretePadrao struct {
 
 var reCorHex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
-func agendaPadrao() AgendaPref {
-	return AgendaPref{Visao: "semana", FimDeSemana: true, Recusados: true, Duracao: 60, Lembretes: []LembretePadrao{{"aviso", 30}}, LembretesDia: []LembretePadrao{}, Ocultas: []string{}, Listas: []string{}, Cores: map[string]string{}, Convites: "conhecidos"}
+// agendaPadrao começa a semana no domingo; em alemão, na segunda-feira.
+func agendaPadrao(l lingua.Lingua) AgendaPref {
+	semana := 0
+	if l == lingua.DE {
+		semana = 1
+	}
+	return AgendaPref{Visao: "semana", Semana: semana, FimDeSemana: true, Recusados: true, Duracao: 60, Lembretes: []LembretePadrao{{"aviso", 30}}, LembretesDia: []LembretePadrao{}, Ocultas: []string{}, Listas: []string{}, Cores: map[string]string{}, Convites: "conhecidos"}
 }
 
 func (a AgendaPref) conferir() error {
@@ -136,7 +142,7 @@ func (c *Conta) Preferencias(ctx context.Context) (Preferencias, error) {
 // PreferenciasDe serve também quando a pessoa não está com o Hmail aberto.
 func (g *Gerente) PreferenciasDe(ctx context.Context, conta int64) (Preferencias, error) {
 	p := Preferencias{Desfazer: 5, Assinaturas: []Assinatura{}, Tema: "claro", Densidade: "padrao", Leitura: "sem", Caixa: caixaPadrao(), Remetentes: []Pessoa{}, ResponderDoMesmo: true,
-		Pagina: 50, MarcarLida: 3, GuardarContatos: true, Lista: listaPadrao(), Agenda: agendaPadrao(), Notas: NotasPref{NovosNoFim: true, FeitosNoFim: true, Compartilhar: true}}
+		Pagina: 50, MarcarLida: 3, GuardarContatos: true, Lista: listaPadrao(), Agenda: agendaPadrao(lingua.Do(ctx)), Notas: NotasPref{NovosNoFim: true, FeitosNoFim: true, Compartilhar: true}}
 	var j []byte
 	var agrupar bool
 	var nome string
@@ -166,7 +172,7 @@ func (c *Conta) GravarPreferencias(ctx context.Context, p Preferencias) error {
 	if !slices.Contains([]string{"padrao", "normal", "compacta"}, p.Densidade) || !slices.Contains([]string{"sem", "direita", "abaixo"}, p.Leitura) {
 		return ErrPedido("opção desconhecida")
 	}
-	if !slices.Contains([]string{"", "pt-BR", "en"}, p.Idioma) || !slices.Contains([]int{10, 15, 20, 25, 50, 100}, p.Pagina) || !slices.Contains([]int{-1, 0, 1, 3, 20}, p.MarcarLida) {
+	if !slices.Contains([]string{"", "pt-BR", "en", "de"}, p.Idioma) || !slices.Contains([]int{10, 15, 20, 25, 50, 100}, p.Pagina) || !slices.Contains([]int{-1, 0, 1, 3, 20}, p.MarcarLida) {
 		return ErrPedido("opção desconhecida")
 	}
 	padrao := listaPadrao()

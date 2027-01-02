@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CORES_EVENTO, dataLonga, deIso, entre, excluirEvento, FUSO_LOCAL, gravarEvento, hora, inicioDoDia, interessa, iso, limites, mais, minutosDe, noDia, novoEvento, PRINCIPAL, quando, quandoTexto, responderEvento, type AgendaInfo, type Convidado, type Escopo, type EventoAgenda, type Item, type Lembrete, type PrefAgenda, type Rascunho, type Resposta } from "./agenda";
+import { CORES_EVENTO, dataCurta, dataLonga, deIso, entre, excluirEvento, FUSO_LOCAL, gravarEvento, hora, inicioDoDia, interessa, iso, limites, mais, minutosDe, noDia, novoEvento, PRINCIPAL, quando, quandoTexto, responderEvento, type AgendaInfo, type Convidado, type Escopo, type EventoAgenda, type Item, type Lembrete, type PrefAgenda, type Rascunho, type Resposta } from "./agenda";
 import type { Preferencias } from "./api";
 import { DescricaoFormatada, DescricaoRica, deTexto } from "./AgendaDescricao";
 import { Disponibilidade } from "./AgendaHorarios";
@@ -13,7 +13,7 @@ import { Avatar, Botao, Dialogo, Icone, Menu, Rodape, Versao } from "./pecas";
 import { JanelaTarefa } from "./TarefaJanela";
 import { concluir, excluir as excluirTarefa, venceEm, type NovaTarefa, type Tarefa } from "./tarefas";
 import { copiar, useCelular, useFora } from "./util";
-import { ingles, local, tr } from "./idioma";
+import { alemao, ingles, local, tr } from "./idioma";
 
 /** Janela pequena perto de onde se clicou. No celular, ocupa o pé da tela. */
 export function Balao({ onde, largura = 448, fechar, children, rotulo }: { onde: DOMRect; largura?: number; fechar: () => void; children: ReactNode; rotulo: string }) {
@@ -292,7 +292,7 @@ function Editar({ inicial, antes, cheia, agendas, eu, pref, fechar, salvar, tare
 }
 
 const mesCurto = new Intl.DateTimeFormat(local, { month: "short" });
-const dataDoCampo = (d: Date) => (ingles ? `${mesCurto.format(d)} ${d.getDate()}, ${d.getFullYear()}` : `${d.getDate()} ${mesCurto.format(d)} ${d.getFullYear()}`);
+const dataDoCampo = (d: Date) => (ingles ? `${mesCurto.format(d)} ${d.getDate()}, ${d.getFullYear()}` : alemao ? dataCurta(d) : `${d.getDate()} ${mesCurto.format(d)} ${d.getFullYear()}`);
 /** A data num botão, com o mês embaixo para escolher outra. */
 function EscolherData({ v, mudar, desde, rotulo, pref }: { v: Date; mudar: (d: Date) => void; desde?: Date; rotulo: string; pref: PrefAgenda }) {
   const [mes, setMes] = useState<Date>(), ref = useFora<HTMLSpanElement>(!!mes, () => setMes(undefined));

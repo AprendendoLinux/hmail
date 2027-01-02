@@ -5,7 +5,7 @@ import { dataLonga, deIso, FUSO_LOCAL, inicioDoDia, iso, maisMeses } from "./age
 import { MesPequeno } from "./AgendaMes";
 import { Dialogo, Icone, Marca, Rodape } from "./pecas";
 import { corPessoa } from "./util";
-import { local, tr } from "./idioma";
+import { alemao, local, tr } from "./idioma";
 
 // A página que qualquer pessoa abre pelo link, sem conta: escolher um horário, confirmar com o código e, depois,
 // remarcar ou cancelar.
@@ -49,7 +49,7 @@ function Escolher({ horarios, fuso, setFuso, escolher, atual }: { horarios: stri
   const doMes = [...com].some((d) => d.startsWith(iso(visto).slice(0, 7))), depois = [...com].find((d) => d > iso(maisMeses(new Date(visto.getFullYear(), visto.getMonth(), 1), 1)).slice(0, 7));
   return (
     <section className="agendar-escolha">
-      <div><MesPequeno mes={visto} sel={sel ? deIso(sel) : undefined} pref={{ semana: 0 }} so={com} navegar={(d) => +d >= +maisMeses(inicioDoDia(new Date()), -1) && setMes(d)} escolher={(d) => { setDia(iso(d)); setMes(undefined); }} />
+      <div><MesPequeno mes={visto} sel={sel ? deIso(sel) : undefined} pref={{ semana: alemao ? 1 : 0 }} so={com} navegar={(d) => +d >= +maisMeses(inicioDoDia(new Date()), -1) && setMes(d)} escolher={(d) => { setDia(iso(d)); setMes(undefined); }} />
         {!doMes && depois && <button type="button" className="texto" onClick={() => { setDia(depois); setMes(undefined); }}>{tr("Ir para o próximo dia livre")}</button>}
         <label className="agendar-fuso"><Icone n="public" t={18} /><select aria-label={tr("Fuso horário")} value={fuso} onChange={(e) => setFuso(e.target.value)}>{fusos.map((f) => <option key={f} value={f}>{f === fuso ? nomeFuso(f) : f.replaceAll("_", " ").replace("/", " / ")}</option>)}</select></label></div>
       <div className="agendar-horas"><h2>{dataLonga(deIso(sel))}</h2><ul>{(dias.get(sel) ?? []).map((h) => <li key={h}><button type="button" className="contorno" onClick={() => escolher(h)}>{horaEm(h, fuso)}</button></li>)}</ul></div>

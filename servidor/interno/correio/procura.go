@@ -222,7 +222,7 @@ const valoresJSON = `CAST(JSON_EXTRACT(%s, '$[*].*') AS CHAR) COLLATE utf8mb4_09
 func (t *tradutor) folha(n *busca.No) string {
 	v := n.Valor
 	min := strings.ToLower(v)
-	eu := min == "me" || min == "eu" || min == "mim"
+	eu := min == "me" || min == "eu" || min == "mim" || min == "ich" || min == "mir" || min == "mich"
 	switch n.Campo {
 	case "de":
 		if eu {
@@ -256,7 +256,7 @@ func (t *tradutor) folha(n *busca.No) string {
 		return t.parecido(v, "m.lista")
 	case "tem":
 		switch min {
-		case "attachment", "anexo", "anexos":
+		case "attachment", "anexo", "anexos", "anhang", "anhänge":
 			return "m.anexos > 0"
 		case "userlabels", "marcador", "marcadores":
 			return t.temPasta("p2.papel = 'marcador'")
@@ -270,13 +270,13 @@ func (t *tradutor) folha(n *busca.No) string {
 		return "FALSE"
 	case "esta":
 		switch min {
-		case "unread", "nao-lida", "não-lida", "naolida", "nao_lida":
+		case "unread", "nao-lida", "não-lida", "naolida", "nao_lida", "ungelesen":
 			return "NOT m.lida"
-		case "read", "lida":
+		case "read", "lida", "gelesen":
 			return "m.lida"
-		case "starred", "com-estrela", "estrela":
+		case "starred", "com-estrela", "estrela", "markiert":
 			return "m.estrela"
-		case "important", "importante":
+		case "important", "importante", "wichtig":
 			return strings.Replace(importante, "%s", "m.id", 1)
 		}
 		return t.lugar(v)
@@ -358,7 +358,7 @@ func lerData(v string, fuso *time.Location) (time.Time, bool) {
 	if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 1e8 {
 		return time.Unix(n, 0), true
 	}
-	v = strings.ReplaceAll(v, "-", "/")
+	v = strings.NewReplacer("-", "/", ".", "/").Replace(v)
 	for _, f := range []string{"2006/1/2", "2/1/2006", "2006/1", "2006"} {
 		if d, err := time.ParseInLocation(f, v, fuso); err == nil && d.Year() > 1970 && d.Year() < 3000 {
 			return d, true
@@ -378,13 +378,13 @@ func recuar(d time.Time, v string) (time.Time, bool) {
 	switch v[len(v)-1] {
 	case 'h':
 		return d.Add(-time.Duration(n) * time.Hour), true
-	case 'd':
+	case 'd', 't': // Tage
 		return d.AddDate(0, 0, -n), true
 	case 'w', 's': // semanas
 		return d.AddDate(0, 0, -7*n), true
 	case 'm':
 		return d.AddDate(0, -n, 0), true
-	case 'y', 'a': // anos
+	case 'y', 'a', 'j': // anos
 		return d.AddDate(-n, 0, 0), true
 	}
 	return d, false

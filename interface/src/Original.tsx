@@ -11,8 +11,8 @@ const AJUDA = "https://hmail.henrique.tec.br/uso/#";
 const MOSTRAR = 1 << 19; // um anexo grande travaria a página; copiar e baixar levam tudo
 
 function demora(s: number) {
-  const [n, um, varios] = s < 60 ? [s, tr("segundo"), tr("segundos")] : s < 3600 ? [Math.floor(s / 60), tr("minuto"), tr("minutos")] : s < 86400 ? [Math.floor(s / 3600), tr("hora"), tr("horas")] : [Math.floor(s / 86400), tr("dia"), tr("dias")];
-  return tr`entregue após ${n} ${n === 1 ? um : varios}`;
+  const [n, um, varios] = s < 60 ? [s, tr("segundo"), tr("segundos")] : s < 3600 ? [Math.floor(s / 60), tr("minuto"), tr("minutos")] : s < 86400 ? [Math.floor(s / 3600), tr("hora"), tr("horas")] : [Math.floor(s / 86400), tr("dia"), ""];
+  return !varios && n > 1 ? tr`entregue após ${n} dias` : tr`entregue após ${n} ${n === 1 ? um : varios}`;
 }
 
 /** "Mostrar original": abre em outra aba. */

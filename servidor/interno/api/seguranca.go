@@ -20,6 +20,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"hmail/interno/correio"
+	"hmail/interno/lingua"
 	"hmail/interno/protecao"
 	"hmail/interno/sessao"
 )
@@ -295,10 +296,7 @@ func siteDaChave(host string) string {
 
 // painelNoAplicativo é como o painel aparece no autenticador e no gerenciador de senhas.
 func painelNoAplicativo(ctx context.Context) string {
-	if emIngles(ctx) {
-		return "Hmail - Administration"
-	}
-	return "Hmail - Administração"
+	return lingua.Do(ctx).Diz("Hmail - Administração", "Hmail - Administration", "Hmail - Verwaltung")
 }
 
 func (a *API) webauthn(r *http.Request, painel bool) (*webauthn.WebAuthn, string, error) {

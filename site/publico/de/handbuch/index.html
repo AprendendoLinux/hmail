@@ -1,0 +1,327 @@
+<!--#set var="titulo" value="Handbuch für Hmail" --><!--#set var="resumo" value="Lesen, ordnen, schreiben und suchen, Kalender, Aufgaben und Notizen nutzen, Filter erstellen und das Passwort in Hmail wiederherstellen." --><!--#set var="pt" value="/uso/" --><!--#set var="en" value="/en/guide/" --><!--#set var="de" value="/de/handbuch/" --><!--#set var="pagina" value="uso" -->
+<!--#include virtual="/partes/topo-de.html" -->
+<div class="manual">
+<details class="indice" open><summary>In diesem Handbuch</summary><ol>
+<li><a href="#entrar">Anmelden</a></li><li><a href="#seguranca">Konto schützen</a></li><li><a href="#esqueci">Passwort vergessen</a></li><li><a href="#ler">Lesen und ordnen</a></li><li><a href="#caixa">Posteingang einrichten</a></li><li><a href="#temas">Designs</a></li><li><a href="#idioma">Sprache</a></li><li><a href="#marcadores">Labels</a></li><li><a href="#escrever">Schreiben</a></li><li><a href="#programar">Senden planen und rückgängig machen</a></li><li><a href="#ferias">Abwesenheitsnotiz</a></li><li><a href="#anexos">Anhänge ansehen</a></li><li><a href="#original">Original der Nachricht ansehen</a></li><li><a href="#buscar">Suchen</a></li><li><a href="#filtros">Filter</a></li><li><a href="#encaminhar">E-Mails weiterleiten</a></li><li><a href="#perfil">Profil und Signaturen</a></li><li><a href="#avisos">Hinweise auf neue Nachrichten</a></li><li><a href="#contatos">Kontakte</a></li><li><a href="#agenda">Kalender</a></li><li><a href="#tarefas">Aufgaben</a></li><li><a href="#notas">Notizen</a></li><li><a href="#atalhos">Tastenkürzel</a></li><li><a href="#outros">Smartphone und andere Programme</a></li><li><a href="#duvidas">Häufige Fragen</a></li>
+</ol></details>
+<article>
+<main id="conteudo">
+<h1>Handbuch</h1>
+<p class="abre">Von der ersten Anmeldung bis zu den Tastenkürzeln: alles für Ihren Alltag mit Hmail. Schützen Sie zuerst Ihr Konto: Das dauert ein paar Minuten und erspart Ihnen Ärger.</p>
+
+<h2 id="entrar">Anmelden</h2>
+<p>Öffnen Sie die Webmail-Adresse Ihres Unternehmens, etwa <code>webmail.example.com</code>. Im Feld <b>Benutzername</b> genügt der Teil vor dem @. Das Passwort ist dasselbe wie in Outlook und auf dem Smartphone.</p>
+<p>Lassen Sie <b>Auf diesem Gerät angemeldet bleiben</b> an fremden Computern deaktiviert. Zum Abmelden klicken Sie rechts oben auf Ihr Foto und dann auf <b>Abmelden</b>.</p>
+
+<h2 id="seguranca">Konto schützen</h2>
+<p>Alles steht in den <b>Einstellungen</b> im Tab <b>Sicherheit</b>. Wenn Sie dort etwas ändern, fragt Hmail eventuell noch einmal nach Ihrem Passwort.</p>
+<figure><img src="/img/de/seguranca.webp" width="2000" height="1180" loading="lazy" alt="Tab „Sicherheit“ mit aktiver Zwei-Faktor-Authentifizierung und einem Passkey"><figcaption>Der Tab „Sicherheit“ mit beiden Schutzfunktionen.</figcaption></figure>
+
+<h3 id="duas-etapas">Zwei-Faktor-Authentifizierung</h3>
+<p>Nach dem Passwort fragt Hmail nach einem 6-stelligen Code, der nur auf Ihrem Smartphone erscheint. Wer Ihr Passwort herausfindet, kommt trotzdem nicht hinein. Sie brauchen eine Authentifizierungs-App, etwa Bitwarden, Authy oder Microsoft Authenticator.</p>
+<ol>
+<li>Klicken Sie bei <b>Zwei-Faktor-Authentifizierung</b> auf <b>Aktivieren</b>.</li>
+<li>Fügen Sie in der App ein Konto hinzu und richten Sie die Kamera auf den QR-Code. Auf dem Smartphone tippen Sie auf <b>In der App auf diesem Smartphone öffnen</b>.</li>
+<li>Geben Sie den Code aus der App ein.</li>
+<li>Bewahren Sie die zehn <b>Wiederherstellungscodes</b> außerhalb des Smartphones auf. Sie werden nicht noch einmal angezeigt.</li>
+</ol>
+<p>Wählen Sie <b>Auf diesem Gerät 30 Tage lang nicht nach dem Code fragen</b> nur an eigenen Computern. Solange die Authentifizierung nicht aktiv ist, erinnert Hmail Sie einmal pro Woche daran.</p>
+
+<h3 id="chaves">Passkeys</h3>
+<p>Mit einem Passkey melden Sie sich mit einem Klick an, ohne Passwort und ohne Code. Er liegt in Bitwarden, in einem anderen Passwortmanager oder im Gerät selbst, das prüft, ob Sie es sind. Eine gefälschte Website kann ihn nicht verwenden.</p>
+<ol>
+<li>Klicken Sie bei <b>Passkeys</b> auf <b>Passkey erstellen</b> und wählen Sie, wo er gespeichert wird.</li>
+<li>Klicken Sie beim nächsten Mal auf <b>Mit Passkey anmelden</b>.</li>
+</ol>
+<p>Ein Passkey gilt nur an der Adresse, an der er erstellt wurde. Wird das E-Mail-Passwort außerhalb von Hmail geändert, melden Sie sich einmal damit an: Danach funktioniert der Passkey wieder.</p>
+
+<h3 id="email-seguranca">Sicherheits-E-Mail-Adresse</h3>
+<p>Das ist die Adresse eines <b>anderen</b> Kontos von Ihnen, zum Beispiel Ihres privaten. Dorthin geht der Link, wenn Sie Ihr Passwort vergessen.</p>
+<ol>
+<li>Klicken Sie bei <b>Sicherheits-E-Mail-Adresse</b> auf <b>Hinterlegen</b>.</li>
+<li>Geben Sie die Adresse und Ihr aktuelles Passwort ein. Hmail sendet einen 8-stelligen Code an diese Adresse.</li>
+<li>Geben Sie den Code ein. Fertig.</li>
+</ol>
+<p>Dort ändern Sie auch Ihr Passwort und sehen, <b>wo Sie bei Hmail angemeldet sind</b>. Erscheint ein Gerät, das Sie nicht kennen, melden Sie es ab und ändern Sie Ihr Passwort.</p>
+
+<h2 id="esqueci">Passwort vergessen</h2>
+<ol>
+<li>Klicken Sie bei der Anmeldung auf <b>Passwort vergessen?</b></li>
+<li>Geben Sie Ihre <b>Sicherheits-E-Mail-Adresse</b> ein, also die des anderen Kontos, und klicken Sie auf <b>Link senden</b>. Hat niemand diese Adresse hinterlegt, sagt Hmail es sofort.</li>
+<li>Öffnen Sie die Nachricht in dem anderen Konto und klicken Sie auf <b>Neues Passwort festlegen</b>. An einem anderen Gerät geben Sie den Code aus derselben Nachricht ein.</li>
+<li>Wählen Sie das neue Passwort. Sie sind sofort angemeldet, und Ihre anderen Geräte werden abgemeldet.</li>
+</ol>
+<figure><img src="/img/de/recuperar.webp" width="2000" height="1180" loading="lazy" alt="Nachricht mit der Schaltfläche „Neues Passwort festlegen“ und einem Code"><figcaption>Link und Code gelten 15 Minuten und nur einmal.</figcaption></figure>
+<p>Nichts angekommen? Sehen Sie im Spam nach. Keine Sicherheits-E-Mail-Adresse hinterlegt? Bitten Sie die E-Mail-Administration Ihres Unternehmens um ein neues Passwort.</p>
+
+<h2 id="ler">Lesen und ordnen</h2>
+<p>Antworten zum selben Thema stehen zusammen in einer Zeile. Lieber eine Zeile pro Nachricht? Klicken Sie auf das Zahnrad und deaktivieren Sie <b>Konversationsansicht</b>. Ein Pfeil vor dem Namen zeigt dann, was Sie beantwortet haben, und ein anderer, was Sie weitergeleitet haben.</p>
+<figure><img src="/img/de/entrada.webp" width="2400" height="1500" loading="lazy" alt="Posteingang von Hmail"></figure>
+<ul>
+<li><b>Archivieren</b> nimmt die Konversation aus dem Posteingang, ohne sie zu löschen. Sie bleibt unter <b>Alle Nachrichten</b> und in ihren Labels.</li>
+<li><b>Löschen</b> verschiebt sie in den <b>Papierkorb</b>. Die Labels bleiben dort sichtbar und kommen mit zurück, wenn Sie die Konversation wieder herausholen.</li>
+<li>Im <b>Papierkorb</b> löscht das Symbol neben jeder Konversation sie <b>endgültig</b>, und <b>Papierkorb jetzt leeren</b> löscht alles. Hmail fragt vorher nach, denn das lässt sich nicht rückgängig machen.</li>
+<li>Was <b>mehr als 30 Tage</b> im <b>Papierkorb</b> oder im <b>Spam</b> liegt, wird automatisch gelöscht. Die Tage zählen ab dem Verschieben, und aufgeräumt wird, während Sie Hmail nutzen.</li>
+<li><b>Spam melden</b> verschiebt die Konversation und trainiert den Spamfilter des Servers.</li>
+<li>Der <b>Stern</b> hält unter <b>Markiert</b> fest, was Sie schnell wiederfinden möchten.</li>
+</ul>
+<p>Vertan? Nach jeder Aktion erscheint ein Hinweis mit <b>Rückgängig</b>.</p>
+<p>Externe Bilder bleiben verborgen, bis Sie auf <b>Jetzt anzeigen</b> klicken. So erfährt der Absender nicht, dass Sie die Nachricht geöffnet haben. Soll Hmail nicht jedes Mal fragen, wählen Sie unter <b>Einstellungen</b>, <b>Allgemein</b> die Option <b>Externe Bilder immer anzeigen</b>. Im Spam bleiben sie verborgen.</p>
+
+<h2 id="caixa">Posteingang einrichten</h2>
+<p>Klicken Sie oben auf das <b>Zahnrad</b>, um die <b>Schnelleinstellungen</b> zu öffnen. Jede Auswahl gilt sofort, und <b>Alle Einstellungen anzeigen</b> führt zum Rest. Auf dem Smartphone finden Sie dasselbe unter <b>Einstellungen</b>, <b>Posteingang</b>.</p>
+<figure><img src="/img/de/rapidas.webp" width="2000" height="1183" loading="lazy" alt="Hmail mit der Liste, einer Konversation daneben und den Schnelleinstellungen"><figcaption>Die Schnelleinstellungen, mit dem Lesebereich rechts.</figcaption></figure>
+<ul>
+<li><b>Dichte:</b> Zeilen mit mehr oder weniger Abstand. Nur <b>Standard</b> zeigt Anhänge in der Liste.</li>
+<li><b>Art des Posteingangs:</b> eine einzige Liste oder oben wichtige, ungelesene oder markierte Nachrichten und darunter <b>Alles andere</b>.</li>
+<li><b>Sortierter Eingang:</b> bis zu drei Bereiche Ihrer Wahl, auch einer für ein Label.</li>
+<li><b>Mehrere Posteingänge:</b> der Posteingang zusammen mit bis zu fünf eigenen Suchen, etwa <code>von:maria</code>.</li>
+<li><b>Lesebereich:</b> Die Konversation öffnet sich neben oder unter der Liste. Ziehen Sie die Leiste dazwischen, um die Größe zu ändern.</li>
+</ul>
+<p>Liegt die Konversation neben der Liste, gilt sie nach drei Sekunden als gelesen. Die Zeit ändern Sie unter <b>Einstellungen</b>, <b>Posteingang</b>, <b>Lesebereich</b>. Im Tab <b>Allgemein</b> wählen Sie, wie viele Konversationen pro Seite erscheinen, von 10 bis 100, und ob die Schaltflächen Symbole oder Wörter zeigen.</p>
+<p>In den <b>Einstellungen</b> gilt Ihre Auswahl in den Tabs <b>Allgemein</b> und <b>Posteingang</b> erst nach einem Klick auf <b>Änderungen speichern</b> am Ende der Seite.</p>
+<p>Ein Klick auf den Namen eines Bereichs klappt ihn zu. In seinem Menü legen Sie fest, wie viele Konversationen er zeigt und ob er verschwindet, wenn er leer ist.</p>
+<h3 id="importantes">Was als wichtig gilt</h3>
+<p>Wichtig sind Nachrichten von Personen, denen Sie schon geschrieben haben, und aus Konversationen, an denen Sie beteiligt sind. Newsletter und automatische Hinweise zählen nicht dazu. Liegt Hmail falsch? Klicken Sie auf die <b>gelbe Markierung</b> neben dem Stern: Hmail merkt sich Ihre Wahl für die nächsten Nachrichten dieses Absenders.</p>
+
+<h2 id="temas">Designs</h2>
+<p>Klicken Sie auf das <b>Zahnrad</b> und wählen Sie eines der angezeigten Designs oder <b>Alle anzeigen</b> für die ganze Liste: Farben, Zeichnungen, Landschaften und eigene Fotos. Hinter dem Fenster sehen Sie schon, wie es aussieht, und erst mit <b>Speichern</b> gilt die Änderung. Auf dem Smartphone gehen Sie zu <b>Einstellungen</b>, <b>Designs</b>, <b>Design auswählen</b>.</p>
+<figure><img src="/img/de/tema-dunas.webp" width="2000" height="1125" loading="lazy" alt="Posteingang von Hmail im Design „Dünen“"><figcaption>Das Design „Dünen“ mit hellem Texthintergrund.</figcaption></figure>
+<ul>
+<li><b>Dunkel:</b> Liste, Menü und Kopfzeile werden dunkel. Nachrichten und Schreibfenster bleiben hell.</li>
+<li><b>Automatisch:</b> richtet sich nach dem Computer oder dem Smartphone.</li>
+<li><b>Strand, Berge, Baum, Teehaus und Bushaltestelle</b> ändern sich mit der Tageszeit.</li>
+<li><b>Meine Fotos:</b> Laden Sie bis zu 10 Bilder hoch. Nur Sie sehen sie.</li>
+</ul>
+<p>Unten im Fenster stehen die Anpassungen: <b>Texthintergrund</b> (hell oder dunkel), <b>Vignette</b>, die die Ecken abdunkelt, und <b>Weichzeichnen</b>. Die letzten beiden gelten für Zeichnungen und Fotos.</p>
+
+<h2 id="idioma">Sprache</h2>
+<p>Hmail öffnet sich in der Sprache Ihres Browsers: Deutsch, Englisch oder brasilianisches Portugiesisch. Soll es immer dieselbe sein, gehen Sie zu <b>Einstellungen</b>, <b>Allgemein</b>, <b>Sprache</b>. Die Auswahl gilt für Ihr Konto auf allen Geräten.</p>
+
+<h2 id="marcadores">Labels</h2>
+<p>Labels sind wie Ordner, mit einem Vorteil: Eine Konversation kann mehrere haben. Um eines zu erstellen, klicken Sie auf das <b>+</b> neben <b>Labels</b>. Im Menü jedes Labels ändern Sie die Farbe, bearbeiten es oder fügen ein untergeordnetes Label hinzu.</p>
+<p>Im Seitenmenü zeigt <b>Mehr</b>, was ausgeblendet ist, etwa <b>Alle Nachrichten</b>, <b>Spam</b> und <b>Papierkorb</b>. Was sichtbar bleibt, legen Sie unter <b>Einstellungen &gt; Labels</b> fest. Dort kann jedes Label:</p>
+<ul>
+<li>immer im Menü stehen, nur bei ungelesenen Konversationen, oder unter <b>Mehr</b> bleiben;</li>
+<li>in der Nachrichtenliste neben dem Betreff erscheinen oder nicht;</li>
+<li>in anderen E-Mail-Programmen erscheinen oder nicht (<b>In IMAP anzeigen</b>). Das wirkt in Programmen, die nur abonnierte Ordner zeigen.</li>
+</ul>
+<p>Zum Verschieben <b>ziehen Sie die Konversation</b> auf das Label im Seitenmenü. Aus dem Posteingang oder aus einem Label wechselt sie den Ort. Aus <b>Gesendet</b>, <b>Markiert</b> und <b>Alle Nachrichten</b> bekommt sie nur das Label dazu. Sie können mehrere auswählen und zusammen ziehen, auch auf Posteingang, Markiert, Spam und Papierkorb. Auf dem Smartphone nutzen Sie <b>Verschieben nach</b>.</p>
+<p>Für mehr als ein Label wählen Sie die Konversation aus und klicken auf <b>Labels</b>. Jedes Label ist ein Ordner auf dem Server und erscheint deshalb auch in Outlook und auf dem Smartphone.</p>
+<div class="nota"><p>Jedes weitere Label speichert eine zusätzliche Kopie der Nachricht und belegt noch einmal Platz in Ihrem Postfach.</p></div>
+
+<h2 id="escrever">Schreiben</h2>
+<p>Klicken Sie auf <b>Schreiben</b>. Das Fenster öffnet sich in der Ecke, und Sie können nebenher weiterlesen. Der Entwurf speichert sich selbst und lässt sich auf einem anderen Gerät fortsetzen.</p>
+<ul>
+<li>Ziehen Sie Dateien in das Fenster, um sie anzuhängen: bis zu 25 MB pro Nachricht.</li>
+<li>Eingefügte Bilder landen mitten im Text. Klicken Sie darauf, um die Größe zu wählen, an den Ecken zu ziehen, den Alternativtext zu ändern oder sie zu entfernen.</li>
+<li>Haben Sie mehrere Adressen, wählen Sie eine im Feld <b>Von</b>.</li>
+<li><b>Senden und archivieren</b> antwortet und nimmt die Konversation aus dem Posteingang. Aktivieren Sie die Schaltfläche unter <b>Einstellungen</b>, <b>Allgemein</b>.</li>
+</ul>
+<p>Lehnt der Server die Nachricht ab, kommt sie mit einer Erklärung zurück in die Entwürfe.</p>
+
+<h2 id="programar">Senden planen und rückgängig machen</h2>
+<figure><img src="/img/de/escrever.webp" width="2000" height="1180" loading="lazy" alt="Schreibfenster mit geöffnetem Menü zum Planen"></figure>
+<p>Nach dem Klick auf <b>Senden</b> haben Sie einige Sekunden für <b>Rückgängig</b>. Die Zeit, 5 bis 30 Sekunden, steht unter <b>Einstellungen</b>, <b>Allgemein</b>, <b>Senden rückgängig machen</b>. Soll die Nachricht sofort hinausgehen, wählen Sie <b>Deaktiviert</b>.</p>
+<p>Um später zu senden, klicken Sie auf den Pfeil neben „Senden“ und dann auf <b>Senden planen</b>. Die Nachricht liegt unter <b>Geplant</b> und geht zur gewählten Zeit hinaus, auch bei ausgeschaltetem Computer. Ändern Sie Ihr Passwort vorher außerhalb von Hmail, kommt sie mit einem Hinweis zurück in die Entwürfe.</p>
+
+<h2 id="ferias">Abwesenheitsnotiz</h2>
+<p>Sie sind unterwegs? Hmail antwortet für Sie, auch wenn es geschlossen ist.</p>
+<ol>
+<li>Wählen Sie unter <b>Einstellungen</b>, <b>Allgemein</b>, am Ende der Seite, <b>Abwesenheitsnotiz aktiviert</b>.</li>
+<li>Wählen Sie den ersten Tag und, wenn Sie möchten, den letzten.</li>
+<li>Schreiben Sie Betreff und Nachricht. Formatierung, Links und Bilder sind möglich.</li>
+<li>Auf Wunsch antwortet Hmail nur Personen aus Ihren Kontakten.</li>
+<li>Klicken Sie auf <b>Änderungen speichern</b>.</li>
+</ol>
+<p>Wer mehrmals schreibt, bekommt die Antwort höchstens einmal in 4 Tagen. Spam und Newsletter bekommen keine. Solange sie aktiv ist, steht oben ein Hinweis mit <b>Jetzt beenden</b>.</p>
+
+<h2 id="anexos">Anhänge ansehen</h2>
+<p>Jeder Anhang erscheint mit einer Vorschau am Ende der Nachricht. Ein Klick zeigt die Datei im Vollbild, ohne Download. In der Liste genügt ein Klick auf den Namen des Anhangs.</p>
+<figure><img src="/img/de/anexo.webp" width="2000" height="1183" loading="lazy" alt="Zeichnung eines Tisches in einem PDF, in Hmail im Vollbild geöffnet"></figure>
+<ul>
+<li>Direkt geöffnet werden PDF, Bilder, Word (<code>.docx</code>), Excel (<code>.xlsx</code>), CSV, Text, Video und Audio. Andere haben eine Schaltfläche zum Herunterladen.</li>
+<li>Oben finden Sie Seite, Herunterladen, Drucken, Vollbild und Zoom. Die Pfeile an den Seiten führen zum nächsten Anhang.</li>
+<li>Auch ein Bild mitten im Text öffnet sich per Klick im Vollbild. Ist es ein Link, öffnet der Klick den Link.</li>
+<li>Um ein Wort in einem PDF zu finden, wählen Sie <b>Tools</b>, <b>In der Datei suchen</b>.</li>
+<li>Um alles auf einmal herunterzuladen, klicken Sie auf den Pfeil neben der Anzahl der Anhänge.</li>
+</ul>
+
+<h2 id="original">Original der Nachricht ansehen</h2>
+<p>Im Menü der Nachricht öffnet <b>Original anzeigen</b> einen neuen Tab mit dem vollständigen Quelltext, dem Erstellungsdatum, der Zeit bis zur Zustellung und den Prüfungen des Absenders. Sie können die Nachricht herunterladen oder den Quelltext kopieren. Danach fragt der Support meist, wenn es um Betrug oder um eine Nachricht im Spam geht.</p>
+<h3 id="spf">SPF</h3>
+<p>Prüft, ob der Server, der die Nachricht zugestellt hat, im Namen der Domain senden darf. Die Zahl daneben ist die IP-Adresse dieses Servers.</p>
+<h3 id="dkim">DKIM</h3>
+<p>Prüft die digitale Signatur der Nachricht. <b>PASS</b> bedeutet, dass sie wirklich von der angezeigten Domain stammt und die signierten Teile unterwegs nicht verändert wurden.</p>
+<h3 id="dmarc">DMARC</h3>
+<p>Prüft, ob SPF oder DKIM zur Adresse im Feld <b>Von</b> passen. Diese Prüfung hilft am meisten, jemanden zu erkennen, der sich als eine andere Person ausgibt.</p>
+<div class="nota"><p><b>PASS</b> zeigt, woher die Nachricht kam, nicht, dass sie vertrauenswürdig ist: Auch Betrüger können eine eigene, korrekt eingerichtete Domain haben. Hat der Server etwas nicht geprüft, etwa bei Nachrichten innerhalb desselben Unternehmens, fehlt die Zeile.</p></div>
+
+<h2 id="buscar">Suchen</h2>
+<p>Klicken Sie oben in das Feld und tippen Sie los. Ab dem ersten Buchstaben erscheinen passende Personen, Labels und Nachrichten:</p>
+<figure><img src="/img/de/busca.webp" width="2000" height="1183" loading="lazy" alt="Suche in Hmail mit den Buchstaben h und o und vorgeschlagenen Nachrichten"></figure>
+<ul>
+<li>Klicken Sie auf eine <b>Nachricht</b>, um sie zu öffnen, oder auf eine <b>Person</b>, um den gemeinsamen Austausch zu sehen.</li>
+<li>Drücken Sie die <kbd>Eingabetaste</kbd> für alle Ergebnisse. Vorschläge berücksichtigen Betreff, Personen, Anhänge und den Anfang des Textes; die Ergebnisse durchsuchen den ganzen Text.</li>
+<li>Mit den Pfeiltasten wählen Sie einen Vorschlag, mit <kbd>Esc</kbd> schließen Sie.</li>
+<li><b>Mit Anhang</b>, <b>Letzte 7 Tage</b> und <b>Von mir gesendet</b> filtern schon beim Tippen.</li>
+<li>Ist das Feld leer, erscheinen Ihre letzten Suchen. Das <b>X</b> daneben entfernt sie einzeln.</li>
+</ul>
+<h3 id="filtrar-pasta">Einen Ordner oder ein Label filtern</h3>
+<p>Unter <b>Gesendet</b>, in einem Label und in den übrigen Ordnern außer dem Posteingang filtern die Schaltflächen über der Liste den Inhalt: <b>Von</b>, <b>Beliebiger Zeitraum</b>, <b>Mit Anhang</b>, <b>An</b> und <b>Ungelesen</b>. Sie erscheinen auch bei den Suchergebnissen und lassen sich kombinieren.</p>
+<ul>
+<li><b>Mit Anhang</b> öffnet die Arten: PDF, Bild, ZIP-Datei und Video.</li>
+<li>Klicken Sie bei <b>Von</b> und <b>An</b> auf eine Person. Für mehrere klicken Sie jeweils auf das Foto und dann auf <b>Anwenden</b>.</li>
+<li>Klicken Sie noch einmal auf die Schaltfläche oder auf das <b>X</b>, um den Filter zu entfernen.</li>
+</ul>
+<p>Ist ein Ordner geöffnet, steht sein Name oben im Feld, etwa <code>in:gesendet</code>. Was Sie danach tippen, wird nur dort gesucht. Das <b>X</b> im Feld führt zurück zum Posteingang.</p>
+<p>Genauer geht es mit den Optionen über das Symbol rechts im Feld oder mit diesen Begriffen:</p>
+<div class="rola"><table>
+<thead><tr><th scope="col">Eingabe</th><th scope="col">Findet</th></tr></thead>
+<tr><td><code>von:maria</code></td><td>Nachrichten von Maria</td></tr>
+<tr><td><code>an:buchhaltung</code></td><td>Nachrichten an die Buchhaltung</td></tr>
+<tr><td><code>betreff:angebot</code></td><td>Ein Wort im Betreff</td></tr>
+<tr><td><code>hat:anhang</code>, <code>hat:pdf</code></td><td>Mit beliebigem Anhang oder mit einem PDF. Außerdem: <code>bild</code>, <code>video</code>, <code>zip</code>, <code>tabelle</code> und <code>dokument</code></td></tr>
+<tr><td><code>dateiname:vertrag</code></td><td>Der Name eines Anhangs</td></tr>
+<tr><td><code>größer:5M</code></td><td>Große Nachrichten</td></tr>
+<tr><td><code>nach:01.12.2026</code></td><td>Ab einem Datum</td></tr>
+<tr><td><code>neuer_als:7t</code></td><td>Aus den letzten 7 Tagen</td></tr>
+<tr><td><code>label:kunden</code></td><td>In einem Label</td></tr>
+<tr><td><code>ist:ungelesen</code></td><td>Noch nicht gelesen</td></tr>
+<tr><td><code>ist:wichtig</code></td><td>Als wichtig markiert</td></tr>
+<tr><td><code>"offene Rechnung"</code></td><td>Die genaue Wortfolge</td></tr>
+<tr><td><code>angebot -umbau</code></td><td>Das eine Wort ohne das andere</td></tr>
+<tr><td><code>von:ana ODER von:bruno</code></td><td>Das eine oder das andere</td></tr>
+</table></div>
+<p>Die englischen Begriffe wie <code>from:</code> und <code>has:attachment</code> funktionieren auch.</p>
+
+<h2 id="filtros">Filter</h2>
+<p>Ein Filter ist eine Suche und dazu eine Anweisung, was mit eintreffenden Nachrichten geschieht.</p>
+<ol>
+<li>Öffnen Sie die Optionen über das Symbol rechts im Suchfeld und füllen Sie sie aus. Oder öffnen Sie eine Nachricht und wählen Sie im Menü <b>Ähnliche Nachrichten filtern</b>.</li>
+<li>Klicken Sie auf <b>Filter erstellen</b>.</li>
+<li>Wählen Sie, was geschehen soll: Label anwenden, Posteingang überspringen, weiterleiten, markieren …</li>
+<li>Auf Wunsch gilt der Filter auch für Nachrichten, die schon im Postfach liegen.</li>
+</ol>
+<figure><img src="/img/de/filtro.webp" width="2000" height="1180" loading="lazy" alt="Erstellen eines Filters"><figcaption>Filter laufen auf dem Server, ob Hmail geöffnet ist oder nicht.</figcaption></figure>
+<div class="nota"><p>Nutzen Sie auch SOGo? Wenn Sie dort Einstellungen speichern, ruhen Filter und Weiterleitung von Hmail, bis Sie Hmail wieder öffnen.</p></div>
+
+<h2 id="encaminhar">E-Mails weiterleiten</h2>
+<p>So geht eine Kopie aller eintreffenden E-Mails an eine andere Adresse:</p>
+<ol>
+<li>Klicken Sie unter <b>Einstellungen</b>, <b>Weiterleitung</b> auf <b>Weiterleitungsadresse hinzufügen</b>.</li>
+<li>Öffnen Sie das Postfach dieser Adresse, kopieren Sie den 8-stelligen Code und bestätigen Sie ihn.</li>
+<li>Wählen Sie, was mit der Kopie in Hmail geschieht, und klicken Sie auf <b>Änderungen speichern</b>.</li>
+</ol>
+<p><b>Als Spam markierte Nachrichten nicht weiterleiten</b> ist schon aktiv. Um nur einen Teil weiterzuleiten, erstellen Sie einen <a href="#filtros">Filter</a>.</p>
+
+<h2 id="perfil">Profil und Signaturen</h2>
+<p>Unter <b>Einstellungen</b>, <b>Profil</b> ändern Sie den Namen, den andere sehen, Ihr Foto und Ihre Absenderadressen. Das Foto sehen Personen, die dasselbe Hmail nutzen; es wird nicht mit der E-Mail gesendet.</p>
+<p>Signaturen stehen unter <b>Allgemein</b>. Sie können mehrere anlegen und eine für neue Nachrichten und eine andere für Antworten wählen.</p>
+
+<h2 id="avisos">Hinweise auf neue Nachrichten</h2>
+<p>Unter <b>Einstellungen</b>, <b>Allgemein</b> aktivieren Sie die Desktop-Benachrichtigung und den Ton. Der Browser fragt beim ersten Mal um Erlaubnis. Das gilt für jeden Browser einzeln, und Hmail muss in einem Tab geöffnet sein.</p>
+
+<h2 id="contatos">Kontakte</h2>
+<p>Das Kontaktsymbol in der rechten Leiste öffnet die Liste neben Ihren E-Mails. Es sind dieselben Kontakte wie in SOGo und auf dem Smartphone: Eine Änderung erscheint überall. Beim Schreiben schlägt Hmail diese Personen vor.</p>
+<figure><img src="/img/de/contatos.webp" width="2000" height="1183" loading="lazy" alt="Geöffnete Konversation in Hmail, mit den Angaben zur Person im Kontaktbereich"><figcaption>Die Angaben zur Person neben der Konversation.</figcaption></figure>
+<ul>
+<li><b>In dieser Konversation:</b> Bei geöffneter Nachricht sehen Sie, wer daran beteiligt ist.</li>
+<li><b>Angaben zur Person:</b> Ein Klick auf den Namen zeigt Telefon, Position und die letzten Nachrichten. Von dort schreiben Sie, legen einen gemeinsamen Termin an, bearbeiten die Person oder nehmen sie in die Kontakte auf.</li>
+<li><b>Vollbild:</b> Nutzen Sie oben im Bereich <b>Kontakte im Vollbild öffnen</b>. Auf dem Smartphone öffnen Sie die Kontakte über das Menü.</li>
+</ul>
+<p>Wem Sie zum ersten Mal schreiben, der landet unter <b>Weitere Kontakte</b> am Ende der Liste und wird ebenfalls vorgeschlagen. Dort können Sie die Person in Ihre Kontakte übernehmen oder löschen. Soll niemand gespeichert werden, ändern Sie <b>Kontakte für die automatische Vervollständigung erstellen</b> unter <b>Einstellungen</b>, <b>Allgemein</b>.</p>
+
+<h2 id="agenda">Kalender</h2>
+<p>Klicken Sie in der rechten Leiste auf das Kalendersymbol. Es ist derselbe Kalender wie auf dem Smartphone, in Outlook und in SOGo: Eine Änderung erscheint überall.</p>
+<figure><img src="/img/de/agenda.webp" width="2000" height="1183" loading="lazy" alt="Eine Woche im Kalender von Hmail, mit drei farbigen Kalendern"><figcaption>Oben wählen Sie zwischen Tag, Woche, Monat und anderen Ansichten.</figcaption></figure>
+<h3 id="eventos">Termine anlegen und ändern</h3>
+<ol>
+<li>Klicken Sie auf eine freie Zeit oder ziehen Sie, um gleich die Dauer festzulegen.</li>
+<li>Geben Sie den Titel ein. Unter <b>Weitere Optionen</b> finden Sie Ort, Besprechungslink, Wiederholung, Erinnerungen und Beschreibung.</li>
+<li>Klicken Sie auf <b>Speichern</b>.</li>
+</ol>
+<p>Um Tag oder Uhrzeit zu ändern, ziehen Sie den Termin. Die Dauer ändern Sie am unteren Rand. Bei einem Serientermin fragt Hmail, ob die Änderung für diesen, für die folgenden oder für alle gilt.</p>
+<h3 id="convites">Einladungen</h3>
+<p>Geben Sie unter <b>Gäste hinzufügen</b> die Adressen ein. Jede Person bekommt eine E-Mail, die Kalenderprogramme erkennen, und die Antworten erscheinen im Termin. Der Tab <b>Zeit finden</b> zeigt, wann Kollegen auf derselben mailcow beschäftigt sind.</p>
+<p>Sie haben eine Einladung bekommen? Antworten Sie direkt in der Nachricht mit <b>Ja</b>, <b>Vielleicht</b> oder <b>Nein</b>.</p>
+<h3 id="varias-agendas">Mehrere Kalender</h3>
+<p>Klicken Sie bei <b>Meine Kalender</b> auf <b>+</b>, um einen weiteren mit Namen und Farbe zu erstellen. Deaktivieren Sie das Kästchen eines Kalenders, um ihn auszublenden. Bei <b>Weitere Kalender</b> fügt <b>+</b> einen Kalender eines anderen Dienstes über seinen Link hinzu, nur zum Lesen.</p>
+<h3 id="agendamento">Buchungsseiten</h3>
+<p>Senden Sie einen Link und lassen Sie die andere Person die Zeit wählen:</p>
+<ol>
+<li>Klicken Sie neben <b>Buchungsseiten</b> auf <b>+</b>.</li>
+<li>Wählen Sie Titel, Dauer und die Tage und Zeiten, an denen Sie verfügbar sind. Klicken Sie auf <b>Seite erstellen</b>.</li>
+<li>Kopieren Sie den Link und senden Sie ihn, an wen Sie möchten.</li>
+</ol>
+<p>Wer den Link öffnet, gibt Namen und E-Mail-Adresse an und bestätigt mit einem Code. Belegte Zeiten erscheinen nicht, und niemand sieht, was dort steht. Die Buchungen kommen in den Kalender <b>Terminbuchungen</b>.</p>
+
+<h2 id="tarefas">Aufgaben</h2>
+<p>Das Aufgabensymbol in der rechten Leiste öffnet die Liste neben Ihren E-Mails. Alle im Vollbild sehen Sie über die Schaltfläche oben im Kalender.</p>
+<figure><img src="/img/de/tarefa-nova.webp" width="2000" height="1183" loading="lazy" alt="Aufgabenbereich von Hmail mit geöffneter Eingabezeile: Titel, Details, Heute, Morgen, Datum und Wiederholung"><figcaption>Eine Aufgabe anlegen, ohne die E-Mails zu verlassen.</figcaption></figure>
+<figure><img src="/img/de/tarefas.webp" width="2000" height="1183" loading="lazy" alt="Aufgaben in Hmail in drei Listen nebeneinander"><figcaption>Jede Liste ist eine Spalte. Deaktivieren Sie im Menü, was Sie nicht sehen möchten.</figcaption></figure>
+<ul>
+<li><b>Erstellen:</b> Klicken Sie auf <b>Aufgabe hinzufügen</b>, tippen Sie und drücken Sie die <kbd>Eingabetaste</kbd>: Die Aufgabe ist gespeichert, und die nächste öffnet sich. Details, Datum, Uhrzeit und Wiederholung stehen in derselben Zeile. Eine Schaltfläche zum Speichern gibt es nicht: Auch ein Klick daneben oder <kbd>Esc</kbd> speichert. Zum Ändern klicken Sie auf die Aufgabe.</li>
+<li><b>Frist:</b> Wählen Sie im Menü der Aufgabe <b>Frist hinzufügen</b>.</li>
+<li><b>Aus einer E-Mail:</b> Wählen Sie bei geöffneter Nachricht <b>Zu Aufgaben hinzufügen</b>. Die Aufgabe behält den Weg zurück zur Konversation.</li>
+<li><b>Ordnen:</b> Ziehen Sie, um Reihenfolge oder Liste zu ändern. Im Menü jeder Aufgabe teilt <b>Unteraufgabe hinzufügen</b> die Arbeit auf.</li>
+<li><b>Listen:</b> Klicken Sie oben im Bereich auf den Namen der Liste und dann auf <b>Neue Liste erstellen</b>. Im Vollbild steht die Option im Menü links. Über das Menü der Liste sortieren, drucken, benennen und löschen Sie.</li>
+</ul>
+<p>Aufgaben mit Datum erscheinen im Kalender, und überfällige sammeln sich beim heutigen Tag.</p>
+<div class="nota"><p>Auf dem Smartphone und in SOGo erscheint jede Liste als Kalender. Die Frist zeigt nur Hmail. Für Erinnerungen auf dem Bildschirm muss Hmail in einem Tab geöffnet sein.</p></div>
+
+<h2 id="notas">Notizen</h2>
+<p>Die Glühbirne in der rechten Leiste öffnet Ihre Notizen neben den E-Mails. Der Pfeil oben im Bereich öffnet das Vollbild.</p>
+<figure><img src="/img/de/notas.webp" width="2000" height="1183" loading="lazy" alt="Notizen in Hmail im Vollbild, mit Listen, Farben und Hintergründen"><figcaption>Angepinnte Notizen stehen oben.</figcaption></figure>
+<figure><img src="/img/de/nota-painel.webp" width="2000" height="1183" loading="lazy" alt="Notizbereich von Hmail neben einer Konversation, mit einer geöffneten Liste"><figcaption>Notieren, ohne die Konversation zu verlassen.</figcaption></figure>
+<ul>
+<li><b>Erstellen:</b> Klicken Sie auf <b>Notiz schreiben …</b> und schreiben Sie. Eine Schaltfläche zum Speichern gibt es nicht: Alles wird beim Tippen gespeichert. Ist eine E-Mail geöffnet, behält die Notiz den Weg zurück zur Konversation.</li>
+<li><b>Listen:</b> Nutzen Sie das Symbol mit dem Häkchen. Die <kbd>Eingabetaste</kbd> öffnet den nächsten Eintrag. Ziehen Sie am Griff, um die Reihenfolge zu ändern, oder nach rechts, um einen Eintrag unterzuordnen. Erledigtes rutscht ans Ende.</li>
+<li><b>Formatieren:</b> Die Schaltfläche <b>A</b> bietet Überschriften, fett, kursiv und unterstrichen.</li>
+<li><b>Farbe und Hintergrund:</b> über die Palette unten in der Notiz.</li>
+<li><b>Bilder und Zeichnungen:</b> Ziehen Sie ein Bild auf die Notiz, fügen Sie es ein oder nutzen Sie die Schaltfläche. Im Menü öffnet <b>Zeichnung hinzufügen</b> ein Blatt mit Stift, Textmarker und Radierer.</li>
+<li><b>Erinnerung:</b> Die Glocke legt Tag und Uhrzeit fest. Daraus wird eine Aufgabe, die auch im Kalender und auf dem Smartphone erscheint.</li>
+<li><b>Ordnen:</b> Oben anpinnen, zum Umsortieren ziehen, Labels erstellen oder Erledigtes archivieren. Die Labels der Notizen sind von denen der E-Mails getrennt.</li>
+<li><b>Freigeben:</b> Wählen Sie unter <b>Mitbearbeiter</b> jemanden auf demselben Hmail. Die Person bekommt eine E-Mail und kann die Notiz auch ändern. Farbe, Labels, Erinnerung und Archiv gehören jedem selbst.</li>
+<li><b>Zurückgehen:</b> <b>Versionsverlauf</b> im Menü der Notiz zeigt, wie sie vorher war. Was im Papierkorb liegt, wird nach 7 Tagen endgültig gelöscht.</li>
+<li><b>Suchen:</b> Suchen Sie nach Text oder filtern Sie nach Art, Label, Farbe und Person.</li>
+</ul>
+<div class="nota"><p>Notizen liegen in Hmail, nicht in mailcow. Deshalb erscheinen sie nicht in anderen Programmen; auf dem Smartphone öffnen Sie Hmail im Browser.</p></div>
+
+<h2 id="atalhos">Tastenkürzel</h2>
+<p>Die Tastenkürzel sind anfangs aus. Aktivieren Sie sie unter <b>Einstellungen</b>, <b>Allgemein</b>, <b>Tastenkürzel</b>. Die Taste <kbd>?</kbd> zeigt die ganze Liste.</p>
+<div class="rola"><table>
+<thead><tr><th scope="col">Taste</th><th scope="col">Wirkung</th></tr></thead>
+<tr><td><kbd>c</kbd></td><td>Schreiben</td></tr>
+<tr><td><kbd>r</kbd> <kbd>a</kbd> <kbd>f</kbd></td><td>Antworten, allen antworten, weiterleiten</td></tr>
+<tr><td><kbd>Strg</kbd> <kbd>Eingabe</kbd></td><td>Senden</td></tr>
+<tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Ältere, neuere Konversation</td></tr>
+<tr><td><kbd>e</kbd></td><td>Archivieren</td></tr>
+<tr><td><kbd>#</kbd></td><td>Löschen</td></tr>
+<tr><td><kbd>s</kbd></td><td>Mit Stern markieren</td></tr>
+<tr><td><kbd>l</kbd></td><td>Labels</td></tr>
+<tr><td><kbd>z</kbd></td><td>Rückgängig</td></tr>
+<tr><td><kbd>/</kbd></td><td>Suchen</td></tr>
+<tr><td><kbd>g</kbd> dann <kbd>i</kbd></td><td>Zum Posteingang</td></tr>
+</table></div>
+
+<h2 id="outros">Smartphone und andere Programme</h2>
+<p>Öffnen Sie auf dem Smartphone dieselbe Adresse im Browser: Die Oberfläche passt sich an. Lieber eine App, Outlook oder Thunderbird? Nutzen Sie sie weiter. Was Sie an einer Stelle ordnen, erscheint auch an der anderen.</p>
+
+<h2 id="duvidas">Häufige Fragen</h2>
+<h3>Ich habe mein Passwort geändert, und das Smartphone empfängt nichts mehr</h3>
+<p>Das ist normal: Das Passwort ist überall dasselbe. Ändern Sie es auch auf dem Smartphone und in Outlook. Bis zu 5 Minuten lang kann dort noch das alte gelten.</p>
+<h3>Ich habe das Passwort mehrmals falsch eingegeben und komme nicht hinein</h3>
+<p>Nach mehreren Fehlern wartet das Konto 15 Minuten. Warten Sie oder nutzen Sie <b>Passwort vergessen?</b></p>
+<h3>„Passwort vergessen?“ erscheint nicht</h3>
+<p>Die Administration hat die Wiederherstellung noch nicht aktiviert. Fragen Sie dort nach.</p>
+<h3>Ich habe das Smartphone mit der Authentifizierungs-App verloren</h3>
+<p>Klicken Sie bei der Frage nach dem Code auf <b>Ich habe mein Smartphone nicht</b> und verwenden Sie einen Ihrer Wiederherstellungscodes. Klicken Sie danach unter <b>Sicherheit</b> auf <b>App wechseln</b>. Keine Codes mehr? Die E-Mail-Administration kann die Zwei-Faktor-Authentifizierung für Ihr Konto deaktivieren.</p>
+<h3>Fragt Outlook nach dem Code?</h3>
+<p>Nein. Zwei-Faktor-Authentifizierung und Passkeys gelten für Hmail. Outlook und das Smartphone melden sich weiter nur mit dem Passwort an.</p>
+<h3>Kontakte oder Kalender öffnen sich nicht</h3>
+<p>Dieser Zugriff ist für Ihr Postfach deaktiviert. Die Administration aktiviert ihn in mailcow.</p>
+</main>
+</article>
+</div>
+<!--#include virtual="/partes/rodape-de.html" -->

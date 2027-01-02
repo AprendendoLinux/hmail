@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ler, type Contato, type Pessoa } from "./api";
 import { esquecerPessoas } from "./Destinatarios";
 import { Avatar, Botao, Dialogo, Icone } from "./pecas";
-import { local, tr } from "./idioma";
+import { alemao, local, tr } from "./idioma";
 
 export const NOVO: Contato = { id: "", nome: "", emails: [""], telefones: [""], empresa: "", cargo: "", notas: "", aniversario: "" };
 
@@ -62,7 +62,7 @@ export function EditarContato({ c, fechar, salvo }: { c: Contato; fechar: () => 
   const varios = (k: "emails" | "telefones", nome: string, tipo: string) => (
     <fieldset><legend>{nome}</legend>{x[k].map((v, i) => (
       <div className="campo" key={i}><input type={tipo} aria-label={`${nome} ${i + 1}`} value={v} onChange={(e) => setX({ ...x, [k]: x[k].map((y, j) => (j === i ? e.target.value : y)) })} />
-        {i === x[k].length - 1 ? <Botao n="add" dica={tr`Mais um: ${nome.toLowerCase()}`} onClick={() => setX({ ...x, [k]: [...x[k], ""] })} /> : <Botao n="close" dica={tr("Remover")} onClick={() => setX({ ...x, [k]: x[k].filter((_, j) => j !== i) })} />}</div>))}</fieldset>
+        {i === x[k].length - 1 ? <Botao n="add" dica={tr`Mais um: ${alemao ? nome : nome.toLowerCase()}`} onClick={() => setX({ ...x, [k]: [...x[k], ""] })} /> : <Botao n="close" dica={tr("Remover")} onClick={() => setX({ ...x, [k]: x[k].filter((_, j) => j !== i) })} />}</div>))}</fieldset>
   );
   const um = (k: "nome" | "empresa" | "cargo", nome: string, foco = false) => (<div><label htmlFor={"c-" + k}>{nome}</label><div className="campo"><input id={"c-" + k} autoFocus={foco} value={x[k]} onChange={(e) => setX({ ...x, [k]: e.target.value })} /></div></div>);
   return (

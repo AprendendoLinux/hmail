@@ -1,7 +1,7 @@
 """Caixa de demonstração das telas do site (helena@atelie.test), refeita a cada vez.
 
-Uso: python3 teste/demonstracao.py PORTA [en], com o Hmail atendendo 127.0.0.1:PORTA para o domínio atelie.test.
-Com "en", as mensagens vão em inglês, para as telas das páginas em inglês."""
+Uso: python3 teste/demonstracao.py PORTA [en|de], com o Hmail atendendo 127.0.0.1:PORTA para o domínio atelie.test.
+Com "en" ou "de", as mensagens vão em inglês ou em alemão, para as telas das páginas nessas línguas."""
 import base64, sys, time
 from comum import Api, SENHA, esperar, imap
 from agenda import ev, limpar as limpar_agenda
@@ -9,8 +9,8 @@ from perfil import mailcow, limpar
 from povoar import msg, por
 from tarefas import zerar
 
-EN = "en" in sys.argv[2:]
-T = lambda s: INGLES.get(s, s) if EN else s
+L_ = next((x for x in sys.argv[2:] if x in ("en", "de")), "pt")
+T = lambda s: {"pt": {}, "en": INGLES, "de": ALEMAO}[L_].get(s, s)
 INGLES = {
     "Ateliê Jacarandá": "Jacaranda Studio", "Mesa de jantar em jacarandá": "Dining table in jacaranda", "Re: Mesa de jantar em jacarandá": "Re: Dining table in jacaranda",
     "Oito lugares. Medidas em metros.": "Seats eight. Measurements in meters.", "Vista de cima": "Top view", "Vista de lado": "Side view", "Detalhe do pé": "Leg detail", "Encaixe de espiga, sem parafuso": "Mortise and tenon, no screws",
@@ -48,7 +48,66 @@ INGLES = {
     "Dez anos do ateliê em março: convidar os clientes antigos": "The studio turns ten in March: invite our first clients", "Medidas da Bia": "Bia's measurements", "<div>Parede: 2,10 m</div><div>Altura da janela: 0,95 m</div>": "<div>Wall: 2.10 m</div><div>Window height: 0.95 m</div>", "Ideias": "Ideas", "Casa": "Home",
     "Exposição de móveis brasileiros": "Brazilian furniture exhibition", "Entrada gratuita aos domingos, até o fim de fevereiro.": "Free entry on Sundays until the end of February.",
 }
+# Em alemão, o que não está aqui (nomes próprios e medidas) fica como está.
+ALEMAO = {
+    "Ateliê Jacarandá": "Tischlerei Jacaranda", "Mesa de jantar em jacarandá": "Esstisch aus Jacaranda", "Re: Mesa de jantar em jacarandá": "Re: Esstisch aus Jacaranda",
+    "Oito lugares. Medidas em metros.": "Acht Plätze. Maße in Metern.", "Vista de cima": "Ansicht von oben", "Vista de lado": "Seitenansicht", "Detalhe do pé": "Detail des Beins",
+    "Encaixe de espiga, sem parafuso": "Zapfenverbindung, ohne Schrauben", "Nunes Arquitetura": "Nunes Architektur", "Revisão 3, dezembro de 2026": "Revision 3, Dezember 2026",
+    "Guia do Simples": "Steuerbescheid", "Empresa": "Firma", "Referência": "Zeitraum", "Dezembro de 2026": "Dezember 2026", "Vencimento": "Fällig am", "20 de janeiro": "20. Januar", "Valor": "Betrag",
+    "R$ 684,20": "684,20 €", "Passagem": "Flugticket", "Passageira": "Passagierin", "Destino": "Ziel", "Embarque": "Einstieg", "6 de janeiro, 7h40": "6. Januar, 7:40 Uhr", "Assento": "Sitzplatz",
+    "Clientes": "Kunden", "Fornecedores": "Lieferanten", "Financeiro": "Finanzen", "Viagens": "Reisen", "Clientes/Rafael Nunes": "Kunden/Rafael Nunes",
+    "Oi, Helena! Tudo bem?\n\nO cliente aprovou a mesa de oito lugares. Você consegue entregar até o fim de janeiro?\n\nRafael": "Hallo Helena, wie geht’s?\n\nDer Kunde hat den Tisch für acht Personen freigegeben. Schaffst du die Lieferung bis Ende Januar?\n\nRafael",
+    "Oi, Rafael! Consigo, sim.\n\nPreciso só da medida final do tampo para separar as pranchas esta semana.\n\nHelena": "Hallo Rafael! Ja, das schaffe ich.\n\nIch brauche nur das endgültige Maß der Platte, um diese Woche die Bretter beiseitezulegen.\n\nHelena",
+    "Perfeito! O tampo fica com 2,40 m por 1,10 m. Mandei o desenho em anexo, com o detalhe dos pés.\n\nPode seguir com a compra da madeira.\n\nRafael": "Perfekt! Die Platte wird 2,40 m mal 1,10 m groß. Die Zeichnung mit dem Detail der Beine hängt an.\n\nDu kannst das Holz kaufen.\n\nRafael",
+    "mesa-jacaranda.pdf": "esstisch-jacaranda.pdf", "guia-dezembro.pdf": "steuer-dezember.pdf", "passagem.pdf": "flugticket.pdf",
+    "Contábil Aurora <contato@contabilaurora.test>": "Steuerbüro Aurora <kontakt@steuerbueroaurora.test>", "Guia do Simples vence dia 20": "Ihre Steuer ist am 20. fällig",
+    "Olá, Helena. Segue a guia deste mês. Qualquer dúvida, estamos à disposição.": "Guten Tag, Frau Duarte. Anbei der Bescheid für diesen Monat. Bei Fragen melden Sie sich gern.",
+    "Madeireira Serra Azul <vendas@serraazul.test>": "Holzhandel Blauberg <verkauf@holzblauberg.test>", "Cotação: pranchas de freijó": "Angebot: Bretter aus Nussbaum",
+    "Bom dia! Temos 12 pranchas de freijó secas em estufa. Reservamos até sexta para você.": "Guten Morgen! Wir haben 12 kammergetrocknete Bretter aus Nussbaum. Bis Freitag reservieren wir sie für Sie.",
+    "Beatriz Lopes <bia.lopes@exemplo.test>": "Beatriz Lopes <bia.lopes@beispiel.test>", "A estante ficou linda": "Das Regal ist wunderschön",
+    "Helena, a estante chegou hoje e coube certinho na sala. Obrigada pelo capricho!": "Helena, das Regal kam heute an und passt genau ins Wohnzimmer. Danke für die schöne Arbeit!",
+    "Escola de Marcenaria <cursos@escolamarcenaria.test>": "Tischlerschule <kurse@tischlerschule.test>", "Sua inscrição no curso de encaixes": "Ihre Anmeldung zum Kurs Holzverbindungen",
+    "Inscrição confirmada. As aulas começam no dia 12 de janeiro, às 19h.": "Ihre Anmeldung ist bestätigt. Der Kurs beginnt am 12. Januar um 19 Uhr.",
+    "Reunião de segunda às 9h": "Besprechung am Montag um 9 Uhr",
+    "Vamos fechar a agenda de janeiro e dividir as entregas. Levo o café.": "Wir legen den Plan für Januar fest und teilen die Lieferungen auf. Ich bringe den Kaffee mit.",
+    "Transportadora Rota Sul <entregas@rotasul.test>": "Spedition Südweg <lieferung@suedweg.test>", "Entrega marcada para quinta-feira": "Lieferung am Donnerstag",
+    "Sua carga sai na quarta à noite e chega na quinta, entre 8h e 12h.": "Ihre Ladung geht am Mittwochabend raus und kommt am Donnerstag zwischen 8 und 12 Uhr an.",
+    "Companhia Litorânea <reservas@litoranea.test>": "Küstenflug <buchung@kuestenflug.test>", "Sua passagem para Salvador": "Ihr Flug nach Salvador",
+    "Reserva confirmada. O embarque é no dia 6 de janeiro, às 7h40.": "Ihre Buchung ist bestätigt. Einstieg ist am 6. Januar um 7:40 Uhr.",
+    "Lívia Prado <livia@galeriaprado.test>": "Lívia Prado <livia@galerieprado.test>", "Molduras para a exposição": "Rahmen für die Ausstellung",
+    "Conseguimos ampliar para dez molduras? A abertura passou para março.": "Können wir auf zehn Rahmen erhöhen? Die Eröffnung ist jetzt im März.",
+    "Banco Horizonte <avisos@bancohorizonte.test>": "Bank Horizont <service@bankhorizont.test>", "Comprovante de pagamento": "Zahlungsbeleg",
+    "O pagamento para Madeireira Serra Azul foi concluído.": "Ihre Zahlung an Holzhandel Blauberg ist abgeschlossen.",
+    "Boletim da Madeira <novidades@boletimdamadeira.test>": "Der Holzbrief <neues@holzbrief.test>", "Cinco acabamentos naturais para testar": "Fünf natürliche Oberflächen zum Ausprobieren",
+    "Óleo de tungue, cera de carnaúba e outras opções para peças de uso diário.": "Tungöl, Carnaubawachs und mehr für Möbel im Alltag.", "Pedro Sales <pedro@exemplo.test>": "Pedro Sales <pedro@beispiel.test>",
+    "Orçamento do aparador": "Angebot für das Sideboard", "Gostei da proposta. Podemos trocar os puxadores por latão?": "Das Angebot gefällt mir. Können wir Griffe aus Messing nehmen?",
+    "Condomínio das Palmeiras <sindico@palmeiras.test>": "Hausverwaltung Palmenhof <verwaltung@palmenhof.test>", "Assembleia no dia 8": "Versammlung am 8.",
+    "A assembleia será às 19h, no salão. A pauta principal é a reforma da entrada.": "Die Versammlung beginnt um 19 Uhr im Saal. Hauptthema ist der neue Eingang.",
+    "Teresa Duarte <teresa@exemplo.test>": "Teresa Duarte <teresa@beispiel.test>", "Almoço de domingo": "Mittagessen am Sonntag",
+    "Filha, domingo tem moqueca. Avisa seu irmão!": "Liebes, am Sonntag gibt es Fischeintopf. Sag deinem Bruder Bescheid!",
+    "Gráfica Ponto <arte@graficaponto.test>": "Druckerei Punkt <grafik@druckereipunkt.test>", "Prova do cartão de visita": "Probedruck der Visitenkarte",
+    "Segue a prova para aprovação. A impressão leva dois dias úteis.": "Anbei der Probedruck zur Freigabe. Der Druck dauert zwei Werktage.",
+    "Museu da Cidade <agenda@museudacidade.test>": "Stadtmuseum <programm@stadtmuseum.test>", "Arquiteto": "Architekt", "Entregas só de manhã.": "Lieferungen nur vormittags.", "Cliente": "Kunde",
+    "Marceneiro": "Tischler", "Curadora": "Kuratorin", "Galeria Prado": "Galerie Prado", "Reunião com o Caio": "Besprechung mit Caio", "Escolher as pranchas": "Bretter aussuchen",
+    "Madeireira Serra Azul": "Holzhandel Blauberg", "Medidas na casa da Bia": "Aufmaß bei Bia", "Rafael: revisão da mesa": "Rafael: Tisch prüfen", "Voo para Salvador": "Flug nach Salvador",
+    "Lívia: molduras": "Lívia: Rahmen", "Assembleia do prédio": "Hausversammlung", "Almoço na mãe": "Essen bei Mama", "Oficina": "Werkstatt", "Entregas": "Lieferungen",
+    "Cortar as pranchas": "Bretter zuschneiden", "Colar o tampo": "Platte verleimen", "Acabamento com óleo": "Mit Öl behandeln", "Carga da Rota Sul": "Ladung von Südweg",
+    "Entregar o aparador": "Sideboard liefern", "Mesa do Rafael": "Tisch für Rafael", "Compras": "Einkauf", "Pagar a guia do Simples": "Steuer bezahlen", "Responder ao Pedro": "Pedro antworten",
+    "Puxadores de latão": "Griffe aus Messing", "Fazer a mala": "Koffer packen", "Confirmar as dez molduras": "Zehn Rahmen bestätigen", "Separar as pranchas": "Bretter beiseitelegen",
+    "Conferir a umidade": "Feuchtigkeit prüfen", "Marcar os cortes": "Schnitte anzeichnen", "Fazer os pés": "Beine anfertigen", "Combinar a entrega": "Lieferung absprechen",
+    "Lixa grão 220": "Schleifpapier, Körnung 220", "Óleo de tungue": "Tungöl", "Café para a oficina": "Kaffee für die Werkstatt", "Cera de carnaúba": "Carnaubawachs",
+    "Mesa do Rafael: conferir": "Tisch für Rafael: prüfen", "Medir a porta do prédio": "Haustür ausmessen", "Tampo em duas partes": "Platte in zwei Teilen", "Parafusos de latão": "Schrauben aus Messing",
+    "Fotos antes de embalar": "Fotos vor dem Verpacken", "Amostra do verniz": "Lackmuster", "Aparador novo": "Neues Sideboard",
+    "<h2>Ideias</h2><div>Portas de correr, <b>sem puxador</b>.</div><div>Pés de latão, como no da Lívia.</div>": "<h2>Ideen</h2><div>Schiebetüren, <b>ohne Griffe</b>.</div><div>Beine aus Messing, wie bei Lívia.</div>",
+    "Lixa, óleo e pano de algodão": "Schleifpapier, Öl und Baumwolltuch",
+    "<div>Levar o catálogo</div><div>Visitar a feira de artesanato</div>": "<div>Katalog mitnehmen</div><div>Kunsthandwerksmarkt besuchen</div>", "Moqueca da mãe": "Mamas Fischeintopf",
+    "<div>1 kg de peixe</div><div>Leite de coco</div><div>Azeite de dendê</div><div>Coentro no fim</div>": "<div>1 kg Fisch</div><div>Kokosmilch</div><div>Palmöl</div><div>Zum Schluss Koriander</div>",
+    "Para ouvir na oficina": "Musik für die Werkstatt", "Dez anos do ateliê em março: convidar os clientes antigos": "Zehn Jahre Tischlerei im März: die ersten Kunden einladen",
+    "Medidas da Bia": "Maße von Bia", "<div>Parede: 2,10 m</div><div>Altura da janela: 0,95 m</div>": "<div>Wand: 2,10 m</div><div>Fensterhöhe: 0,95 m</div>", "Ideias": "Ideen", "Casa": "Zuhause",
+    "Exposição de móveis brasileiros": "Ausstellung: Möbel aus Brasilien", "Entrada gratuita aos domingos, até o fim de fevereiro.": "Sonntags freier Eintritt, bis Ende Februar.",
+}
 
+EXEMPLO = {"pt": "exemplo.test", "en": "example.test", "de": "beispiel.test"}[L_]
 DOM, EU = "atelie.test", "Helena Duarte <helena@atelie.test>"
 L, N, E = r"(\Seen)", "()", r"(\Seen \Flagged)"
 
@@ -102,7 +161,7 @@ def contas():
 
 def caixa():
     m = imap("helena@atelie.test"); limpar(m)
-    for p in ["Clientes/Rafael Nunes", "Clients/Rafael Nunes", "Clientes", "Clients", "Fornecedores", "Suppliers", "Financeiro", "Finance", "Viagens", "Travel"]: m.unsubscribe(f'"{p}"'); m.delete(f'"{p}"')
+    for p in ["Clientes/Rafael Nunes", "Clients/Rafael Nunes", "Kunden/Rafael Nunes", "Clientes", "Clients", "Kunden", "Fornecedores", "Suppliers", "Lieferanten", "Financeiro", "Finance", "Finanzen", "Viagens", "Travel", "Reisen"]: m.unsubscribe(f'"{p}"'); m.delete(f'"{p}"')
     for p in [*CORES, T("Clientes/Rafael Nunes")]: m.create(f'"{p}"'); m.subscribe(f'"{p}"')
     n = [0]
     def chega(de, assunto, texto, horas, flags=L, marcador=None, anexos=(), mid=None, ref=None, pasta="INBOX", para=EU):
@@ -138,7 +197,8 @@ def hmail(porta):
     for p in a("GET", "/pastas")[1]:
         if p["nome"] in CORES: a("PATCH", f"/marcadores/{p['id']}", {"cor": CORES[p["nome"]]})
     a("PUT", "/preferencias", {"nome": "Helena Duarte", "tema": "claro", "agrupar": True})
-    mailcow("edit/mailbox", {"items": ["helena@" + DOM], "attr": {"pw_recovery_email": "helena.duarte@" + ("example.test" if EN else "exemplo.test")}})
+    ag = a("GET", "/eu")[1]["preferencias"]["agenda"]; r = a("PUT", "/preferencias", {"agenda": {**ag, "semana": int(L_ == "de")}}); assert r[0] == 200, r  # em alemão, a semana começa na segunda-feira
+    mailcow("edit/mailbox", {"items": ["helena@" + DOM], "attr": {"pw_recovery_email": "helena.duarte@" + EXEMPLO}})
 
 
 def agenda(porta):
@@ -165,7 +225,7 @@ def contatos(porta):
     for c in a("GET", "/contatos")[1]: a("DELETE", "/contatos/" + c["id"])
     for nome, email, tel, cargo, empresa, nota, niver in (("Rafael Nunes", "rafael@nunesarquitetura.test", "(11) 5555-0142", "Arquiteto", "Nunes Arquitetura", "Entregas só de manhã.", "--05-18"), ("Beatriz Lopes", "bia.lopes@exemplo.test", "(11) 5555-0177", "", "", "", ""),
                                                           ("Caio Mendes", "caio@atelie.test", "(11) 5555-0103", "Marceneiro", "Ateliê Jacarandá", "", ""), ("Lívia Prado", "livia@galeriaprado.test", "(11) 5555-0190", "Curadora", "Galeria Prado", "", ""), ("Pedro Sales", "pedro@exemplo.test", "", "", "", "", ""), ("Teresa Duarte", "teresa@exemplo.test", "(11) 5555-0111", "", "", "", "")):
-        email = email.replace("@exemplo.test", "@example.test") if EN else email
+        email = email.replace("exemplo.test", EXEMPLO)
         s, r = a("POST", "/contatos", {"nome": nome, "emails": [email], "telefones": [tel] if tel else [], "cargo": T(cargo) if cargo else "", "empresa": T(empresa) if empresa else "", "notas": T(nota) if nota else "", "aniversario": niver}); assert s == 200, (nome, s, r)
 
 

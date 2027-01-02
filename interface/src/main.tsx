@@ -1,6 +1,3 @@
-import "@fontsource-variable/roboto/wght.css";
-import "@fontsource-variable/outfit/wght.css";
-import "./estilo.css";
 import { Versao } from "./pecas";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";

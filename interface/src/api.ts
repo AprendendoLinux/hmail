@@ -1,5 +1,5 @@
 import type { PrefAgenda } from "./agenda";
-import { idioma, tr, trServidor } from "./idioma";
+import { idioma, tr, trServidor, type Idioma } from "./idioma";
 export interface Pasta { id: number; nome: string; papel: string; cor: string; naoLidas: number; total: number; naLista: Exibir; nasMensagens: boolean; noImap: boolean }
 /** Um item do menu lateral aparece sempre, fica em "Mais" ou só aparece quando tem não lidas. */
 export type Exibir = "mostrar" | "ocultar" | "naolidas";
@@ -29,7 +29,7 @@ export interface Preferencias {
   agrupar: boolean; nome: string; desfazer: number; responderTodos: boolean; simples: boolean; cheia: boolean;
   assinaturas: Assinatura[]; assinaturaNova: string; assinaturaResposta: string;
   tema: "claro" | "escuro" | "auto"; atalhos: boolean; imagens: boolean; remetentes: Pessoa[]; remetentePadrao: string; responderDoMesmo: boolean;
-  idioma: "" | "pt-BR" | "en"; pagina: number; enviarArquivar: boolean; marcarLida: number; botoesTexto: boolean; guardarContatos: boolean; ferias: Ferias; lista: Record<string, Exibir>; agenda: PrefAgenda; notas: PrefNotas;
+  idioma: "" | Idioma; pagina: number; enviarArquivar: boolean; marcarLida: number; botoesTexto: boolean; guardarContatos: boolean; ferias: Ferias; lista: Record<string, Exibir>; agenda: PrefAgenda; notas: PrefNotas;
 }
 /** Resposta automática de férias. As datas são AAAA-MM-DD, no fuso da pessoa. */
 export interface Ferias { ativa: boolean; inicio: string; fim: string; assunto: string; html: string; texto: string; simples: boolean; soContatos: boolean; fuso: string }

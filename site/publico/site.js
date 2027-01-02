@@ -1,4 +1,4 @@
-const ingles = document.documentElement.lang === "en", COPIAR = ingles ? "Copy" : "Copiar";
+const fala = (pt, en, de) => ({ en, de })[document.documentElement.lang] || pt, COPIAR = fala("Copiar", "Copy", "Kopieren");
 // A escolha da bandeira já ficou guardada: tira o ?idioma= do endereço. Trocar de língua mantém a parte da página.
 if (new URLSearchParams(location.search).has("idioma")) history.replaceState(null, "", location.pathname + location.hash);
 for (const a of document.querySelectorAll(".linguas a")) a.addEventListener("click", () => { a.hash = location.hash; });
@@ -7,8 +7,8 @@ for (const pre of document.querySelectorAll("pre")) {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = COPIAR;
   b.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(pre.querySelector("code").textContent.trimEnd()); b.textContent = ingles ? "Copied" : "Copiado"; }
-    catch { b.textContent = ingles ? "Select and copy" : "Selecione e copie"; }
+    try { await navigator.clipboard.writeText(pre.querySelector("code").textContent.trimEnd()); b.textContent = fala("Copiado", "Copied", "Kopiert"); }
+    catch { b.textContent = fala("Selecione e copie", "Select and copy", "Markieren und kopieren"); }
     setTimeout(() => { b.textContent = COPIAR; }, 2000);
   });
   pre.parentElement.append(b);

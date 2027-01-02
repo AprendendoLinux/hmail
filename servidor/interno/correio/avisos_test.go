@@ -3,6 +3,8 @@ package correio
 import (
 	"strings"
 	"testing"
+
+	"hmail/interno/lingua"
 )
 
 func TestCartaDeTeste(t *testing.T) {
@@ -23,7 +25,7 @@ func TestCartaDeTeste(t *testing.T) {
 
 func TestCartaDoMailcow(t *testing.T) {
 	for tema, quer := range map[string][2]string{"claro": {"#f6f7fc", "#14151b"}, "": {"#f6f7fc", "#14151b"}, "escuro": {"#14151b", "#f6f7fc"}} {
-		assunto, texto, html, err := CartaDoMailcow(tema, "https://webmail.x.com.br", false)
+		assunto, texto, html, err := CartaDoMailcow(tema, "https://webmail.x.com.br", lingua.PT)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,23 +41,32 @@ func TestCartaDoMailcow(t *testing.T) {
 			t.Errorf("assunto ou texto errado: %s / %s", assunto, texto)
 		}
 	}
-	if _, _, html, _ := CartaDoMailcow("auto", "", true); !strings.Contains(html, "prefers-color-scheme: dark") || !strings.Contains(html, "light dark") {
+	if _, _, html, _ := CartaDoMailcow("auto", "", lingua.EN); !strings.Contains(html, "prefers-color-scheme: dark") || !strings.Contains(html, "light dark") {
 		t.Error("o automático não segue o aparelho")
 	}
 }
 
-// Toda carta em inglês sai sem nenhum pedaço em português.
-func TestCartasEmIngles(t *testing.T) {
-	_, texto, html, err := CartaDoMailcow("claro", "", true)
-	if err != nil || !strings.Contains(html, `<html lang="en">`) {
-		t.Fatal(html, err)
-	}
-	c := Carta{Assunto: "Crie uma senha nova para x", Texto: "Olá!", Link: "l", Codigo: "1", Botao: "Criar senha nova"}.EmIngles()
-	h, _ := c.html()
-	for _, s := range []string{texto, html, c.simples(), h, CartaDeTeste("claro", "").EmIngles().simples()} {
-		for _, r := range []string{"ã", "ç", "é", "ó", " uma ", " senha "} {
-			if strings.Contains(s, r) {
-				t.Errorf("sobrou português (%q) em %s", r, s)
+// Toda carta traduzida sai sem nenhum pedaço em português.
+func TestCartasTraduzidas(t *testing.T) {
+	for l, sobras := range map[lingua.Lingua][]string{lingua.EN: {"ã", "ç", "é", "ó", " uma ", " senha "}, lingua.DE: {"ã", "ç", "é", "ó", " uma ", " senha ", " the ", "password"}} {
+		_, texto, html, err := CartaDoMailcow("claro", "", l)
+		if err != nil || !strings.Contains(html, `<html lang="`+string(l)+`">`) {
+			t.Fatal(html, err)
+		}
+		c := Carta{Assunto: "Crie uma senha nova para x", Texto: "Olá!", Link: "l", Codigo: "1", Botao: "Criar senha nova"}.Em(l)
+		h, _ := c.html()
+		todas := []string{texto, html, c.simples(), h, CartaDeTeste("claro", "").Em(l).simples()}
+		for _, x := range trechosDasCartas {
+			if x[1] == "" || x[2] == "" {
+				t.Errorf("sem tradução: %s", x[0])
+			}
+			todas = append(todas, Carta{Assunto: x[0]}.Em(l).Assunto)
+		}
+		for _, s := range todas {
+			for _, r := range sobras {
+				if strings.Contains(s, r) {
+					t.Errorf("%s: sobrou %q em %s", l, r, s)
+				}
 			}
 		}
 	}

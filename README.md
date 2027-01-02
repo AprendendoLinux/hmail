@@ -2,13 +2,15 @@
   <img src="site/publico/img/br.svg" width="28" height="20" alt=""> <b>Português</b>
   &nbsp;|&nbsp;
   <a href="README.en.md"><img src="site/publico/img/us.svg" width="28" height="20" alt=""> English</a>
+  &nbsp;|&nbsp;
+  <a href="README.de.md"><img src="site/publico/img/de.svg" width="28" height="20" alt=""> Deutsch</a>
 </p>
 
 # Hmail
 
 Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conversa com o mailcow só por protocolos padrão (IMAP, SMTP, ManageSieve, CardDAV e CalDAV), sem mudar nada nele.
 
-**Versão 0.26.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
+**Versão 0.27.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
 **[Experimente a demonstração](https://hmail.henrique.tec.br/demo)**, sem cadastro: uma caixa só sua, com dados fictícios. Ela roda no seu navegador, e nada do que você escrever é enviado.
 
@@ -51,9 +53,9 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 
 ## Idioma
 
-O Hmail abre no idioma do navegador: português do Brasil ou inglês, e inglês para quem usa outra língua. Cada pessoa pode escolher um em *Configurações > Geral*, e a escolha acompanha a conta. Os e-mails que o Hmail manda (códigos, links e avisos) seguem o mesmo idioma. O registro (log) do servidor é só em português.
+O Hmail abre no idioma do navegador: português do Brasil, inglês ou alemão, e inglês para quem usa outra língua. Cada pessoa pode escolher um em *Configurações > Geral*, e a escolha acompanha a conta. Os e-mails que o Hmail manda (códigos, links e avisos) seguem o mesmo idioma. O registro (log) do servidor é só em português.
 
-Os textos da interface ficam em português no código, dentro de `tr()`, e os em inglês, em `interface/src/en.ts`. Ao acrescentar um texto, acrescente a tradução: `node teste/idiomas.mjs` aponta o que falta.
+Os textos da interface ficam em português no código, dentro de `tr()`, e as traduções, em `interface/src/en.ts` e `interface/src/de.ts`. Ao acrescentar um texto, acrescente as duas: `node teste/idiomas.mjs` aponta o que falta.
 
 ## Painel do administrador
 
@@ -157,7 +159,7 @@ Sem a API, somem a troca de senha e as sugestões de apelidos; sem o remetente, 
 
 ## Busca e filtros
 
-A busca entende operadores em português ou inglês: `de:`, `para:`, `cc:`, `assunto:`, `tem:anexo` (ou `pdf`, `planilha`, `documento`, `imagem`, `vídeo`, `zip`), `arquivo:`, `maior:5M`, `menor:`, `depois:2026/12/01`, `antes:`, `mais_novo_que:7d`, `mais_antigo_que:`, `em:`, `marcador:`, `está:não-lida`, `lista:`, `"frase"`, `-excluir`, `OR`, `( )` e `{ }`. Cabeçalhos, nomes de anexos e o começo do texto vêm do índice; o resto do texto vem da busca do próprio mailcow. As sugestões que aparecem a cada letra usam só o índice, para responder na hora.
+A busca entende operadores em português, inglês ou alemão: `de:`, `para:`, `cc:`, `assunto:`, `tem:anexo` (ou `pdf`, `planilha`, `documento`, `imagem`, `vídeo`, `zip`), `arquivo:`, `maior:5M`, `menor:`, `depois:2026/12/01`, `antes:`, `mais_novo_que:7d`, `mais_antigo_que:`, `em:`, `marcador:`, `está:não-lida`, `lista:`, `"frase"`, `-excluir`, `OR`, `( )` e `{ }`. Cabeçalhos, nomes de anexos e o começo do texto vêm do índice; o resto do texto vem da busca do próprio mailcow. As sugestões que aparecem a cada letra usam só o índice, para responder na hora.
 
 Cada pasta e marcador, menos a Caixa de entrada, tem os filtros acima da lista (pessoa, período, tipo de anexo e não lidas), e a caixa de pesquisa mostra onde a pessoa está, como `em:enviados`.
 
@@ -244,11 +246,11 @@ A senha das contas de teste está em `dados/senha-contas-teste`.
 
 ## Site
 
-Em `site/`: páginas estáticas em um nginx, em português e em inglês (`site/publico/en/`), com o topo e o rodapé em `site/partes/`. Para ver: `docker build -t hmail-site:dev site && docker run --rm -p 20002:8080 hmail-site:dev`.
+Em `site/`: páginas estáticas em um nginx, em português, inglês (`site/publico/en/`) e alemão (`site/publico/de/`), com o topo e o rodapé em `site/partes/`. Para ver: `docker build -t hmail-site:dev -f site/Dockerfile . && docker run --rm -p 20002:8080 hmail-site:dev`.
 
 - Ao mudar algo em `site/` no ramo `main`, o GitHub Actions publica `ghcr.io/aprendendolinux/hmail-site:latest`. Em produção, atualize a stack `hmail-site` (`docker-compose.site.yml`) pelo Portainer.
-- **Idioma:** a primeira visita abre na língua do navegador. Se não for português nem inglês, vale o país informado pela Cloudflare. As bandeiras no topo trocam, e a escolha fica guardada. Ao mudar uma página, mude também a da outra língua.
-- As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`. Para as telas em inglês, `demonstracao.py PORTA en` e `LINGUA=en`.
+- **Idioma:** a primeira visita abre na língua do navegador. Se não for nenhuma das três, vale o país informado pela Cloudflare. As bandeiras no topo trocam, e a escolha fica guardada. Ao mudar uma página, mude também as das outras línguas.
+- As telas vêm de uma caixa de demonstração: `python3 teste/demonstracao.py PORTA` e depois `teste/fotos-site.mjs`. Para as telas em inglês ou alemão, `demonstracao.py PORTA en` (ou `de`) e `LINGUA=en` (ou `de`).
 - Ao publicar uma versão, troque o número no rodapé, em `site/partes/`, e no manual de instalação. A publicação confere.
 
 - O QR Code do Pix sai de `site/pix.py`, que explica como gerar de novo.
@@ -272,7 +274,7 @@ O `docker-compose.producao.yml` é o modelo da stack de produção, com valores 
 
 ## Colaborar
 
-Relatos de problema e pull requests são bem-vindos, em português ou inglês.
+Relatos de problema e pull requests são bem-vindos, em português, inglês ou alemão.
 
 - **Problemas:** abra uma [issue](https://github.com/AprendendoLinux/hmail/issues) com a versão do Hmail e do mailcow, os passos para repetir e o que apareceu no registro (`docker logs hmail`). Tire endereços e nomes reais antes de colar.
 - **Falha de segurança:** não abra issue. Avise em particular por <https://henrique.tec.br>.

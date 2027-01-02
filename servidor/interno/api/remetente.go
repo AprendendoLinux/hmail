@@ -10,6 +10,7 @@ import (
 
 	"hmail/interno/config"
 	"hmail/interno/correio"
+	"hmail/interno/lingua"
 	"hmail/interno/mailcow"
 )
 
@@ -92,7 +93,7 @@ func DefinirRemetente(ctx context.Context, cfg *config.Config, email string) (*c
 		// Vazios, os textos voltam aos modelos do mailcow.
 		assunto, texto, html := "Recuperação de senha - {{hostname}}", "", ""
 		if cfg.VisualHmail {
-			if assunto, texto, html, err = correio.CartaDoMailcow(cfg.TemaEmails, cfg.Site(""), emIngles(ctx)); err != nil {
+			if assunto, texto, html, err = correio.CartaDoMailcow(cfg.TemaEmails, cfg.Site(""), lingua.Do(ctx)); err != nil {
 				return nil, err
 			}
 		}

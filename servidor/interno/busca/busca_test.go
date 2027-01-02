@@ -49,8 +49,9 @@ func TestLer(t *testing.T) {
 		"larger:5M older_than:3d is:unread": "E(maior=5M, mais_antigo=3d, esta=unread)",
 		"de:ana@x.com e-mail":               "E(de=ana@x.com, e-mail)",
 		"from:":                             "∅",
-		"a (b OR c) OR d":                   "E(a, OU(OU(b, c), d))",
-		strings.Repeat("(", 200) + "a":      "∅",
+		"von:ana betreff:(a ODER b) hat:anhang größer:5M älter_als:3d": "E(de=ana, OU(assunto=a, assunto=b), tem=anhang, maior=5M, mais_antigo=3d)",
+		"a (b OR c) OR d":              "E(a, OU(OU(b, c), d))",
+		strings.Repeat("(", 200) + "a": "∅",
 	} {
 		if got := Ler(q).texto(); got != quer {
 			t.Errorf("Ler(%.60q) = %s; quero %s", q, got, quer)

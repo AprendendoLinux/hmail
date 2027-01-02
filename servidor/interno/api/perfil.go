@@ -27,6 +27,7 @@ import (
 	"hmail/interno/banco"
 	"hmail/interno/config"
 	"hmail/interno/correio"
+	"hmail/interno/lingua"
 	"hmail/interno/mailcow"
 )
 
@@ -359,21 +360,17 @@ func (a *API) mandarRecuperacao(ctx context.Context, d config.Dominio, c mailcow
 		Fim: "O link e o código valem por 15 minutos e só podem ser usados uma vez.\n\nSe não foi você, ignore esta mensagem: a senha continua a mesma. Ninguém da equipe vai pedir esse código."})
 }
 
-type chaveIdioma struct{}
-
 // comIdioma guarda no pedido a língua da tela, que a interface informa em Accept-Language.
 func comIdioma(r *http.Request) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), chaveIdioma{}, strings.HasPrefix(r.Header.Get("Accept-Language"), "en")))
+	return r.WithContext(lingua.Com(r.Context(), lingua.Ler(r.Header.Get("Accept-Language"))))
 }
-
-func emIngles(ctx context.Context) bool { x, _ := ctx.Value(chaveIdioma{}).(bool); return x }
 
 // enviarCarta manda um e-mail do Hmail sobre uma conta, no tema que a pessoa escolheu.
 func (a *API) enviarCarta(ctx context.Context, conta, para string, c correio.Carta) error {
 	cfg := a.sv().Cfg
 	_, dom, _ := strings.Cut(conta, "@")
 	c.Tema, c.Site = cfg.TemaEmails, cfg.Site(dom)
-	ingles := emIngles(ctx) // sem escolha na conta, vale a língua de quem está pedindo
+	l := lingua.Do(ctx) // sem escolha na conta, vale a língua de quem está pedindo
 	var j []byte
 	if a.Sessoes.BD.QueryRowContext(ctx, `SELECT preferencias FROM contas WHERE email = ?`, conta).Scan(&j) == nil && len(j) > 0 {
 		var p struct{ Tema, Idioma string }
@@ -381,13 +378,10 @@ func (a *API) enviarCarta(ctx context.Context, conta, para string, c correio.Car
 			c.Tema = p.Tema
 		}
 		if p.Idioma != "" {
-			ingles = p.Idioma == "en"
+			l = lingua.Ler(p.Idioma)
 		}
 	}
-	if ingles {
-		c = c.EmIngles()
-	}
-	return a.sv().Avisos.Enviar(para, c)
+	return a.sv().Avisos.Enviar(para, c.Em(l))
 }
 
 // contaDoEmail acha ou cria a conta no índice do Hmail.

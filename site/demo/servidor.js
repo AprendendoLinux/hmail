@@ -5,16 +5,15 @@
   const GUARDA = "hmail-demo", IDIOMA = "hmail-idioma", DIA = 864e5;
   const guardado = (g, k) => { try { return g.getItem(k); } catch { return null; } };
   const gravar = (g, k, v) => { try { if (v === null) g.removeItem(k); else g.setItem(k, v); } catch { /* só não lembra */ } };
-  const pedido = { pt: "pt", en: "en" }[new URLSearchParams(location.search).get("l")];
+  const pedido = { pt: "pt", en: "en", de: "de" }[new URLSearchParams(location.search).get("l")];
   let S = JSON.parse(guardado(sessionStorage, GUARDA) || "null");
-  if (S && pedido && pedido !== S.lingua) S = null; // entrou de novo, pela outra língua
-  const doNavegador = () => { for (const l of navigator.languages || []) { if (/^pt\b/i.test(l)) return "pt"; if (/^en\b/i.test(l)) return "en"; } return "en"; };
-  const lingua = S?.lingua || pedido || { "pt-BR": "pt", en: "en" }[guardado(localStorage, IDIOMA)] || doNavegador();
+  if (S && pedido && pedido !== S.lingua) S = null; // entrou de novo, por outra língua
+  const doNavegador = () => { for (const l of navigator.languages || []) { if (/^pt\b/i.test(l)) return "pt"; if (/^en\b/i.test(l)) return "en"; if (/^de\b/i.test(l)) return "de"; } return "en"; };
+  const lingua = S?.lingua || pedido || { "pt-BR": "pt", en: "en", de: "de" }[guardado(localStorage, IDIOMA)] || doNavegador();
   // O idioma da entrada vale só no começo: daí em diante, manda o que a pessoa escolher nas Configurações.
-  if (!S) gravar(localStorage, IDIOMA, lingua === "en" ? "en" : "pt-BR");
+  if (!S) gravar(localStorage, IDIOMA, lingua === "pt" ? "pt-BR" : lingua);
   if (pedido) history.replaceState(null, "", location.pathname + location.hash);
-  const ingles = () => document.documentElement.lang === "en";
-  const fala = (pt, en) => (ingles() ? en : pt);
+  const fala = (pt, en, de) => ({ en, de })[document.documentElement.lang] ?? pt;
 
   // ---- Os dados, trazidos para a semana de hoje ----
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -23,22 +22,25 @@
   const hora = (d) => d.toISOString().replace(/\.\d+Z$/, "Z");
 
   /** Os textos foram escritos para a semana de 4 de janeiro de 2027: "6 de janeiro" vira o dia certo, e os meses soltos acompanham. */
-  function noMes(s, segunda, en) {
-    const nomes = en ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-      : ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-    const no = (n) => mais(segunda, Number(n) - 4), meio = mais(segunda, 3), F = "\u0001", soltos = [0, 1, 2, 11].map((i) => nomes[i]).join("|");
+  const MESES = { pt: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+    en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    de: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] };
+  function noMes(s, segunda) {
+    const nomes = MESES[lingua], no = (n) => mais(segunda, Number(n) - 4), meio = mais(segunda, 3), F = "\u0001", soltos = [0, 1, 2, 11].map((i) => nomes[i]).join("|");
     const ordinal = (n) => n + (n > 10 && n < 14 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
     const troca = (x) => { const n = nomes[(meio.getMonth() + nomes.findIndex((k) => k.toLowerCase() === x.toLowerCase())) % 12]; return x[0] === x[0].toUpperCase() ? n[0].toUpperCase() + n.slice(1) : n.toLowerCase(); };
-    s = en ? s.replace(/the (\d+)th\b/g, (_, n) => "the " + ordinal(no(n).getDate())).replace(/January (\d+)/g, (_, n) => { const d = no(n); return `${nomes[d.getMonth()]} ${d.getDate()}${F}`; })
-      : s.replace(/dia (\d+)\b(?! de)/g, (_, n) => "dia " + no(n).getDate()).replace(/(\d+) de janeiro/g, (_, n) => { const d = no(n); return `${d.getDate()} de ${F}${nomes[d.getMonth()]}`; });
-    s = en ? s.replace(new RegExp(`\\b(?:${soltos})\\b(?! \\d+${F})`, "gi"), troca) : s.replace(new RegExp(`(^|[^${F}\\p{L}])(${soltos})(?!\\p{L})`, "giu"), (_, a, x) => a + troca(x));
+    // Os dias com data certa. O sinal F marca os meses que já estão certos.
+    s = { en: () => s.replace(/the (\d+)th\b/g, (_, n) => "the " + ordinal(no(n).getDate())).replace(/January (\d+)/g, (_, n) => { const d = no(n); return `${nomes[d.getMonth()]} ${d.getDate()}${F}`; }),
+      de: () => s.replace(/\bam (\d+)\.(?! Januar)/g, (_, n) => `am ${no(n).getDate()}.`).replace(/(\d+)\. Januar/g, (_, n) => { const d = no(n); return `${d.getDate()}. ${F}${nomes[d.getMonth()]}`; }),
+      pt: () => s.replace(/dia (\d+)\b(?! de)/g, (_, n) => "dia " + no(n).getDate()).replace(/(\d+) de janeiro/g, (_, n) => { const d = no(n); return `${d.getDate()} de ${F}${nomes[d.getMonth()]}`; }) }[lingua]();
+    s = lingua === "en" ? s.replace(new RegExp(`\\b(?:${soltos})\\b(?! \\d+${F})`, "gi"), troca) : s.replace(new RegExp(`(^|[^${F}\\p{L}])(${soltos})(?!\\p{L})`, "giu"), (_, a, x) => a + troca(x));
     return s.replaceAll(F, "").replaceAll("2026", String(new Date(meio.getFullYear(), meio.getMonth(), 0).getFullYear()));
   }
 
   async function comecar() {
     const r = await pedir(`/demo/dados/${lingua}.json`); if (!r.ok) throw new Error("dados");
     const d = await r.json(), agora = new Date(), segunda = mais(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), -((agora.getDay() + 6) % 7));
-    const semanas = Math.round((+segunda - +deIso(d.semana)) / DIA), texto = (s) => noMes(s, segunda, lingua === "en"), passou = Date.now() - Date.parse(d.gravado);
+    const semanas = Math.round((+segunda - +deIso(d.semana)) / DIA), texto = (s) => noMes(s, segunda), passou = Date.now() - Date.parse(d.gravado);
     const recente = (s) => s && hora(new Date(Date.parse(s) + passou));
     // Agenda e tarefas: o mesmo dia da semana e a mesma hora no relógio de quem visita, em qualquer fuso.
     const quando = (s) => {
@@ -47,7 +49,7 @@
     };
     const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return {
-      lingua, seq: 1e6, eu: { ...d.eu, preferencias: { ...d.eu.preferencias, idioma: lingua === "en" ? "en" : "pt-BR" }, lembrarProtecao: false, trocaSenha: false, recuperaSenha: false },
+      lingua, seq: 1e6, eu: { ...d.eu, preferencias: { ...d.eu.preferencias, idioma: lingua === "pt" ? "pt-BR" : lingua }, lembrarProtecao: false, trocaSenha: false, recuperaSenha: false },
       pastas: d.pastas, agendas: d.agendas, contatos: d.contatos, filtros: [], pesquisas: [], outros: [],
       msgs: d.msgs.map((m) => ({ ...m, assunto: texto(m.assunto), previa: texto(m.previa), texto: texto(m.texto), html: texto(m.html), data: recente(m.data), respondida: d.msgs.some((x) => x.conversa === m.conversa && x.de.email === d.eu.email && m.de.email !== d.eu.email && x.data > m.data) })),
       eventos: d.eventos.map((e) => ({ ...e, titulo: texto(e.titulo), descricao: texto(e.descricao), inicio: quando(e.inicio), fim: quando(e.fim), fuso: e.fuso && fuso })),
@@ -72,7 +74,7 @@
 
   // ---- Mensagens ----
   class Erro extends Error { constructor(status, texto) { super(texto); this.status = status; } }
-  const naoDa = () => { throw new Erro(403, fala("Isto não funciona na demonstração.", "This doesn't work in the demo.")); };
+  const naoDa = () => { throw new Erro(403, fala("Isto não funciona na demonstração.", "This doesn't work in the demo.", "Das funktioniert in der Demo nicht.")); };
   const sumiu = () => { throw new Erro(404, "não encontrado"); };
   const pasta = (papel) => S.pastas.find((p) => p.papel === papel), papelDe = (id) => S.pastas.find((p) => p.id === id)?.papel;
   const em = (m, papel) => m.pastas.some((p) => papelDe(p) === papel), fora = (m) => em(m, "lixeira") || em(m, "spam");
@@ -97,39 +99,39 @@
   const SECAO = { importantes: (c) => c.importante, "nao-lidas": (c) => c.naoLida, estrela: (c) => c.estrela, "importantes-nao-lidas": (c) => c.importante && c.naoLida };
   const naSecao = (s) => SECAO[s] ?? ((c) => s.startsWith("marcador:") && c.etiquetas.some((e) => e.id === Number(s.slice(9))));
 
-  // A busca: os termos mais usados, nas duas línguas.
-  const LUGAR = { inbox: "entrada", entrada: "entrada", sent: "enviados", enviados: "enviados", draft: "rascunhos", drafts: "rascunhos", rascunho: "rascunhos", rascunhos: "rascunhos", scheduled: "programados", programados: "programados", trash: "lixeira", lixeira: "lixeira", spam: "spam" };
-  const TIPO = { pdf: "pdf", documento: "docx?|odt|txt", document: "docx?|odt|txt", planilha: "xlsx?|ods|csv", spreadsheet: "xlsx?|ods|csv", imagem: "jpe?g|png|gif|webp|svg", image: "jpe?g|png|gif|webp|svg", video: "mp4|mov|webm", apresentacao: "pptx?|odp", presentation: "pptx?|odp" };
+  // A busca: os termos mais usados, nas três línguas.
+  const LUGAR = { inbox: "entrada", entrada: "entrada", sent: "enviados", enviados: "enviados", draft: "rascunhos", drafts: "rascunhos", rascunho: "rascunhos", rascunhos: "rascunhos", scheduled: "programados", programados: "programados", trash: "lixeira", lixeira: "lixeira", spam: "spam", posteingang: "entrada", gesendet: "enviados", entwurfe: "rascunhos", geplant: "programados", papierkorb: "lixeira" };
+  const TIPO = { pdf: "pdf", documento: "docx?|odt|txt", document: "docx?|odt|txt", planilha: "xlsx?|ods|csv", spreadsheet: "xlsx?|ods|csv", imagem: "jpe?g|png|gif|webp|svg", image: "jpe?g|png|gif|webp|svg", video: "mp4|mov|webm", apresentacao: "pptx?|odp", presentation: "pptx?|odp", dokument: "docx?|odt|txt", tabelle: "xlsx?|ods|csv", bild: "jpe?g|png|gif|webp|svg", prasentation: "pptx?|odp" };
   const separar = (q) => q.match(/-?(?:[\p{L}_]+:)?(?:\([^)]*\)|\{[^}]*\}|"[^"]*"|[^\s"(){}]+)/gu) ?? [];
-  const limites = (v) => { const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(v); return m ? +new Date(m[1], m[2] - 1, m[3]) : NaN; };
-  const tempo = (v) => { const m = /^(\d+)([dwmyhsa])/.exec(v); return m ? Date.now() - m[1] * { h: 1 / 24, d: 1, w: 7, s: 7, m: 30, y: 365, a: 365 }[m[2]] * DIA : NaN; };
+  const limites = (v) => { v = v.replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, "$3-$2-$1"); const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(v); return m ? +new Date(m[1], m[2] - 1, m[3]) : NaN; };
+  const tempo = (v) => { const m = /^(\d+)([dwmyhsatj])/.exec(v); return m ? Date.now() - m[1] * { h: 1 / 24, d: 1, w: 7, s: 7, m: 30, y: 365, a: 365, t: 1, j: 365 }[m[2]] * DIA : NaN; };
   function teste(t) {
     if (t[0] === "-" && t.length > 1) { const f = teste(t.slice(1)); return (m) => !f(m); }
     const [, op = "", bruto] = /^(?:([\p{L}_]+):)?([\s\S]*)$/u.exec(t), miolo = /^[({"]/.test(bruto) ? bruto.slice(1, -1) : bruto;
-    if (/^[({]/.test(bruto)) { const fs = separar(miolo).filter((x) => x !== "OR" && x !== "OU").map((x) => teste((op && op + ":") + x)); return bruto[0] === "{" || / (OR|OU) /.test(miolo) ? (m) => fs.some((f) => f(m)) : (m) => fs.every((f) => f(m)); }
-    const v = simples(miolo), tem = (s) => simples(s).includes(v), eu = /^(mim|me)$/.test(v), gente = (ps) => ps.some((p) => (eu ? p.email === S.eu.email : tem(p.nome + " " + p.email)));
+    if (/^[({]/.test(bruto)) { const fs = separar(miolo).filter((x) => !/^(OR|OU|ODER)$/.test(x)).map((x) => teste((op && op + ":") + x)); return bruto[0] === "{" || / (OR|OU|ODER) /.test(miolo) ? (m) => fs.some((f) => f(m)) : (m) => fs.every((f) => f(m)); }
+    const v = simples(miolo), tem = (s) => simples(s).includes(v), eu = /^(mim|me|mir|mich)$/.test(v), gente = (ps) => ps.some((p) => (eu ? p.email === S.eu.email : tem(p.nome + " " + p.email)));
     switch (simples(op)) {
       case "": return (m) => tudo(m).includes(v);
-      case "de": case "from": return (m) => gente([m.de]);
-      case "para": case "to": case "cc": return (m) => gente([...m.para, ...m.cc]);
-      case "assunto": case "subject": return (m) => tem(m.assunto);
-      case "arquivo": case "filename": return (m) => m.nomes.some(tem);
-      case "tem": case "has": return /^(anexo|attachment)s?$/.test(v) ? (m) => m.nomes.length > 0 : TIPO[v] ? (m) => m.nomes.some((n) => new RegExp(`\\.(${TIPO[v]})$`, "i").test(n)) : () => false;
-      case "em": case "in": return /^(anywhere|qualquer-?lugar)$/.test(v) ? () => true : LUGAR[v] ? naVisao(LUGAR[v]) : (m) => etiquetas(m).some((e) => e.papel === "marcador" && simples(e.nome).replace(/[ /]/g, "-") === v.replace(/[ /]/g, "-"));
+      case "de": case "from": case "von": return (m) => gente([m.de]);
+      case "para": case "to": case "an": case "cc": return (m) => gente([...m.para, ...m.cc]);
+      case "assunto": case "subject": case "betreff": return (m) => tem(m.assunto);
+      case "arquivo": case "filename": case "dateiname": return (m) => m.nomes.some(tem);
+      case "tem": case "has": case "hat": return /^(anexos?|attachments?|anhang)$/.test(v) ? (m) => m.nomes.length > 0 : TIPO[v] ? (m) => m.nomes.some((n) => new RegExp(`\\.(${TIPO[v]})$`, "i").test(n)) : () => false;
+      case "em": case "in": return /^(anywhere|qualquer-?lugar|uberall)$/.test(v) ? () => true : LUGAR[v] ? naVisao(LUGAR[v]) : (m) => etiquetas(m).some((e) => e.papel === "marcador" && simples(e.nome).replace(/[ /]/g, "-") === v.replace(/[ /]/g, "-"));
       case "marcador": case "label": return (m) => etiquetas(m).some((e) => e.papel === "marcador" && simples(e.nome).replace(/[ /]/g, "-") === v.replace(/[ /]/g, "-"));
-      case "esta": case "is": return { "nao-lida": (m) => !m.lida, unread: (m) => !m.lida, lida: (m) => m.lida, read: (m) => m.lida, "com-estrela": (m) => m.estrela, starred: (m) => m.estrela, importante: (m) => m.importante, important: (m) => m.importante }[v] ?? (() => false);
-      case "depois": case "after": return (m) => !(Date.parse(m.data) < limites(v));
-      case "antes": case "before": return (m) => !(Date.parse(m.data) >= limites(v));
-      case "mais_novo_que": case "newer_than": return (m) => !(Date.parse(m.data) < tempo(v));
-      case "mais_antigo_que": case "older_than": return (m) => !(Date.parse(m.data) > tempo(v));
-      case "maior": case "larger": case "menor": case "smaller": { const b = /^(\d+)([km]?)/.exec(v), n = b ? b[1] * { "": 1, k: 1024, m: 1048576 }[b[2]] : 0, t2 = (m) => 2000 + m.texto.length + m.partes.reduce((a, p) => a + p.tamanho * 1.37, 0); return /^(maior|larger)$/.test(simples(op)) ? (m) => t2(m) > n : (m) => t2(m) < n; }
+      case "esta": case "is": case "ist": return { "nao-lida": (m) => !m.lida, unread: (m) => !m.lida, lida: (m) => m.lida, read: (m) => m.lida, "com-estrela": (m) => m.estrela, starred: (m) => m.estrela, importante: (m) => m.importante, important: (m) => m.importante, ungelesen: (m) => !m.lida, gelesen: (m) => m.lida, markiert: (m) => m.estrela, wichtig: (m) => m.importante }[v] ?? (() => false);
+      case "depois": case "after": case "nach": return (m) => !(Date.parse(m.data) < limites(v));
+      case "antes": case "before": case "vor": return (m) => !(Date.parse(m.data) >= limites(v));
+      case "mais_novo_que": case "newer_than": case "neuer_als": return (m) => !(Date.parse(m.data) < tempo(v));
+      case "mais_antigo_que": case "older_than": case "alter_als": return (m) => !(Date.parse(m.data) > tempo(v));
+      case "maior": case "larger": case "großer": case "menor": case "smaller": case "kleiner": { const b = /^(\d+)([km]?)/.exec(v), n = b ? b[1] * { "": 1, k: 1024, m: 1048576 }[b[2]] : 0, t2 = (m) => 2000 + m.texto.length + m.partes.reduce((a, p) => a + p.tamanho * 1.37, 0); return /^(maior|larger|großer)$/.test(simples(op)) ? (m) => t2(m) > n : (m) => t2(m) < n; }
       default: return (m) => tudo(m).includes(simples(t));
     }
   }
-  function buscar(q) { const ts = separar(q), fs = []; for (let i = 0; i < ts.length; i++) { if (ts[i] === "AND") continue; if (/^(OR|OU|\|)$/.test(ts[i]) && fs.length && ts[i + 1]) { const a = fs.pop(), b = teste(ts[++i]); fs.push((m) => a(m) || b(m)); } else fs.push(teste(ts[i])); } return (m) => fs.every((f) => f(m)); }
+  function buscar(q) { const ts = separar(q), fs = []; for (let i = 0; i < ts.length; i++) { if (ts[i] === "AND") continue; if (/^(OR|OU|ODER|\|)$/.test(ts[i]) && fs.length && ts[i + 1]) { const a = fs.pop(), b = teste(ts[++i]); fs.push((m) => a(m) || b(m)); } else fs.push(teste(ts[i])); } return (m) => fs.every((f) => f(m)); }
 
   function listar(p) {
-    const q = (p.get("q") || "").trim(), descarte = /(?:^|\s)(?:em|in):(lixeira|trash|spam|anywhere|qualquer-?lugar)\b/i.test(q), visao = q && descarte ? "qualquer" : p.get("visao") || "todos";
+    const q = (p.get("q") || "").trim(), descarte = /(?:^|\s)(?:em|in):(lixeira|trash|papierkorb|spam|anywhere|qualquer-?lugar|überall)(?!\p{L})/iu.test(q), visao = q && descarte ? "qualquer" : p.get("visao") || "todos";
     const individual = p.get("individual") === "1", vale = naVisao(visao), acha = q ? buscar(q) : () => true, por = Number(p.get("por")) || 50, pagina = Math.max(1, Number(p.get("pagina")) || 1);
     let r = [...grupos(visao, individual)].filter(([, ms]) => ms.some((m) => vale(m) && acha(m))).map(([id, ms]) => ({ ...conversa(ms, id), ...(individual && { respondida: ms[0].respondida, encaminhada: ms[0].encaminhada }) })).sort((a, b) => ordem(b, a));
     const s = p.get("secao"), nao = (p.get("fora") || "").split(",").filter(Boolean);
@@ -137,7 +139,7 @@
     return { conversas: r.slice((pagina - 1) * por, pagina * por), total: r.length, pagina, parcial: false };
   }
   const contarPastas = (individual) => S.pastas.map((p) => {
-    const g = [...grupos({ lixeira: "lixeira", spam: "spam" }[p.papel] ?? "todos", individual).values()].filter((ms) => ms.some((m) => m.pastas.includes(p.id) && !(p.papel === "rascunhos" && m.quando)));
+    const g = [...grupos({ lixeira: "lixeira", spam: "spam", posteingang: "entrada", gesendet: "enviados", entwurfe: "rascunhos", geplant: "programados", papierkorb: "lixeira" }[p.papel] ?? "todos", individual).values()].filter((ms) => ms.some((m) => m.pastas.includes(p.id) && !(p.papel === "rascunhos" && m.quando)));
     return { ...p, naoLidas: g.filter((ms) => ms.some((m) => !m.lida && m.pastas.includes(p.id))).length, total: g.length };
   });
 
@@ -189,7 +191,7 @@
   }
   function enviar(c) {
     const m = gravarMensagem(c, "enviados"), para = [...c.para, ...c.cc, ...c.cco], envio = "e" + m.id, s = S.eu.preferencias.desfazer;
-    if (!para.length) throw new Erro(400, fala("Escolha pelo menos um destinatário.", "Choose at least one recipient."));
+    if (!para.length) throw new Erro(400, fala("Escolha pelo menos um destinatário.", "Choose at least one recipient.", "Wählen Sie mindestens einen Empfänger aus."));
     if (S.eu.preferencias.guardarContatos) for (const p of para) if (![...S.contatos.flatMap((x) => x.emails), ...S.outros.map((x) => x.email), S.eu.email].includes(p.email)) S.outros.push({ nome: p.nome, email: p.email });
     if (para.some((p) => p.email === S.eu.email)) { m.pastas.push(pasta("entrada").id); m.lida = false; }
     const o = S.msgs.find((x) => x.id === c.origem); sinal = c.encaminha ? "encaminhada" : c.respostaA && "respondida"; if (o && sinal && !o[sinal]) { o[sinal] = true; m.marcou = sinal; }
@@ -298,7 +300,7 @@
   rota("POST", "/esvaziar/:visao", avisando((p) => { S.msgs = S.msgs.filter((m) => !em(m, p.visao)); return OK; }));
   rota("POST", "/sincronizar", avisando(() => OK));
   rota("POST", "/marcadores", avisando((p, q, c) => {
-    const nome = (c.pai ? marcador(c.pai).nome + "/" : "") + c.nome.trim(); if (S.pastas.some((x) => simples(x.nome) === simples(nome))) throw new Erro(400, fala("já existe um marcador com este nome", "a label with this name already exists"));
+    const nome = (c.pai ? marcador(c.pai).nome + "/" : "") + c.nome.trim(); if (S.pastas.some((x) => simples(x.nome) === simples(nome))) throw new Erro(400, fala("já existe um marcador com este nome", "a label with this name already exists", "ein Label mit diesem Namen existiert bereits"));
     const id = novoId(); S.pastas.push({ id, nome, papel: "marcador", cor: c.cor || "", naLista: "mostrar", nasMensagens: true, noImap: true }); S.pastas.sort((a, b) => a.nome.localeCompare(b.nome)); return { id };
   }));
   rota("PATCH", "/marcadores/:id", avisando((p, q, c) => { const m = S.pastas.find((x) => x.id === Number(p.id)) ?? sumiu(), velho = m.nome + "/"; if (c.nome && c.nome !== m.nome) S.pastas.forEach((x) => { if (x.nome.startsWith(velho)) x.nome = c.nome + "/" + x.nome.slice(velho.length); }); Object.assign(m, c); return OK; }));
@@ -338,7 +340,7 @@
   rota("PATCH", "/notas/:id", (p, q, c) => { const n = nota(p.id), { base, versao, excluida, ...x } = c; Object.assign(n, x); if (excluida !== undefined) n.excluida = excluida ? hora(new Date()) : null; if (["titulo", "texto", "itens", "lista"].some((k) => k in x)) n.editada = hora(new Date()); n.versao++; return n; });
   rota("DELETE", "/notas/:id", (p) => { S.notas = S.notas.filter((n) => n.id !== p.id); return OK; });
   rota("GET", "/notas/:id/versoes", () => []);
-  rota("PUT", "/notas/:id/pessoas", (p, q, c) => { const n = nota(p.id); for (const e of c.emails) if (!/^caio@/.test(e)) throw new Erro(400, fala("Na demonstração, só dá para compartilhar com caio@atelie.test.", "In the demo, you can only share with caio@atelie.test.")); n.pessoas = [n.pessoas[0], ...c.emails.map((email) => ({ email, nome: "Caio Mendes", dono: false }))]; return n; });
+  rota("PUT", "/notas/:id/pessoas", (p, q, c) => { const n = nota(p.id); for (const e of c.emails) if (!/^caio@/.test(e)) throw new Erro(400, fala("Na demonstração, só dá para compartilhar com caio@atelie.test.", "In the demo, you can only share with caio@atelie.test.", "In der Demo ist die Freigabe nur für caio@atelie.test möglich.")); n.pessoas = [n.pessoas[0], ...c.emails.map((email) => ({ email, nome: "Caio Mendes", dono: false }))]; return n; });
   rota("POST", "/notas/:id/imagens", (p, q, c) => { const n = nota(p.id), id = "i" + novoId(), b = atob(c.imagem.split(",").pop()), u8 = (i) => b.charCodeAt(i);
     let largura = 800, altura = 600; if (b.startsWith("\x89PNG")) { largura = (u8(18) << 8) | u8(19); altura = (u8(22) << 8) | u8(23); } else for (let i = 2; i < b.length - 9 && u8(i) === 0xff; i += 2 + ((u8(i + 2) << 8) | u8(i + 3))) if (u8(i + 1) >= 0xc0 && u8(i + 1) <= 0xc2) { altura = (u8(i + 5) << 8) | u8(i + 6); largura = (u8(i + 7) << 8) | u8(i + 8); break; }
     fotos.set(id, { url: c.imagem.startsWith("data:") ? c.imagem : `data:image/${b.startsWith("\x89PNG") ? "png" : "jpeg"};base64,${c.imagem}`, tracos: c.tracos });
@@ -360,7 +362,7 @@
   for (const [c, v] of Object.entries({ "/avatares": {}, "/falhas": [], "/agendamentos": [], "/fundos": [], "/remetentes/sugestoes": [], "/encaminhamento": { atual: null, enderecos: [], filtros: [], mandaEmails: false, outros: [], pendente: "" } })) rota("GET", c, () => v);
   rota("GET", "/seguranca", () => ({ duasEtapas: false, desde: null, reservas: 0, confiaveis: 0, chaves: [], site: location.hostname })); rota("POST", "/seguranca/depois", () => OK);
   rota("GET", "/perfil/aparelhos", () => { const d = hora(new Date()); return [{ id: "demo", navegador: navigator.userAgent, entrou: d, visto: d, este: true }]; });
-  rota("POST", "/sair", () => { fim = true; gravar(sessionStorage, GUARDA, null); setTimeout(() => location.assign(ingles() ? "/en/" : "/"), 50); return OK; });
+  rota("POST", "/sair", () => { fim = true; gravar(sessionStorage, GUARDA, null); setTimeout(() => location.assign(fala("/", "/en/", "/de/")), 50); return OK; });
   let fim = false;
 
   // ---- Arquivos: o que a tela pede como imagem, link ou anexo ----
@@ -381,7 +383,7 @@
 
   window.fetch = async (alvo, op = {}) => {
     const u = new URL(alvo?.url || alvo, location.href); if (u.origin !== location.origin || !u.pathname.startsWith("/api/")) return pedir(alvo, op);
-    try { await abrir(); } catch { return json({ erro: fala("A demonstração não abriu. Tente de novo.", "The demo didn't open. Try again.") }, 503); }
+    try { await abrir(); } catch { return json({ erro: fala("A demonstração não abriu. Tente de novo.", "The demo didn't open. Try again.", "Die Demo hat sich nicht geöffnet. Versuchen Sie es noch einmal.") }, 503); }
     await new Promise((r) => setTimeout(r, 40)); if (op.signal?.aborted) throw new DOMException("", "AbortError");
     const metodo = op.method || "GET", caminho = u.pathname.slice(4);
     try {
@@ -392,7 +394,7 @@
         const resposta = JSON.stringify(v); if (metodo !== "GET" && !fim) salvar(); return new Response(resposta, { headers: { "Content-Type": "application/json" } });
       }
       naoDa();
-    } catch (e) { if (!(e instanceof Erro)) console.error(e); return json({ erro: e instanceof Erro ? e.message : fala("Isto não funciona na demonstração.", "This doesn't work in the demo.") }, e.status || 500); }
+    } catch (e) { if (!(e instanceof Erro)) console.error(e); return json({ erro: e instanceof Erro ? e.message : fala("Isto não funciona na demonstração.", "This doesn't work in the demo.", "Das funktioniert in der Demo nicht.") }, e.status || 500); }
   };
 
   // Os anexos sobem por XMLHttpRequest, para mostrar o progresso.
@@ -413,7 +415,7 @@
   const endereco = async (c) => { if (!enderecos.has(c)) enderecos.set(c, abrir().then(() => arquivo(c)).then((a) => a && URL.createObjectURL(a.blob), () => undefined)); return enderecos.get(c); };
   const trocar = async (e) => { const s = e.getAttribute?.("src"); if (!s?.startsWith("/api/")) return; const u = await endereco(s); if (u && e.getAttribute("src") === s) e.src = u; };
   new MutationObserver((ms) => { for (const m of ms) { if (m.type === "attributes") trocar(m.target); else for (const n of m.addedNodes) if (n.nodeType === 1) { trocar(n); n.querySelectorAll('[src^="/api/"]').forEach(trocar); } } }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
-  const baixar = async (c, nome) => { const a = await abrir().then(() => arquivo(c)).catch(() => undefined); if (!a) return alert(fala("Isto não funciona na demonstração.", "This doesn't work in the demo.")); const l = document.createElement("a"); l.href = URL.createObjectURL(a.blob); l.download = nome || a.nome; l.click(); };
+  const baixar = async (c, nome) => { const a = await abrir().then(() => arquivo(c)).catch(() => undefined); if (!a) return alert(fala("Isto não funciona na demonstração.", "This doesn't work in the demo.", "Das funktioniert in der Demo nicht.")); const l = document.createElement("a"); l.href = URL.createObjectURL(a.blob); l.download = nome || a.nome; l.click(); };
   addEventListener("click", (e) => { const a = e.target.closest?.('a[href^="/api/"]'); if (!a || e.defaultPrevented) return; e.preventDefault(); baixar(a.getAttribute("href"), a.getAttribute("download")); });
   const janela = window.open.bind(window);
   window.open = (u, ...x) => { if (!String(u).startsWith("/api/")) return janela(u, ...x); endereco(String(u)).then((b) => b && janela(b, "_blank")); return null; };
@@ -424,7 +426,7 @@
     const d = document.createElement("div"), b = document.createElement("button");
     d.id = "demo-aviso"; d.setAttribute("role", "note");
     d.style.cssText = `position:fixed;left:50%;bottom:${innerWidth < 700 ? 92 : 14}px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 24px);padding:6px 6px 6px 18px;border-radius:24px;background:#14194f;color:#fff;font:14px/1.35 Roboto,Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35)`;
-    d.append(fala("Demonstração: tudo é fictício, e nada do que você escrever é enviado.", "Demo: everything is fictional, and nothing you write is sent.")); b.type = "button"; b.textContent = fala("Entendi", "Got it");
+    d.append(fala("Demonstração: tudo é fictício, e nada do que você escrever é enviado.", "Demo: everything is fictional, and nothing you write is sent.", "Demo: Alles ist erfunden, und nichts, was Sie schreiben, wird gesendet.")); b.type = "button"; b.textContent = fala("Entendi", "Got it", "Verstanden");
     b.style.cssText = "flex:none;min-height:36px;padding:0 14px;border:0;border-radius:18px;background:#fff;color:#14194f;font:500 14px Roboto,Arial,sans-serif;cursor:pointer";
     b.onclick = () => { d.remove(); gravar(sessionStorage, "demo-aviso", "1"); }; d.append(b); document.body.append(d);
   });

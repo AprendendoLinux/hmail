@@ -127,7 +127,7 @@ export function ListaConversas({ listas, pref, mudarPref, dividida, visao, busca
         </Menu></span>
       </div>
       {sinc && <div className="sinc" role="status"><span>{tr("Trazendo suas mensagens:")} {sinc.feito?.toLocaleString(local)} {tr("de")} {sinc.total?.toLocaleString(local)}</span><progress value={sinc.feito} max={sinc.total} /></div>}
-      {(visao === "lixeira" || visao === "spam") && !busca && total > 0 && <div className="faixa-lixeira"><span>{tr("As mensagens que ficarem na pasta “")}{visao === "spam" ? tr("Spam") : tr("Lixeira")}{tr("” por mais de 30 dias serão excluídas automaticamente.")}</span><button type="button" className="texto" onClick={esvaziar}>{visao === "spam" ? tr("Excluir todas as mensagens de spam agora") : tr("Esvaziar a lixeira agora")}</button></div>}
+      {(visao === "lixeira" || visao === "spam") && !busca && total > 0 && <div className="faixa-lixeira"><span>{tr`As mensagens que ficarem na pasta “${visao === "spam" ? tr("Spam") : tr("Lixeira")}” por mais de 30 dias serão excluídas automaticamente.`}</span><button type="button" className="texto" onClick={esvaziar}>{visao === "spam" ? tr("Excluir todas as mensagens de spam agora") : tr("Esvaziar a lixeira agora")}</button></div>}
       <h1 className={busca ? "so-leitor" : "titulo-visao"}>{titulo}</h1>
       {parcial && !varias && <p className="parcial" role="status">{tr("Ainda procurando no texto completo das mensagens. A lista se completa sozinha.")}</p>}
       {varias ? (pref.caixa.tipo === "varias"

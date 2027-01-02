@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
+
+	"hmail/interno/lingua"
 )
 
 func TestDescricaoFormatada(t *testing.T) {
@@ -55,7 +57,7 @@ func TestDescricaoFormatada(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, txt, h, err := ce.Carta(Convida, "Ana", time.UTC, false)
+		_, txt, h, err := ce.Carta(Convida, "Ana", time.UTC, lingua.PT)
 		if err != nil || !strings.Contains(h, "<b>contrato</b>") || strings.Contains(h, outro) || strings.Contains(txt, outro) {
 			t.Errorf("carta: %v\n%s", err, h)
 		}

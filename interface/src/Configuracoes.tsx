@@ -13,7 +13,7 @@ import { ConfigCaixa } from "./ConfigCaixa";
 import { ConfigMarcadores } from "./ConfigMarcadores";
 import type { Aba } from "./util";
 import type { EstadoPainel } from "./Pesquisa";
-import { ingles, tr } from "./idioma";
+import { conforme, tr } from "./idioma";
 
 interface Props { aba: Aba; conta: Eu; rodape: ReactNode; verAtalhos: () => void; pref: Preferencias; mudarPref: (p: Partial<Preferencias>) => Promise<boolean>; pastas: Pasta[]; avisar: (t: string) => void; abrirPainel: (e: EstadoPainel) => void; versao: number; escolherTema: () => void; feriasSalvas: (f: Ferias) => void; mudouEncaminhar: (e: Encaminhando | null) => void }
 const ABAS: [Aba, string][] = [["geral", tr("Geral")], ["marcadores", tr("Marcadores")], ["caixa", tr("Caixa de entrada")], ["perfil", tr("Perfil")], ["seguranca", tr("Segurança")], ["filtros", tr("Filtros")], ["encaminhar", tr("Encaminhamento")], ["agenda", tr("Agenda")], ["temas", tr("Temas")]];
@@ -60,9 +60,9 @@ function Geral({ conta, verAtalhos, pref: gravada, mudarPref, avisar, feriasSalv
   const mudarFerias = (x: Partial<Ferias>) => { setErro(""); mudar({ ferias: { ...v.ferias, ...x } }); };
   return (
     <>
-      <Linha t={tr("Idioma")}><label className="em-frase">{tr("Idioma do Hmail:")} <select value={v.idioma} onChange={(e) => mudar({ idioma: e.target.value as Preferencias["idioma"] })}><option value="">{tr("Automático (o do navegador)")}</option><option value="pt-BR">{tr("Português (Brasil)")}</option><option value="en">{"English (US)"}</option></select></label></Linha>
+      <Linha t={tr("Idioma")}><label className="em-frase">{tr("Idioma do Hmail:")} <select value={v.idioma} onChange={(e) => mudar({ idioma: e.target.value as Preferencias["idioma"] })}><option value="">{tr("Automático (o do navegador)")}</option><option value="pt-BR">{tr("Português (Brasil)")}</option><option value="en">{"English (US)"}</option><option value="de">{"Deutsch"}</option></select></label></Linha>
       <Linha t={tr("Tamanho máximo da página")}><label className="em-frase">{tr("Mostrar")} <select value={v.pagina} onChange={(e) => mudar({ pagina: Number(e.target.value) })}>{[10, 15, 20, 25, 50, 100].map((n) => <option key={n}>{n}</option>)}</select> {tr("conversas por página")}</label></Linha>
-      <Linha t={ingles ? "Undo Send" : "Cancelar envio"}><label className="em-frase">{tr("Período de cancelamento de envio:")} <select value={v.desfazer} onChange={(e) => mudar({ desfazer: Number(e.target.value) })}><option value={0}>{tr("Desativado")}</option>{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}</select> {v.desfazer > 0 && tr("segundos")}</label></Linha>
+      <Linha t={conforme("Cancelar envio", "Undo Send", "Senden rückgängig machen")}><label className="em-frase">{tr("Período de cancelamento de envio:")} <select value={v.desfazer} onChange={(e) => mudar({ desfazer: Number(e.target.value) })}><option value={0}>{tr("Desativado")}</option>{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}</select> {v.desfazer > 0 && tr("segundos")}</label></Linha>
       <Linha t={tr("Comportamento de resposta padrão")}><Opcoes nome="resposta" atual={v.responderTodos} mudar={(responderTodos) => mudar({ responderTodos })} lista={[[false, tr("Responder")], [true, tr("Responder a todos")]]} /></Linha>
       <Linha t={tr("Enviar e arquivar")}><Opcoes nome="arquivar" atual={v.enviarArquivar} mudar={(enviarArquivar) => mudar({ enviarArquivar })} lista={[[true, tr("Mostrar o botão “Enviar e arquivar” na resposta")], [false, tr("Ocultar o botão “Enviar e arquivar” na resposta")]]} /></Linha>
       <Linha t={tr("Imagens")}><Opcoes nome="imagens" atual={v.imagens} mudar={(imagens) => mudar({ imagens })} lista={[[true, tr("Sempre exibir imagens externas"), tr("Quem enviou pode saber que você abriu a mensagem, mas não vê seu endereço IP. No spam, elas continuam bloqueadas.")], [false, tr("Perguntar antes de exibir imagens externas"), tr("Cada mensagem mostra os botões “Exibir agora” e “Sempre exibir” para aquele remetente.")]]} /></Linha>
@@ -113,7 +113,7 @@ function Assinaturas({ v, mudar, avisar }: { v: Preferencias; mudar: (p: Partial
         </Dialogo>
       )}
       {apaga && (
-        <Dialogo titulo={tr("Excluir assinatura?")} fechar={() => setApaga(undefined)}><p>{tr("Tem certeza de que quer excluir “")}{apaga.nome}”?</p>
+        <Dialogo titulo={tr("Excluir assinatura?")} fechar={() => setApaga(undefined)}><p>{tr`Tem certeza de que quer excluir “${apaga.nome}”?`}</p>
           <div className="dialogo-pe"><button type="button" className="texto" onClick={() => setApaga(undefined)}>{tr("Cancelar")}</button><button type="button" className="cheio" onClick={() => { mudar({ assinaturas: as.filter((x) => x.id !== apaga.id), ...(v.assinaturaNova === apaga.id && { assinaturaNova: "" }), ...(v.assinaturaResposta === apaga.id && { assinaturaResposta: "" }) }); setApaga(undefined); }}>{tr("Excluir")}</button></div></Dialogo>
       )}
     </Linha>

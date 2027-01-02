@@ -1,12 +1,12 @@
 """Grava em site/demo/dados os dados fictícios da demonstração do site, a partir da caixa de teste/demonstracao.py.
 
-Uso: python3 teste/demonstracao.py PORTA [en] e, em seguida, python3 teste/gravar_demonstracao.py PORTA [en],
+Uso: python3 teste/demonstracao.py PORTA [en|de] e, em seguida, python3 teste/gravar_demonstracao.py PORTA [en|de],
 com o Hmail atendendo 127.0.0.1:PORTA para o domínio atelie.test. Só precisa rodar quando os textos mudarem."""
 import json, pathlib, sys, urllib.parse
 from datetime import datetime, timezone
 from comum import Api, RAIZ
 
-L = "en" if "en" in sys.argv[2:] else "pt"; D = RAIZ / "site/demo/dados"; a = Api(int(sys.argv[1])); assert a.entrar("helena")[0] == 200
+L = next((x for x in sys.argv[2:] if x in ("en", "de")), "pt"); D = RAIZ / "site/demo/dados"; a = Api(int(sys.argv[1])); assert a.entrar("helena")[0] == 200
 def g(r): s, x = a("GET", r); assert s == 200, (r, s, x); return x
 eu = g("/eu"); pastas = g("/pastas?individual=0"); agendas = g("/agendas"); f = "&fuso=America/Sao_Paulo"
 msgs, vistos = [], set()

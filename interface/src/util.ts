@@ -3,7 +3,7 @@ import { incluiDescarte } from "./consulta";
 import { souEu } from "./avatares";
 import type { RotaAgenda } from "./Agenda";
 import type { Etiqueta, Pasta, Pessoa } from "./api";
-import { ingles, tr, local } from "./idioma";
+import { conforme, ingles, tr, local } from "./idioma";
 
 const HORA = ingles ? "numeric" : "2-digit"; // 6:51 AM, 06:51
 const hora = new Intl.DateTimeFormat(local, { hour: HORA, minute: "2-digit" });
@@ -21,7 +21,7 @@ export function dataLista(iso: string) {
 export const dataCompleta = (iso: string) => longa.format(new Date(iso));
 export function dataMensagem(iso: string) {
   const min = Math.round((Date.now() - +new Date(iso)) / 60000);
-  const rel = min < 1 ? tr("agora") : min < 60 ? tr`há ${min} min` : min < 1440 ? tr`há ${Math.floor(min / 60)} h` : min < 14400 ? tr`há ${Math.floor(min / 1440)} ${min < 2880 ? tr("dia") : tr("dias")}` : "";
+  const rel = min < 1 ? tr("agora") : min < 60 ? tr`há ${min} min` : min < 1440 ? tr`há ${Math.floor(min / 60)} h` : min < 14400 ? min < 2880 ? tr("há 1 dia") : tr`há ${Math.floor(min / 1440)} dias` : "";
   return dataCompleta(iso) + (rel ? ` (${rel})` : "");
 }
 
@@ -51,7 +51,7 @@ export function corPessoa(s: string) {
 }
 
 export const nomesPapel: Record<string, string> = {
-  entrada: tr("Caixa de entrada"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), spam: tr("Spam"), lixeira: tr("Lixeira"), arquivo: ingles ? "Archive" : "Arquivo",
+  entrada: tr("Caixa de entrada"), enviados: tr("Enviados"), rascunhos: tr("Rascunhos"), programados: tr("Programados"), spam: tr("Spam"), lixeira: tr("Lixeira"), arquivo: conforme("Arquivo", "Archive", "Archiv"),
 };
 export const rotulo = (p: Etiqueta | Pasta) => nomesPapel[p.papel] ?? p.nome;
 export const CORES = ["", "cinza", "vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom"];

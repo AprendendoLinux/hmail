@@ -22,6 +22,7 @@ import (
 
 	"hmail/interno/agenda"
 	"hmail/interno/correio"
+	"hmail/interno/lingua"
 )
 
 // Páginas de agendamento: qualquer um com o link marca um horário livre da pessoa. O Hmail não guarda a senha
@@ -177,11 +178,7 @@ func (a *API) abrirAgendamentos(ctx context.Context, c *correio.Conta) error {
 		}
 	}
 	if id == "" {
-		nome := "Agendamentos"
-		if emIngles(ctx) {
-			nome = "Appointments"
-		}
-		if id, err = cli.CriarAgenda(ctx, nome, "#7986cb"); err != nil {
+		if id, err = cli.CriarAgenda(ctx, lingua.Do(ctx).Diz("Agendamentos", "Appointments", "Terminbuchungen"), "#7986cb"); err != nil {
 			return err
 		}
 	}
@@ -345,8 +342,24 @@ func (a *API) ehLivre(ctx context.Context, p *pagina, t time.Time, meu *agenda.O
 type dadosMarcacao struct {
 	Nota   string        `json:"nota"`
 	Fuso   string        `json:"fuso"`
-	Ingles bool          `json:"ingles"`
+	Lingua string        `json:"lingua"`
+	Ingles bool          `json:"ingles"` // como era até a 0.26: ainda gravado, para dar para voltar a ela
 	Pagina agenda.Pagina `json:"pagina"` // como era ao marcar
+}
+
+func (d dadosMarcacao) lingua() lingua.Lingua {
+	if d.Lingua == "" && d.Ingles {
+		return lingua.EN
+	}
+	return lingua.Ler(d.Lingua)
+}
+
+// doDono é a língua de quem recebe o horário. Sem escolha na conta, vale a de quem marcou.
+func (d dadosMarcacao) doDono(pref string) lingua.Lingua {
+	if pref == "" {
+		return d.lingua()
+	}
+	return lingua.Ler(pref)
 }
 
 type marcacao struct {
@@ -427,21 +440,15 @@ func (a *API) marcar(ctx context.Context, p *pagina, m *marcacao) error {
 	if err != nil {
 		return err
 	}
-	en := pref.Idioma == "en"
-	pega := func(pt, ing string) string {
-		if en {
-			return ing
-		}
-		return pt
-	}
+	l := m.d.doDono(pref.Idioma)
 	desc := []string{}
 	if p.Descricao != "" {
 		desc = append(desc, p.Descricao)
 	}
 	if m.d.Nota != "" {
-		desc = append(desc, pega("Recado de ", "Note from ")+m.nome+":\n"+m.d.Nota)
+		desc = append(desc, l.Diz("Recado de ", "Note from ", "Nachricht von ")+m.nome+":\n"+m.d.Nota)
 	}
-	desc = append(desc, pega("Remarcar ou cancelar: ", "Reschedule or cancel: ")+a.linkDoHorario(m))
+	desc = append(desc, l.Diz("Remarcar ou cancelar: ", "Reschedule or cancel: ", "Verlegen oder absagen: ")+a.linkDoHorario(m))
 	cal, err := agenda.Marcar(agenda.Evento{Agenda: p.agenda, Titulo: p.Titulo + " (" + m.nome + ")", Local: p.Local, Link: p.Pagina.Link, Descricao: strings.Join(desc, "\n\n"), Fuso: p.Fuso,
 		Inicio: m.inicio.Format(time.RFC3339), Fim: m.fim.Format(time.RFC3339), Lembretes: lembretesDe(pref.Agenda.Lembretes), Convidados: []agenda.Convidado{{Nome: m.nome, Email: m.email}}}, agenda.Dono{Nome: p.nome, Email: p.email})
 	if err != nil {
@@ -576,7 +583,7 @@ func (a *API) contar(ctx context.Context, m *marcacao, que agenda.Que, antes, de
 				}
 				// No e-mail, o horário de quem marcou, e o link em uma linha própria.
 				ev.Fuso, ev.Titulo, ev.Descricao, ev.DescricaoHTML, ev.Gerir, ev.Convidados = m.fuso().String(), m.d.Pagina.Titulo, m.d.Pagina.Descricao, "", a.linkDoHorario(m), nil
-				assunto, texto, html, err := ev.Carta(que, m.dono.nome, m.fuso(), m.d.Ingles)
+				assunto, texto, html, err := ev.Carta(que, m.dono.nome, m.fuso(), m.d.lingua())
 				if err != nil {
 					return err
 				}
@@ -598,27 +605,21 @@ func (a *API) avisarDono(ctx context.Context, m *marcacao, que agenda.Que, motiv
 	if err != nil {
 		return err
 	}
-	en, i := pref.Idioma == "en", 0
-	if en {
-		i = 1
-	}
-	l := m.d.Pagina.Zona()
-	quando := (agenda.Evento{Inicio: m.inicio.Format(time.RFC3339), Fim: m.fim.Format(time.RFC3339), Fuso: l.String()}).Quando(l, en, false)
-	f := map[agenda.Que][2]string{agenda.Marcado: {" marcou um horário com você", " booked a time with you"}, agenda.Remarcado: {" mudou o horário marcado com você", " rescheduled their time with you"}, agenda.Desmarcado: {" cancelou o horário marcado com você", " canceled their time with you"}}[que][i]
+	l, z := m.d.doDono(pref.Idioma), m.d.Pagina.Zona()
+	quando := (agenda.Evento{Inicio: m.inicio.Format(time.RFC3339), Fim: m.fim.Format(time.RFC3339), Fuso: z.String()}).Quando(z, l, false)
+	fs := map[agenda.Que][3]string{agenda.Marcado: {" marcou um horário com você", " booked a time with you", " hat einen Termin mit Ihnen gebucht"}, agenda.Remarcado: {" mudou o horário marcado com você", " rescheduled their time with you", " hat den Termin mit Ihnen verlegt"}, agenda.Desmarcado: {" cancelou o horário marcado com você", " canceled their time with you", " hat den Termin mit Ihnen abgesagt"}}[que]
+	f := l.Diz(fs[0], fs[1], fs[2])
 	c := correio.Carta{Assunto: m.nome + f + ": " + m.d.Pagina.Titulo, Texto: m.nome + " (" + m.email + ")" + f + ".\n\n" + m.d.Pagina.Titulo + "\n\n" + quando,
-		Botao: [2]string{"Ver na agenda", "See it in the calendar"}[i], Ingles: en, Tema: cmp.Or(pref.Tema, a.sv().Cfg.TemaEmails)}
+		Botao: l.Diz("Ver na agenda", "See it in the calendar", "Im Kalender anzeigen"), Lingua: l, Tema: cmp.Or(pref.Tema, a.sv().Cfg.TemaEmails)}
 	if que == agenda.Marcado && m.d.Nota != "" {
-		c.Texto += "\n\n" + [2]string{"Recado: ", "Note: "}[i] + m.d.Nota
+		c.Texto += "\n\n" + l.Diz("Recado: ", "Note: ", "Nachricht: ") + m.d.Nota
 	}
 	if motivo != "" {
-		if en {
-			motivo = strings.ReplaceAll(motivo, textoFica, "The event is still in your calendar, because the page is turned off: delete it there.")
-		}
-		c.Texto += "\n\n" + motivo
+		c.Texto += "\n\n" + strings.ReplaceAll(motivo, textoFica, l.Diz(textoFica, "The event is still in your calendar, because the page is turned off: delete it there.", "Der Termin steht noch in Ihrem Kalender, weil die Seite deaktiviert ist: Löschen Sie ihn dort."))
 	}
 	_, dom, _ := strings.Cut(m.dono.email, "@")
 	c.Site = a.sv().Cfg.Site(dom)
-	c.Link = c.Site + "/#agenda/dia/" + m.inicio.In(l).Format(time.DateOnly)
+	c.Link = c.Site + "/#agenda/dia/" + m.inicio.In(z).Format(time.DateOnly)
 	return a.sv().Avisos.Enviar(m.dono.email, c)
 }
 
@@ -784,7 +785,7 @@ func (a *API) rotasAgendar(m *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		x := marcacao{conta: p.conta, inicio: e.Inicio.UTC().Truncate(time.Second), nome: umaLinha(e.Nome, 80), d: dadosMarcacao{Fuso: p.Fuso, Ingles: emIngles(r.Context()), Pagina: p.Pagina}}
+		x := marcacao{conta: p.conta, inicio: e.Inicio.UTC().Truncate(time.Second), nome: umaLinha(e.Nome, 80), d: dadosMarcacao{Fuso: p.Fuso, Lingua: string(lingua.Do(r.Context())), Ingles: lingua.Do(r.Context()) == lingua.EN, Pagina: p.Pagina}}
 		if x.nome == "" {
 			return correio.ErrPedido("diga o seu nome")
 		}
@@ -828,11 +829,10 @@ func (a *API) rotasAgendar(m *http.ServeMux) {
 			return err
 		}
 		// O nome digitado não vai neste e-mail: ainda não se sabe se o endereço é de quem pediu.
-		c := correio.Carta{Assunto: "Código para marcar o horário: " + p.Titulo, Texto: "Olá!\n\nUse este código para confirmar o seu horário com " + p.nome + ":", Codigo: codigo[:4] + " " + codigo[4:],
-			Fim: "Ele vale por 15 minutos. Se não foi você, é só ignorar este e-mail."}
-		if x.d.Ingles {
-			c = correio.Carta{Assunto: "Code to book your time: " + p.Titulo, Texto: "Hello!\n\nUse this code to confirm your time with " + p.nome + ":", Codigo: c.Codigo, Fim: "It is valid for 15 minutes. If it wasn't you, just ignore this e-mail.", Ingles: true}
-		}
+		l := x.d.lingua()
+		c := correio.Carta{Lingua: l, Assunto: l.Diz("Código para marcar o horário: ", "Code to book your time: ", "Code für Ihre Terminbuchung: ") + p.Titulo,
+			Texto: l.Diz("Olá!\n\nUse este código para confirmar o seu horário com ", "Hello!\n\nUse this code to confirm your time with ", "Guten Tag!\n\nBestätigen Sie mit diesem Code Ihren Termin mit ") + p.nome + ":", Codigo: codigo[:4] + " " + codigo[4:],
+			Fim: l.Diz("Ele vale por 15 minutos. Se não foi você, é só ignorar este e-mail.", "It is valid for 15 minutes. If it wasn't you, just ignore this e-mail.", "Er gilt 15 Minuten. Wenn Sie das nicht waren, ignorieren Sie diese E-Mail einfach.")}
 		_, dom, _ := strings.Cut(p.email, "@")
 		c.Tema, c.Site = a.sv().Cfg.TemaEmails, a.sv().Cfg.Site(dom)
 		if err := a.sv().Avisos.Enviar(x.email, c); err != nil {

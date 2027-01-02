@@ -12,6 +12,11 @@ Ein neues Webmail, entworfen für mailcow. Es läuft in einem eigenen Container 
 
 **Version 0.29.0.** Kostenlos und quelloffen, unter der [MIT](LICENSE)-Lizenz. Überblick, Handbuch und Installationsanleitung: <https://hmail.henrique.tec.br/de/>
 
+> [!IMPORTANT]
+> **Problem gefunden oder eine Idee?** Schreiben Sie in den Feedback-Bereich auf unserer Website: **<https://hmail.henrique.tec.br/de/feedback/>**
+>
+> Meldungen nehmen wir nur dort entgegen. Ein Konto ist nicht nötig: Name und E-Mail-Adresse genügen. Die Issues auf GitHub sind abgeschaltet, und das Projekt nimmt keine Pull Requests an.
+
 **[Demo ausprobieren](https://hmail.henrique.tec.br/demo?l=de)**, ganz ohne Anmeldung: ein eigenes Postfach mit erfundenen Daten. Es läuft in Ihrem Browser, und nichts, was Sie schreiben, wird gesendet.
 
 ![Posteingang](site/publico/img/de/entrada.webp)

@@ -12,6 +12,11 @@ Um webmail novo, desenhado para o mailcow. Roda em um contêiner separado e conv
 
 **Versão 0.29.0.** Gratuito e de código aberto, com licença [MIT](LICENSE). Apresentação, manual de uso e de instalação: <https://hmail.henrique.tec.br>
 
+> [!IMPORTANT]
+> **Encontrou um problema ou tem uma ideia?** Escreva no mural do site: **<https://hmail.henrique.tec.br/mural/>**
+>
+> Os relatos são recebidos só por lá. Não precisa de conta: basta o seu nome e um e-mail. As issues do GitHub estão desligadas, e o projeto não recebe pull requests.
+
 **[Experimente a demonstração](https://hmail.henrique.tec.br/demo)**, sem cadastro: uma caixa só sua, com dados fictícios. Ela roda no seu navegador, e nada do que você escrever é enviado.
 
 ![Caixa de entrada](site/publico/img/entrada.webp)

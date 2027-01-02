@@ -12,6 +12,11 @@ A new webmail, designed for mailcow. It runs in a separate container and talks t
 
 **Version 0.29.0.** Free and open source, under the [MIT](LICENSE) license. Overview, user guide and installation guide: <https://hmail.henrique.tec.br/en/>
 
+> [!IMPORTANT]
+> **Found a problem or have an idea?** Write on the feedback board on our site: **<https://hmail.henrique.tec.br/en/feedback/>**
+>
+> That is the only place where we take reports. No account needed: just your name and an email. GitHub issues are turned off, and the project does not accept pull requests.
+
 **[Try the demo](https://hmail.henrique.tec.br/demo?l=en)**, no sign-up needed: a mailbox of your own, with fictional data. It runs in your browser, and nothing you write is sent.
 
 ![Inbox](site/publico/img/en/entrada.webp)
